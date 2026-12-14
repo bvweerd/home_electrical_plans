@@ -11,7 +11,7 @@ const ident = (s) => s;
 
 /** Message text with its {params} filled in (and translated). */
 export function messageText(m, t = ident) {
-  return t(m.text).replace(/\{(\w+)\}/g, (_, k) => (m.params?.[k] != null ? t(String(m.params[k])) : `{${k}}`));
+  return t(m.text).replace(/\{(\w+)\}/g, (_, k) => (m.params?.[k] == null ? `{${k}}` : k === 'type' || k === 'label' ? t(String(m.params[k])) : String(m.params[k])));
 }
 
 export const REPORT_CSS = `

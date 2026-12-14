@@ -1,0 +1,294 @@
+// The side panel: properties of the selection, checks, groups, consumer unit and shopping list.
+import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isLight } from '../core/types.js';
+import { area, dist } from '../core/geom.js';
+import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cableHTML } from '../output/schedule.js';
+import { panelLayoutSVG, singleLineSVG } from '../output/panel.js';
+import { bomHTML, bomCSV } from '../output/bomview.js';
+import { messageText } from '../output/report.js';
+import { boardShort } from '../output/drawing.js';
+import { pin } from './edit.js';
+import { t } from './i18n.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const opts = (map, cur, label = (v) => v.label ?? v) => Object.entries(map).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(t(label(v)))}</option>`).join('');
+const num = (v, d = 2) => (v == null ? '' : Math.round(v * 10 ** d) / 10 ** d);
+
+function field(label, html) { return `<div class="field"><label>${esc(t(label))}</label>${html}</div>`; }
+const input = (prop, v, type = 'text', extra = '') => `<input data-prop="${prop}" type="${type}" value="${esc(v ?? '')}" ${extra}>`;
+const check = (prop, v) => `<input data-prop="${prop}" type="checkbox"${v ? ' checked' : ''}>`;
+const select = (prop, html) => `<select data-prop="${prop}">${html}</select>`;
+
+export class SidePanel {
+  constructor(el, tabs, store, app) {
+    Object.assign(this, { el, tabs, store, app });
+    this.tab = 'props';
+    this.bomMode = 'store';
+    tabs.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]');
+      if (!b) return;
+      this.tab = b.dataset.tab;
+      for (const x of tabs.querySelectorAll('[data-tab]')) x.classList.toggle('on', x === b);
+      this.render();
+    });
+    el.addEventListener('change', (e) => this.onChange(e));
+    el.addEventListener('click', (e) => this.onClick(e));
+  }
+
+  show(tab) { this.tab = tab; for (const x of this.tabs.querySelectorAll('[data-tab]')) x.classList.toggle('on', x.dataset.tab === tab); this.render(); }
+
+  render() {
+    if (!this.store.project) return;
+    const fn = { props: () => this.props(), checks: () => this.checks(), groups: () => this.groups(), panel: () => this.panel(), bom: () => this.bom() }[this.tab];
+    // keep focus/scroll when re-rendering the same tab
+    const top = this.el.scrollTop;
+    this.el.innerHTML = fn();
+    this.el.scrollTop = top;
+    const tc = this.tabs.querySelector('[data-tab=checks]');
+    const an = this.app.analysis;
+    if (an && tc) {
+      const e = an.checks.filter((m) => m.level === 'error').length, w = an.checks.filter((m) => m.level === 'warn').length;
+      tc.textContent = `${t('Checks')}${e ? ` · ${e}✖` : ''}${w ? ` · ${w}!` : ''}`;
+    }
+  }
+
+  // --- properties ----------------------------------------------------------------------------------------
+  props() {
+    const st = this.store;
+    const sel = [...st.selected].map((id) => st.find(id)).filter(Boolean);
+    if (!sel.length) return this.toolOptions() + this.floorSummary();
+    if (sel.length > 1) return `<h3>${sel.length} ${esc(t('objects selected'))}</h3><div class="row"><button class="btn" data-act="delete">${esc(t('Delete'))}</button><button class="btn" data-act="unpin">${esc(t('Let suggestions replace them'))}</button></div>`;
+    const { kind, obj: o, floor } = sel[0];
+    let h = '';
+    const origin = o.origin?.startsWith('rule:') ? (o.pinned ? `<span class="pill">${esc(t('suggestion, edited'))}</span>` : `<span class="pill ok">${esc(t('suggestion'))}</span>`) : `<span class="pill">${esc(t('own'))}</span>`;
+    if (kind === 'points') {
+      const pt = POINT_TYPES[o.type];
+      h += `<h3>${esc(t(pt?.label ?? o.type))} ${origin}</h3>`;
+      h += field('Type', select('type', opts(POINT_TYPES, o.type)));
+      if (pt?.mount === 'wall') h += field('Height (m, box centre)', input('h', o.h, 'number', 'step="0.05" min="0" max="3"'));
+      if (['outlet', 'window_outlet', 'worktop_outlet', 'outdoor_outlet'].includes(o.type)) h += field('Sockets', select('sockets', [1, 2, 3, 4, 6].map((n) => `<option${(o.sockets ?? 2) === n ? ' selected' : ''}>${n}</option>`).join('')));
+      if (['appliance', 'fixed'].includes(o.type)) h += field('Appliance', select('appliance', `<option value="">—</option>${opts(APPLIANCES, o.appliance)}`));
+      if (o.type === 'data') h += field('Ports', input('ports', o.ports ?? 2, 'number', 'min="1" max="8"'));
+      if (o.type === 'smoke') h += field('Wired (230 V)', check('wired', o.wired));
+      h += field('Label', input('label', o.label));
+      if (!isSwitch(o.type) && !['data', 'ap', 'tv', 'meter'].includes(o.type)) h += field('Own group name', input('circuit', o.circuit, 'text', `placeholder="${esc(t('automatic'))}"`));
+      if (isSwitch(o.type)) {
+        const lights = floor.points.filter((p) => isLight(p.type) || p.type === 'window_outlet').filter((p) => dist(p, o) < 12);
+        h += `<h3>${esc(t('Controls'))}</h3>` + (lights.map((l) => `<label class="field"><span>${esc(t(POINT_TYPES[l.type].label))} · ${esc(this.roomName(floor, l.roomId))}</span><input type="checkbox" data-control="${l.id}"${(o.controls ?? []).includes(l.id) ? ' checked' : ''}></label>`).join('') || `<p class="muted">${esc(t('No lights nearby.'))}</p>`);
+      }
+      const c = this.app.analysis?.plan.byPoint.get(o.id);
+      if (c) h += `<p class="muted">${esc(t('Group'))} ${esc(c.numberLabel)} · ${esc(t(c.label))} · ${esc(c.cable)} · ${esc(c.curve)}${c.prot}</p>`;
+      h += `<p class="muted">${esc(t('Rule'))}: ${esc(o.origin ?? '')}</p>`;
+    } else if (kind === 'rooms') {
+      h += `<h3>${esc(o.name ?? t(ROOM_TYPES[o.type] ?? 'Room'))} ${origin}</h3>`;
+      h += field('Name', input('name', o.name));
+      h += field('Type', select('type', `<option value="">—</option>${opts(ROOM_TYPES, o.type)}`));
+      h += `<p class="muted">${area(o.poly).toFixed(1)} m² · ${floor.points.filter((p) => p.roomId === o.id).length} ${esc(t('points'))}</p>`;
+      h += `<div class="row"><button class="btn" data-act="suggestRoom">${esc(t('Suggest again for this floor'))}</button></div>`;
+    } else if (kind === 'walls') {
+      h += `<h3>${esc(t('Wall'))} ${origin}</h3>`;
+      h += field('Thickness (m)', input('thickness', o.thickness, 'number', 'step="0.01" min="0.05" max="0.8"'));
+      h += field('Exterior wall', check('exterior', o.exterior));
+      h += `<p class="muted">${esc(t('Length'))} ${dist(o.a, o.b).toFixed(2)} m · ${esc(t('drag the end points to change it; Alt+drag moves the wall'))}</p>`;
+    } else if (kind === 'openings') {
+      h += `<h3>${esc(t(o.kind === 'door' ? 'Door' : 'Window'))} ${origin}</h3>`;
+      h += field('Kind', select('kind', `<option value="door"${o.kind === 'door' ? ' selected' : ''}>${esc(t('Door'))}</option><option value="window"${o.kind === 'window' ? ' selected' : ''}>${esc(t('Window'))}</option>`));
+      h += field('Width (m)', input('width', o.width, 'number', 'step="0.05" min="0.4" max="5"'));
+      if (o.kind === 'window') h += field('Sill height (m)', input('sill', o.sill, 'number', 'step="0.05" min="0" max="2"'));
+      if (o.kind === 'door') h += `<div class="row"><button class="btn" data-act="flipHinge">${esc(t('Flip hinge'))}</button><button class="btn" data-act="flipSide">${esc(t('Flip swing'))}</button></div>`;
+    } else if (kind === 'fixtures') {
+      h += `<h3>${esc(t(FIXTURE_TYPES[o.type]?.label ?? o.type))} ${origin}</h3>`;
+      h += field('Type', select('type', opts(FIXTURE_TYPES, o.type)));
+      h += field('Width (m)', input('w', o.w ?? FIXTURE_TYPES[o.type]?.w, 'number', 'step="0.05" min="0.2"'));
+      h += field('Depth (m)', input('d', o.d ?? FIXTURE_TYPES[o.type]?.d, 'number', 'step="0.05" min="0.2"'));
+      h += `<div class="row"><button class="btn" data-act="rotate">${esc(t('Rotate 90°'))} (R)</button></div>`;
+    } else if (kind === 'panels') {
+      h += `<h3>${esc(t(o.name ?? 'Panel'))} ${origin}</h3>`;
+      h += field('Name', input('name', o.name));
+      h += field('Kind', select('kind', opts({ main: 'Consumer unit', sub: 'Sub-panel', media: 'Media cabinet' }, o.kind)));
+      h += field('Height (m, centre)', input('h', o.h, 'number', 'step="0.05" min="0.3" max="2"'));
+    }
+    h += `<div class="row"><button class="btn" data-act="delete">${esc(t('Delete'))} (Del)</button>${o.pinned && o.origin?.startsWith('rule:') ? `<button class="btn" data-act="unpin">${esc(t('Let suggestions replace it'))}</button>` : ''}</div>`;
+    return h;
+  }
+
+  roomName(floor, id) { const r = floor.rooms.find((x) => x.id === id); return r ? (r.name ?? t(ROOM_TYPES[r.type] ?? '')) : ''; }
+
+  toolOptions() {
+    const o = this.app.toolOpts, tool = this.app.canvas.tool;
+    let h = '';
+    if (tool === 'wall') {
+      h += `<h3>${esc(t('Wall tool'))}</h3><p class="muted">${esc(t('Click to place corners; double-click or Enter ends the wall, Esc cancels. Corners snap to 5 cm, to wall ends and to 0°/90°.'))}</p>`;
+      h += field('Thickness (m)', `<input data-opt="wallThickness" type="number" step="0.01" value="${o.wallThickness}">`);
+      h += field('Exterior wall', `<input data-opt="exterior" type="checkbox"${o.exterior ? ' checked' : ''}>`);
+    } else if (tool === 'door' || tool === 'window') {
+      h += `<h3>${esc(t(tool === 'door' ? 'Door tool' : 'Window tool'))}</h3><p class="muted">${esc(t('Click on a wall.'))}</p>`;
+      h += field('Width (m)', `<input data-opt="${tool}Width" type="number" step="0.05" value="${o[`${tool}Width`]}">`);
+    } else if (tool === 'room') {
+      h += `<h3>${esc(t('Room tool'))}</h3><p class="muted">${esc(t('Click inside closed walls to make a room. Shift + drag draws a rectangular room.'))}</p>`;
+    } else if (tool.startsWith('point:') || tool === 'points') {
+      h += `<h3>${esc(t('Place a point'))}</h3>${field('Type', `<select data-opt="pointType">${opts(POINT_TYPES, this.app.canvas.toolArg)}</select>`)}<p class="muted">${esc(t('Wall points snap to the nearest wall face.'))}</p>`;
+    } else if (tool.startsWith('fixture:')) {
+      h += `<h3>${esc(t('Place furniture or an appliance'))}</h3>${field('Type', `<select data-opt="fixtureType">${opts(FIXTURE_TYPES, this.app.canvas.toolArg)}</select>`)}<p class="muted">${esc(t('Suggestions use furniture: beds get outlets on both sides, the TV place six, the hob its own group.'))}</p>`;
+    } else if (tool.startsWith('panel:')) {
+      h += `<h3>${esc(t('Place a panel'))}</h3>${field('Kind', `<select data-opt="panelKind">${opts({ main: 'Consumer unit', sub: 'Sub-panel', media: 'Media cabinet' }, this.app.canvas.toolArg)}</select>`)}`;
+    } else if (tool === 'calibrate') {
+      h += `<h3>${esc(t('Calibrate the scale'))}</h3><p class="muted">${esc(t('Click the two ends of a known length (a dimension line or a wall), then enter the real length.'))}</p>`;
+    }
+    return h;
+  }
+
+  floorSummary() {
+    const st = this.store, f = st.floor, an = this.app.analysis;
+    let h = `<h3>${esc(t(st.building.name))} · ${esc(t(f.name))}</h3>`;
+    const A = f.rooms.reduce((s, r) => s + area(r.poly), 0);
+    h += `<p class="muted">${f.rooms.length} ${esc(t('rooms'))} · ${A.toFixed(0)} m² · ${f.points.length} ${esc(t('points'))}</p>`;
+    if (!f.walls.length && !f.rooms.length) {
+      h += `<p>${esc(t('Start by importing a floor plan, drawing walls, or using a template (New).'))}</p><div class="row"><button class="btn primary" data-act="import">${esc(t('Import floor plan'))}</button><button class="btn" data-act="new">${esc(t('Templates'))}</button></div>`;
+    } else if (!f.points.length) {
+      h += `<p>${esc(t('Check the room names and types, then press Suggest.'))}</p><div class="row"><button class="btn primary" data-act="suggest">${esc(t('Suggest'))}</button></div>`;
+    }
+    h += `<table><thead><tr><th>${esc(t('Room'))}</th><th>${esc(t('Type'))}</th><th class="num">m²</th><th class="num">${esc(t('Points'))}</th></tr></thead><tbody>`;
+    for (const r of f.rooms) h += `<tr data-select="${r.id}"><td>${esc(r.name ?? '')}</td><td>${esc(t(ROOM_TYPES[r.type] ?? r.type ?? '?'))}</td><td class="num">${area(r.poly).toFixed(1)}</td><td class="num">${f.points.filter((p) => p.roomId === r.id).length}</td></tr>`;
+    h += '</tbody></table>';
+    if (an?.load) h += `<p class="muted">${esc(t('Load estimate'))}: ${an.load.worst} A ${esc(t('on the busiest phase'))} · ${esc(t('main fuse'))} ${an.load.mainFuse} A</p>`;
+    h += `<p class="muted">${esc(t('Tips: drag points to move them (they stay where you put them); Del deletes; R rotates furniture; scroll to zoom; drag the background or hold Space to pan.'))}</p>`;
+    return h;
+  }
+
+  // --- checks --------------------------------------------------------------------------------------------
+  checks() {
+    const an = this.app.analysis;
+    if (!an) return '';
+    const order = { error: 0, warn: 1, info: 2 };
+    const ms = an.checks.slice().sort((a, b) => order[a.level] - order[b.level]);
+    return `<p class="muted">${esc(t('Checked against the rules below. Click a message to select the objects.'))}</p>` +
+      ms.map((m, i) => `<div class="msg ${m.level}" data-msg="${i}" data-ids="${esc(m.ids.join(','))}">${esc(messageText(m, t))}${m.source ? `<small>${esc(m.source)}</small>` : ''}</div>`).join('');
+  }
+
+  // --- groups --------------------------------------------------------------------------------------------
+  groups() {
+    const an = this.app.analysis;
+    if (!an) return '';
+    const rows = scheduleRows(this.store.project, an, t);
+    let h = `<div class="row"><button class="btn" data-act="csvSchedule">CSV</button><span class="muted">${esc(t('Click a group to select its points; change protection or cable below.'))}</span></div>`;
+    h += `<div class="bomwrap">${scheduleHTML(rows, t)}</div>`;
+    const key = this.selGroup;
+    const c = key && an.plan.boards.flatMap((b) => b.circuits).find((x) => x.key === key);
+    if (c) {
+      const ov = this.store.project.overrides[key] ?? {};
+      h += `<h3>${esc(t('Group'))} ${esc(c.numberLabel)}: ${esc(t(c.label))}</h3>`;
+      h += field('Label', `<input data-ov="label" value="${esc(ov.label ?? '')}" placeholder="${esc(t(c.label))}">`);
+      h += field('Protection (A)', `<select data-ov="prot"><option value="">${esc(t('automatic'))} (${c.prot})</option>${[6, 10, 13, 16, 20, 25, 32].map((a) => `<option${ov.prot === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
+      h += field('Cable', `<select data-ov="cable"><option value="">${esc(t('automatic'))} (${c.cable})</option>${['3G1.5', '3G2.5', '5G1.5', '5G2.5', '5G6', '5G10'].map((a) => `<option${ov.cable === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
+      h += field('RCBO (own RCD)', `<input data-ov="rcd" type="checkbox"${ov.rcd === 'RCBO' ? ' checked' : ''}>`);
+      h += `<p class="muted">${esc(t('Group keys follow the rooms; if you change the rooms or the grouping, check overrides again.'))}</p>`;
+    }
+    h += `<h3>${esc(t('Cable list'))}</h3>${cableHTML(cableRows(an, t), t)}`;
+    return h;
+  }
+
+  // --- panel ---------------------------------------------------------------------------------------------
+  panel() {
+    const an = this.app.analysis;
+    if (!an) return '';
+    if (!an.plan.boards.length) return `<p>${esc(t('No consumer unit yet: press Suggest or place one with the panel tool.'))}</p>`;
+    const rows = scheduleRows(this.store.project, an, t);
+    let h = '';
+    for (const b of an.plan.boards) {
+      h += `<h3>${esc(t(b.panel.name ?? 'Consumer unit'))} (${boardShort(an.plan, b)})</h3><div class="panelsvg">${panelLayoutSVG(an.plan, b, t)}</div>`;
+      h += `<details><summary>${esc(t('Single-line diagram'))}</summary><div class="panelsvg" style="overflow-x:auto">${singleLineSVG(this.store.project, an.plan, b, t)}</div></details>`;
+    }
+    h += `<h3>${esc(t('Label for the door'))}</h3>${doorLabelHTML(rows, t)}`;
+    return h;
+  }
+
+  // --- shopping list -------------------------------------------------------------------------------------
+  bom() {
+    const an = this.app.analysis;
+    if (!an) return '';
+    return `<div class="row"><select data-bommode><option value="store"${this.bomMode === 'store' ? ' selected' : ''}>${esc(t('Per store'))}</option><option value="cheapest"${this.bomMode === 'cheapest' ? ' selected' : ''}>${esc(t('Cheapest per item'))}</option></select><button class="btn" data-act="csvBom">CSV</button></div><div class="bomwrap">${bomHTML(an.bom, this.app.rules.catalog, t, { mode: this.bomMode })}</div>`;
+  }
+
+  // --- events --------------------------------------------------------------------------------------------
+  onChange(e) {
+    const el = e.target;
+    const st = this.store;
+    if (el.dataset.opt) {
+      const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
+      if (el.dataset.opt === 'pointType') return this.app.canvas.setTool('point:', v);
+      if (el.dataset.opt === 'fixtureType') return this.app.canvas.setTool('fixture:', v);
+      if (el.dataset.opt === 'panelKind') return this.app.canvas.setTool('panel:', v);
+      this.app.toolOpts[el.dataset.opt] = v;
+      return;
+    }
+    if (el.dataset.bommode != null) { this.bomMode = el.value; this.render(); return; }
+    if (el.dataset.ov) {
+      const key = this.selGroup;
+      st.commit((p) => {
+        const ov = (p.overrides[key] ??= {});
+        const k = el.dataset.ov;
+        const v = el.type === 'checkbox' ? (el.checked ? 'RCBO' : null) : el.value === '' ? null : k === 'prot' ? parseInt(el.value, 10) : el.value;
+        if (v == null) delete ov[k]; else ov[k] = v;
+        if (!Object.keys(ov).length) delete p.overrides[key];
+      });
+      return;
+    }
+    if (el.dataset.control) {
+      const id = [...st.selected][0];
+      st.commit(() => {
+        const o = st.find(id).obj;
+        const set = new Set(o.controls ?? []);
+        if (el.checked) set.add(el.dataset.control); else set.delete(el.dataset.control);
+        o.controls = [...set];
+        pin(o);
+      });
+      return;
+    }
+    if (el.dataset.prop) {
+      const id = [...st.selected][0];
+      const prop = el.dataset.prop;
+      let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
+      if (prop === 'sockets') v = parseInt(v, 10);
+      if (v === '' && ['circuit', 'label', 'name', 'appliance', 'type'].includes(prop)) v = null;
+      st.commit(() => {
+        const fd = st.find(id);
+        if (!fd) return;
+        const o = fd.obj;
+        if (v == null) delete o[prop]; else o[prop] = v;
+        if (fd.kind === 'points' && prop === 'type') { const pt = POINT_TYPES[v]; if (pt?.mount === 'wall' && o.h == null) o.h = pt.h; if (pt?.mount === 'ceiling') o.h = null; }
+        pin(o);
+      });
+    }
+  }
+
+  onClick(e) {
+    const st = this.store;
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act) {
+      const ids = [...st.selected];
+      if (act === 'delete') { this.app.deleteSelected(); return; }
+      if (act === 'unpin') { st.commit(() => { for (const id of ids) { const o = st.find(id)?.obj; if (o) delete o.pinned; } }); return; }
+      if (act === 'rotate') { st.commit(() => { const o = st.find(ids[0]).obj; o.rot = ((o.rot ?? 90) + 90) % 360; pin(o); }); return; }
+      if (act === 'flipHinge' || act === 'flipSide') {
+        st.commit(() => { const o = st.find(ids[0]).obj; o.swing ??= { hinge: 'a', side: 1 }; if (act === 'flipHinge') o.swing.hinge = o.swing.hinge === 'a' ? 'b' : 'a'; else o.swing.side = -(o.swing.side ?? 1); pin(o); });
+        return;
+      }
+      if (act === 'suggestRoom' || act === 'suggest') { this.app.suggest(); return; }
+      if (act === 'import') { this.app.importFile(); return; }
+      if (act === 'new') { this.app.newDialog(); return; }
+      if (act === 'csvSchedule') { this.app.download(`${st.project.name}-group-schedule.csv`, '﻿' + scheduleCSV(scheduleRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
+      if (act === 'csvBom') { this.app.download(`${st.project.name}-shopping-list.csv`, '﻿' + bomCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
+    }
+    const sel = e.target.closest('[data-select]');
+    if (sel) { st.select(sel.dataset.select); return; }
+    const msg = e.target.closest('[data-ids]');
+    if (msg) { const ids = msg.dataset.ids.split(',').filter(Boolean); if (ids.length) this.app.focusIds(ids); return; }
+    const row = e.target.closest('tr[data-key]');
+    if (row && this.tab === 'groups') {
+      this.selGroup = row.dataset.key;
+      const c = this.app.analysis.plan.boards.flatMap((b) => b.circuits).find((x) => x.key === this.selGroup);
+      if (c?.points.length) this.app.focusIds(c.points, { keepTab: true });
+      this.render();
+    }
+  }
+}

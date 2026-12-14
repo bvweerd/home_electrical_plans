@@ -1,0 +1,324 @@
+// Entry point of the editor: loads the rules and catalogue, restores the project and wires the UI.
+import yaml from 'js-yaml';
+import { Store, encodeShare, decodeShare } from './store.js';
+import { Canvas } from './canvas.js';
+import { SidePanel } from './panels.js';
+import { Dialogs } from './dialogs.js';
+import { importPlan } from './importer.js';
+import { t, setLanguage, chooseLanguage, LANGUAGES, translateDom, language } from './i18n.js';
+import { suggestProject } from '../suggest/index.js';
+import { analyse } from '../analysis/index.js';
+import { reportHTML } from '../output/report.js';
+import { pointSymbol } from '../output/symbols.js';
+import { normalise, newProject, uid } from '../core/model.js';
+import { POINT_TYPES } from '../core/types.js';
+import { deleteIds } from './edit.js';
+
+const $ = (id) => document.getElementById(id);
+
+const ICONS = {
+  select: '<path d="M6 3l12 9-6 1 3 7-2 1-3-7-4 4z" fill="currentColor"/>',
+  pan: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  wall: '<path d="M3 18h18M3 18V8h7v10" fill="none" stroke="currentColor" stroke-width="3"/>',
+  door: '<path d="M4 20h4V6M8 20a14 14 0 0 1 12-12" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v14" stroke="currentColor" stroke-width="2.4"/>',
+  window: '<path d="M3 9h18M3 12h18M3 15h18" stroke="currentColor" stroke-width="1.4"/><path d="M3 7v10M21 7v10" stroke="currentColor" stroke-width="3"/>',
+  room: '<rect x="4" y="5" width="16" height="14" fill="currentColor" opacity=".18" stroke="currentColor" stroke-width="1.6"/>',
+  fixture: '<rect x="4" y="9" width="16" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 9V6h12v3" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  panel: '<rect x="4" y="7" width="16" height="10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 7h16v10z" fill="currentColor"/>',
+  calibrate: '<path d="M3 16h18M3 13v6M21 13v6M7 16v-2M11 16v-3M15 16v-2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  building: '<path d="M3 20V10l9-6 9 6v10zM9 20v-6h6v6" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+};
+
+/** Point tools in the palette (the rest via the type list in the properties tab). */
+const POINT_TOOLS = ['outlet', 'window_outlet', 'switch', 'switch2', 'ceiling', 'wall_light', 'appliance', 'fixed', 'outdoor_outlet', 'data', 'ap', 'smoke'];
+
+class App {
+  constructor() {
+    this.store = new Store();
+    this.analysis = null;
+    this.toolOpts = { wallThickness: 0.12, exterior: false, doorWidth: 0.9, windowWidth: 1.2 };
+    this.dialogs = new Dialogs($('dlg'), $('dlgForm'), this);
+    this.canvas = new Canvas($('canvas'), this.store, this);
+    window.__canvas = this.canvas;
+    this.side = new SidePanel($('tabbody'), $('tabs'), this.store, this);
+    this.store.on((what) => this.changed(what));
+  }
+
+  async start() {
+    const params = new URLSearchParams(location.search);
+    const lang = chooseLanguage(params.get('lang'), localStorage.getItem('hep.lang'), navigator.languages ?? []);
+    const [rooms, placement, catalog] = await Promise.all(['../rules/room_types.yaml', '../rules/placement.yaml', '../catalog/materials_se.yaml'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => yaml.load(s))));
+    this.rules = { rooms, placement, catalog };
+    await this.setLanguage(lang);
+    this.buildTools();
+    this.bindTop();
+    // project: share link → autosave → welcome dialog with the example behind it
+    let p = null;
+    if (location.hash.startsWith('#p=')) {
+      try { p = await decodeShare(location.hash.slice(3)); this.toast(t('Plan loaded from the link.')); } catch { this.toast(t('The link could not be read.')); }
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    p ??= Store.restore();
+    if (p) { this.store.load(p); this.canvas.fit(); }
+    else {
+      await this.loadExample();
+      this.newDialog({ first: true });
+    }
+  }
+
+  async setLanguage(code) {
+    let dict = {};
+    if (code !== 'en') { try { dict = await (await fetch(`i18n/${code}.json`)).json(); } catch { /* English */ } }
+    setLanguage(code, dict);
+    localStorage.setItem('hep.lang', code);
+    document.documentElement.lang = code;
+    translateDom();
+    const sel = $('lang');
+    sel.innerHTML = Object.entries(LANGUAGES).map(([k, v]) => `<option value="${k}"${k === code ? ' selected' : ''}>${v}</option>`).join('');
+    if (this.store.project) { this.buildTools(); this.recompute(); }
+  }
+
+  // --- tools ---------------------------------------------------------------------------------------------
+  buildTools() {
+    const el = $('tools');
+    const btn = (tool, arg, icon, label) => `<button class="tool" data-tool="${tool}" data-arg="${arg ?? ''}" title="${t(label)}">${icon}<span>${t(label)}</span></button>`;
+    const svg = (inner, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
+    const sym = (type) => {
+      const pt = POINT_TYPES[type];
+      const wall = pt.mount === 'wall';
+      return `<svg viewBox="-0.45 -0.15 0.9 0.9" aria-hidden="true">${wall ? '<line x1="-0.45" y1="0" x2="0.45" y2="0" stroke="currentColor" stroke-width="0.05" opacity=".4"/>' : ''}${pointSymbol({ x: 0, y: wall ? 0 : 0.3, h: wall ? 1 : null, angle: 90, sockets: pt.sockets }, pt.sym)}</svg>`;
+    };
+    let h = btn('select', '', svg(ICONS.select), 'Select') + btn('pan', '', svg(ICONS.pan), 'Pan') + '<hr>';
+    h += btn('wall', '', svg(ICONS.wall), 'Wall') + btn('door', '', svg(ICONS.door), 'Door') + btn('window', '', svg(ICONS.window), 'Window') + btn('room', '', svg(ICONS.room), 'Room') + '<hr>';
+    const short = { outlet: 'Outlet', window_outlet: 'Window outlet', switch: 'Switch', switch2: 'Two-way', ceiling: 'Ceiling', wall_light: 'Wall light', appliance: 'Appliance', fixed: 'Fixed', outdoor_outlet: 'Outdoor', data: 'Data', ap: 'Wi-Fi AP', smoke: 'Smoke alarm' };
+    for (const k of POINT_TOOLS) h += btn('point:', k, sym(k), short[k]);
+    h += '<hr>' + btn('fixture:', 'bed_double', svg(ICONS.fixture), 'Furniture') + btn('panel:', 'main', svg(ICONS.panel), 'Panel') + btn('calibrate', '', svg(ICONS.calibrate), 'Scale');
+    el.innerHTML = h;
+    el.onclick = (e) => {
+      const b = e.target.closest('[data-tool]');
+      if (!b) return;
+      this.canvas.setTool(b.dataset.tool, b.dataset.arg || null);
+    };
+    this.onTool(this.canvas.tool, this.canvas.toolArg);
+  }
+
+  onTool(tool, arg) {
+    for (const b of $('tools').querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === tool && (!b.dataset.arg || b.dataset.arg === arg || tool === 'fixture:' || tool === 'panel:'));
+    const hints = {
+      select: 'Click to select, drag to move. Shift adds to the selection. Alt + drag moves walls and rooms.',
+      pan: 'Drag to pan. Scroll to zoom.',
+      wall: 'Click the corners of the wall. Double-click or Enter ends it.',
+      door: 'Click on a wall to add a door.', window: 'Click on a wall to add a window.',
+      room: 'Click inside closed walls; Shift + drag for a rectangle.',
+      calibrate: 'Click both ends of a known length.',
+    };
+    $('hint').textContent = t(hints[tool] ?? (tool.startsWith('point:') ? 'Click to place; wall points snap to the wall.' : 'Click to place.'));
+    if (!this.store.selected.size) this.side.render();
+  }
+
+  // --- top bar -------------------------------------------------------------------------------------------
+  bindTop() {
+    $('btnNew').onclick = () => this.newDialog();
+    $('btnOpen').onclick = () => $('fileOpen').click();
+    $('fileOpen').onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try { this.store.load(JSON.parse(await f.text())); this.canvas.fit(); this.toast(t('Opened.')); } catch { this.toast(t('This file is not a plan.')); }
+      e.target.value = '';
+    };
+    $('btnSave').onclick = () => this.download(`${this.store.project.name}.json`, JSON.stringify(this.store.project, null, 1), 'application/json');
+    $('btnShare').onclick = async () => {
+      const s = await encodeShare(this.store.project);
+      const url = `${location.origin}${location.pathname}#p=${s}`;
+      try { await navigator.clipboard.writeText(url); this.toast(t('Link copied (without the background image).')); } catch { prompt(t('Copy this link'), url); }
+    };
+    $('btnUndo').onclick = () => this.store.undo();
+    $('btnRedo').onclick = () => this.store.redo();
+    $('btnSuggest').onclick = () => this.suggest();
+    $('btnSettings').onclick = async () => {
+      const s = await this.dialogs.settings(this.store.project);
+      if (s && s !== true) {
+        this.store.commit((p) => { Object.assign(p.settings, s); });
+        this.toast(t('Settings saved. Press Suggest to apply them to the suggestions.'));
+      }
+    };
+    $('btnReport').onclick = () => this.report();
+    $('lang').onchange = (e) => this.setLanguage(e.target.value);
+    $('projectName').onchange = (e) => this.store.commit((p) => { p.name = e.target.value || t('Project'); });
+    $('zoomIn').onclick = () => this.canvas.zoom(1.25);
+    $('zoomOut').onclick = () => this.canvas.zoom(0.8);
+    $('zoomFit').onclick = () => this.canvas.fit();
+    $('fileImport').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) this.runImport(f); };
+    const L = [['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['runs', 'Conduit'], ['data', 'Data cables']];
+    $('layers').innerHTML = L.map(([k, l]) => `<label><input type="checkbox" data-layer="${k}"${this.canvas.layers.has(k) ? ' checked' : ''}> <span data-t>${l}</span></label>`).join('');
+    translateDom($('layers'));
+    $('layers').onchange = (e) => {
+      const k = e.target.dataset.layer;
+      if (e.target.checked) this.canvas.layers.add(k); else this.canvas.layers.delete(k);
+      this.canvas.render();
+    };
+  }
+
+  async newDialog(opts = {}) {
+    const r = await this.dialogs.newProject(opts);
+    if (!r) return;
+    if (r === 'import') return this.importFile({ fresh: true });
+    if (r === 'example') return this.loadExample(true);
+    this.store.load(r);
+    if (r.buildings[0].floors[0].rooms.length) this.suggest();
+    this.canvas.fit();
+  }
+
+  async loadExample(suggest = true) {
+    const p = await (await fetch('examples/example.json')).json();
+    this.store.load(p);
+    if (suggest) this.suggest({ quiet: true });
+    this.canvas.fit();
+  }
+
+  importFile({ fresh = false } = {}) { this.importFresh = fresh; $('fileImport').click(); }
+
+  async runImport(file) {
+    const prog = this.dialogs.progress(t('Importing the floor plan'));
+    try {
+      const { floor, det, labels } = await importPlan(file, this.rules, { onProgress: prog });
+      this.dialogs.close();
+      const named = floor.rooms.filter((r) => r.name).length;
+      if (this.importFresh || !this.store.project) {
+        const p = newProject(file.name.replace(/\.[^.]+$/, ''));
+        floor.id = p.buildings[0].floors[0].id;
+        p.buildings[0].floors[0] = floor;
+        this.store.load(p);
+      } else {
+        // replace the current floor's content (keeps the building), as one undo step
+        this.store.commit(() => {
+          const f = this.store.floor;
+          Object.assign(f, { background: floor.background, walls: floor.walls, openings: floor.openings, rooms: floor.rooms, fixtures: floor.fixtures, points: [], panels: [] });
+        });
+      }
+      this.canvas.fit();
+      this.toast(t('{w} walls, {o} doors and windows, {r} rooms found ({n} named). Check the scale with the Scale tool, then the room types.', { w: det.walls.length, o: det.openings.length, r: floor.rooms.length, n: named }), 7000);
+      this.side.show('props');
+      void labels;
+    } catch (e) {
+      this.dialogs.close();
+      console.error(e);
+      this.toast(t('The floor plan could not be read: {e}', { e: e.message }), 6000);
+    }
+  }
+
+  suggest({ quiet = false } = {}) {
+    this.store.commit((p) => suggestProject(p, this.rules), 'suggest');
+    if (!quiet) this.toast(t('Suggestions updated. Your own and edited objects were kept.'));
+  }
+
+  deleteSelected() {
+    const ids = [...this.store.selected];
+    this.store.commit((p) => deleteIds(p, ids));
+    this.store.select([]);
+  }
+
+  focusIds(ids, { keepTab = false } = {}) {
+    const found = ids.map((id) => this.store.find(id)).filter(Boolean);
+    if (!found.length) return;
+    const f = found[0];
+    if (f.floor !== this.store.floor) this.store.setFloor(f.building.id, f.floor.id);
+    this.store.select(found.map((x) => x.obj.id));
+    if (!keepTab) this.side.show('props');
+  }
+
+  // --- reactions -----------------------------------------------------------------------------------------
+  changed(what) {
+    const st = this.store;
+    $('projectName').value = st.project?.name ?? '';
+    $('btnUndo').disabled = !st.undoStack.length;
+    $('btnRedo').disabled = !st.redoStack.length;
+    if (what === 'select') { this.canvas.render(); if (this.side.tab === 'props') this.side.render(); return; }
+    if (what === 'floor' || what === 'load') { this.floorBar(); }
+    if (what === 'load') this.canvas.setTool('select');
+    this.recompute();
+  }
+
+  recompute() {
+    try { this.analysis = analyse(this.store.project, this.rules); } catch (e) { console.error(e); this.analysis = null; }
+    this.floorBar();
+    this.canvas.render();
+    this.side.render();
+  }
+
+  floorBar() {
+    const st = this.store;
+    if (!st.project) return;
+    let h = '';
+    for (const b of st.project.buildings) {
+      h += `<span class="bname">${escapeHtml(t(b.name))}</span>`;
+      for (const f of b.floors.slice().sort((x, y) => x.level - y.level)) h += `<button class="chip${f === st.floor ? ' on' : ''}" data-b="${b.id}" data-f="${f.id}">${escapeHtml(t(f.name))}</button>`;
+    }
+    h += `<button class="chip" data-add="floor" title="${t('Add a floor to this building')}">+ ${t('Floor')}</button><button class="chip" data-add="building">+ ${t('Building')}</button>`;
+    if (st.floor.points.length || st.floor.walls.length) h += `<button class="chip" data-add="import" title="${t('Replace this floor with an imported plan')}">${t('Import plan')}</button>`;
+    else h += `<button class="chip on" data-add="import">${t('Import plan')}</button>`;
+    if (st.project.buildings.length > 1 && st.building !== st.project.buildings[0]) h += `<button class="chip" data-add="delbuilding">✕ ${t('Remove building')}</button>`;
+    const el = $('floorbar');
+    el.innerHTML = h;
+    el.onclick = async (e) => {
+      const c = e.target.closest('[data-f]');
+      if (c) { st.setFloor(c.dataset.b, c.dataset.f); this.canvas.fit(); return; }
+      const a = e.target.closest('[data-add]')?.dataset.add;
+      if (a === 'floor') {
+        const f = await this.dialogs.addFloor(st.building);
+        if (f && f !== true) { st.commit(() => st.building.floors.push(f)); st.setFloor(st.building.id, f.id); this.canvas.fit(); }
+      } else if (a === 'building') {
+        const b = await this.dialogs.addBuilding(st.project);
+        if (b && b !== true) {
+          st.commit((p) => p.buildings.push(b));
+          st.setFloor(b.id, b.floors[0].id);
+          this.suggest({ quiet: true });
+          this.canvas.fit();
+        }
+      } else if (a === 'import') this.importFile();
+      else if (a === 'delbuilding' && confirm(t('Remove this building and everything in it?'))) {
+        const id = st.building.id;
+        st.commit((p) => { p.buildings = p.buildings.filter((b) => b.id !== id); });
+        st.setFloor(st.project.buildings[0].id);
+        this.canvas.fit();
+      }
+    };
+  }
+
+  report() {
+    if (!this.analysis) return;
+    const html = reportHTML(this.store.project, this.analysis, this.rules, { t });
+    const w = window.open('', '_blank');
+    if (!w) { this.download(`${this.store.project.name}.html`, html, 'text/html'); return; }
+    // backgrounds are not in the report; relative URLs resolve against the app
+    w.document.open();
+    w.document.write(html.replace('<head>', `<head><base href="${location.href.replace(/[^/]*$/, '')}">`).replace('<body>', `<body><p class="noprint"><button onclick="print()">${t('Print / save as PDF')}</button></p>`));
+    w.document.close();
+  }
+
+  // --- helpers -------------------------------------------------------------------------------------------
+  download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name.replace(/[\\/:*?"<>|]+/g, '_');
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  toast(msg, ms = 3500) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => el.classList.remove('on'), ms);
+  }
+  status(s) { $('status').textContent = s; }
+  askNumber(label, v) { return this.dialogs.askNumber(label, v); }
+}
+
+const escapeHtml = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+const app = new App();
+window.__app = app;
+app.start().catch((e) => { console.error(e); document.body.insertAdjacentHTML('afterbegin', `<p style="color:#b42318;padding:12px">Could not start: ${escapeHtml(e.message)}</p>`); });
+
+export { uid, normalise, language };

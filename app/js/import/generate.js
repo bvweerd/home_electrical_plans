@@ -228,3 +228,24 @@ export function generateHouse(opts = {}) {
   for (const f of p.buildings.flatMap((x) => x.floors)) for (const r of f.rooms) r.name ??= null;
   return normalise(p);
 }
+
+/**
+ * A detached building (garage, outbuilding, carport store): one rectangular room with a door and a window.
+ * offset: position on the site relative to the main building (m).
+ */
+export function rectBuilding({ name = 'Garage', kind = 'garage', width = 6, depth = 4, offset = { x: 0, y: 0 }, seed = 3 } = {}) {
+  const rand = makeRng(seed);
+  const type = kind === 'garage' ? 'garage' : 'outbuilding';
+  const b = newBuilding(name, kind, offset);
+  const f = makeFloor(rand, { parts: [{ x: 0, y: 0, w: width, h: depth }] }, [type], { entrance: false });
+  const ext = f.walls.filter((w) => w.exterior);
+  const front = ext.find((w) => Math.abs(w.a.y - w.b.y) < 1e-6 && w.a.y > 0.5) ?? ext[0];
+  const L = Math.hypot(front.b.x - front.a.x, front.b.y - front.a.y);
+  if (kind === 'garage' && L > 3) f.openings.push({ id: uid('o'), wallId: front.id, kind: 'door', t: L / 2, width: Math.min(2.5, L - 0.8), sill: 0, exterior: true });
+  else f.openings.push({ id: uid('o'), wallId: front.id, kind: 'door', t: Math.min(L - 0.6, 1.0), width: 0.9, sill: 0, exterior: true });
+  const side = ext.find((w) => w !== front && Math.abs(w.a.x - w.b.x) < 1e-6);
+  if (side && kind === 'garage') f.openings.push({ id: uid('o'), wallId: side.id, kind: 'door', t: 1.0, width: 0.9, sill: 0, exterior: true });
+  f.rooms[0].name = name;
+  b.floors = [f];
+  return b;
+}

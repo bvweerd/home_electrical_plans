@@ -32,7 +32,7 @@ export function bomHTML(bom, catalog, t = ident, { mode = 'store' } = {}) {
     html += `<tr class="group"><th colspan="${mode === 'store' ? 3 + stores.length : 5}">${esc(t(GROUPS[g] ?? g))}</th></tr>`;
     for (const l of lines) {
       const need = `${l.qty}${l.unit === 'm' || l.unit === 'roll' ? ' m' : l.unit === 'pack' ? ` × ${catalog.items[l.id]?.pack_qty ?? ''}` : ''}`;
-      html += `<tr data-item="${esc(l.id)}" title="${esc(l.why.join(', '))}"><td>${esc(t(l.name))}</td><td><i>${esc(l.name_sv ?? '')}</i></td><td class="num">${esc(need)}</td>`;
+      html += `<tr data-item="${esc(l.id)}" title="${esc(l.why.join(', '))}"><td>${esc(l.name)}</td><td><i>${esc(l.name_sv ?? '')}</i></td><td class="num">${esc(need)}</td>`;
       if (mode === 'store') {
         for (const s of stores) {
           const v = l.per[s];
@@ -64,7 +64,7 @@ export function bomHTML(bom, catalog, t = ident, { mode = 'store' } = {}) {
 export function bomCSV(bom, catalog, t = ident) {
   const stores = Object.keys(bom.totals);
   const rows = bom.lines.map((l) => {
-    const r = { id: l.id, name: t(l.name), name_sv: l.name_sv, qty: l.qty, unit: l.unit };
+    const r = { id: l.id, name: l.name, name_sv: l.name_sv, qty: l.qty, unit: l.unit };
     for (const s of stores) { r[`${s}_buy`] = l.per[s]?.text ?? ''; r[`${s}_sek`] = l.per[s]?.price ?? ''; }
     return r;
   });

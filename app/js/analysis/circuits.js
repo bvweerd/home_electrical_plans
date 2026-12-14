@@ -129,7 +129,9 @@ export function planCircuits(project, rules) {
 
     // media cabinet
     if (b === board.building && b.floors.some((f) => f.panels.some((p) => p.kind === 'media'))) {
-      push(newCircuit('dedicated', 'Media cabinet', { prot: 10, cable: '3G1.5', diversity: 1 }, { appliance: 'media', loadW: APPLIANCES.media.W }));
+      // the cabinet itself is the end point of the group (runs.js locates panels as well as points)
+      const media = b.floors.flatMap((f) => f.panels).find((p) => p.kind === 'media');
+      push(newCircuit('dedicated', 'Media cabinet', { prot: 10, cable: '3G1.5', diversity: 1 }, { appliance: 'media', loadW: APPLIANCES.media.W, points: [media.id] }));
     }
   }
 
@@ -137,9 +139,10 @@ export function planCircuits(project, rules) {
   const mainBoard = boards.find((x) => x.panel.kind === 'main');
   for (const sub of boards.filter((x) => x.panel.kind === 'sub')) {
     if (!mainBoard) break;
-    const c = newCircuit('feed', `Feed ${sub.building.name}`, { prot: R.sub_panel.prot, poles: 3, cable: R.sub_panel.cable, diversity: 0.5 });
+    const c = newCircuit('feed', 'Feed to sub-panel', { prot: R.sub_panel.prot, poles: 3, cable: R.sub_panel.cable, diversity: 0.5 });
     c.rcd = 'none (RCDs in the sub-panel)';
     c.loadW = sub.circuits.reduce((t, x) => t + x.loadW, 0);
+    c.rooms = [sub.building.name];
     c.subBoard = sub;
     mainBoard.circuits.push(c);
     sub.fedBy = c;

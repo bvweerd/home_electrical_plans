@@ -47,6 +47,11 @@ function openingSvg(floor, o, sel) {
       const ox = nx * T * k, oy = ny * T * k;
       s += `<line class="win" x1="${f3(a.x + ox)}" y1="${f3(a.y + oy)}" x2="${f3(b.x + ox)}" y2="${f3(b.y + oy)}"/>`;
     }
+  } else if (o.width >= 1.6) {
+    // wide door (garage/sectional door): no swing, dashed line inside
+    const off = { x: nx * (T / 2 + 0.1), y: ny * (T / 2 + 0.1) };
+    s += `<line class="leaf" stroke-dasharray="0.15 0.08" x1="${f3(a.x + off.x)}" y1="${f3(a.y + off.y)}" x2="${f3(b.x + off.x)}" y2="${f3(b.y + off.y)}"/>`;
+    s += `<line class="leaf" stroke-dasharray="0.15 0.08" x1="${f3(a.x - off.x)}" y1="${f3(a.y - off.y)}" x2="${f3(b.x - off.x)}" y2="${f3(b.y - off.y)}"/>`;
   } else {
     // door leaf and swing (swing: { hinge: 'a'|'b', side: 1|-1 }, default hinge a, side +1)
     const hinge = o.swing?.hinge === 'b' ? b : a, other = hinge === a ? b : a;
@@ -135,7 +140,7 @@ export function renderFloor(project, building, floor, ctx = {}) {
   if (L.has('points')) {
     for (const p of floor.panels) {
       const sym = p.kind === 'media' ? 'panel_media' : p.kind === 'sub' ? 'panel_sub' : 'panel_main';
-      out.push(pointSymbol({ ...p, h: p.h ?? 1.5 }, sym, { cls: `panel${sel.has(p.id) ? ' selected' : ''}`, attrs: `data-id="${p.id}"`, label: p.kind === 'media' ? '' : esc(p.name ?? '') }));
+      out.push(pointSymbol({ ...p, h: p.h ?? 1.5 }, sym, { cls: `panel${sel.has(p.id) ? ' selected' : ''}`, attrs: `data-id="${p.id}"`, label: p.kind === 'media' ? '' : esc(t(p.name ?? '')) }));
     }
     for (const p of floor.points) {
       const pt = POINT_TYPES[p.type];

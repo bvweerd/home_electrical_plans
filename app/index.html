@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home electrical plans</title>
+  <meta name="description" content="Plan a Swedish home electrical installation from a floor plan: points, groups, consumer unit, Ethernet and a priced shopping list.">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="importmap">
+  { "imports": { "js-yaml": "./vendor/js-yaml.mjs" } }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <div>
+        <input id="projectName" class="pname" aria-label="Project name" data-t-title title="Project name">
+        <p data-t>Planning basis · Swedish practice</p>
+      </div>
+    </div>
+    <nav class="actions">
+      <button id="btnNew" class="btn" data-t>New</button>
+      <button id="btnOpen" class="btn" data-t>Open</button>
+      <button id="btnSave" class="btn" data-t>Save</button>
+      <button id="btnShare" class="btn" data-t>Copy link</button>
+      <span class="sep"></span>
+      <button id="btnUndo" class="btn icon" data-t-title title="Undo (Ctrl+Z)">↶</button>
+      <button id="btnRedo" class="btn icon" data-t-title title="Redo (Ctrl+Y)">↷</button>
+      <span class="sep"></span>
+      <button id="btnSuggest" class="btn primary" data-t-title title="Suggest points, groups and panels; your own edits are kept" data-t>Suggest</button>
+      <button id="btnSettings" class="btn" data-t>Settings</button>
+      <button id="btnReport" class="btn" data-t>Report / print</button>
+      <label class="lang"><select id="lang" aria-label="Language"></select></label>
+    </nav>
+    <input type="file" id="fileOpen" accept=".json,application/json" hidden>
+    <input type="file" id="fileImport" accept="image/*,.pdf,application/pdf" hidden>
+  </header>
+
+  <main class="layout">
+    <aside class="tools" id="tools" aria-label="Tools"></aside>
+
+    <section class="stage">
+      <div class="floorbar" id="floorbar"></div>
+      <div class="canvaswrap" id="canvaswrap">
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Floor plan"></svg>
+        <div class="hint" id="hint"></div>
+        <div class="zoom">
+          <button class="btn icon" id="zoomIn" title="Zoom in">+</button>
+          <button class="btn icon" id="zoomOut" title="Zoom out">−</button>
+          <button class="btn icon" id="zoomFit" data-t-title title="Fit to window">⤢</button>
+        </div>
+        <div class="layers" id="layers"></div>
+      </div>
+      <div class="status" id="status"></div>
+    </section>
+
+    <aside class="side">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" data-tab="props" class="on" data-t>Properties</button>
+        <button role="tab" data-tab="checks" data-t>Checks</button>
+        <button role="tab" data-tab="groups" data-t>Groups</button>
+        <button role="tab" data-tab="panel" data-t>Panel</button>
+        <button role="tab" data-tab="bom" data-t>Shopping list</button>
+      </div>
+      <div class="tabbody" id="tabbody"></div>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span data-t>Planning basis: fixed installation work must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). The electrician decides.</span>
+    <span>© 2026 bvweerd · <span data-t>All rights reserved.</span> · <a href="../index.html" data-t>About</a> · <a href="https://github.com/nodeca/js-yaml/blob/master/LICENSE" target="_blank" rel="noopener">js-yaml (MIT)</a></span>
+  </footer>
+
+  <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script type="module" src="js/ui/main.js"></script>
+</body>
+</html>

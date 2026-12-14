@@ -170,7 +170,7 @@ function placePanels(project, building, rules) {
   const all = building.floors.flatMap((f) => f.panels);
   const kind = building.kind === 'main' ? 'main' : 'sub';
   const hasPower = building.floors.some((f) => f.points.some((p) => !['data', 'ap', 'tv', 'smoke'].includes(p.type)));
-  if (!all.some((p) => p.kind === kind) && (kind === 'main' || hasPower)) {
+  if (!all.some((p) => p.kind === kind) && (kind === 'main' || (hasPower && building.wantSubPanel !== false))) {
     const pos = choosePanelPosition(project, building, ground, rules, kind);
     if (pos) ground.panels.push(pos);
   }

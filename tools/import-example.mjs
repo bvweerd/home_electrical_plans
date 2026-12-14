@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, readPng, loadData } from './lib.mjs';
-import { detectPlan, applyLabels } from '../app/js/import/detect.js';
+import { floorFromImage } from '../app/js/import/plan.js';
 import { newProject, normalise } from '../app/js/core/model.js';
 import { pointInPoly } from '../app/js/core/geom.js';
 import { suggestProject } from '../app/js/suggest/index.js';
@@ -17,16 +17,14 @@ const LABELS = [
 
 export function buildExample(data, { suggest = true } = {}) {
   const img = readPng('docs/img/example-floorplan.png');
-  const det = detectPlan(img);
   const p = normalise(newProject('Example: one-storey house'));
   p.settings.houseType = 'fritidshus';
-  const f = p.buildings[0].floors[0];
-  f.background = { src: '../docs/img/example-floorplan.png', x: 0, y: 0, scale: det.scale, w: img.width, h: img.height, opacity: 0.35 };
-  f.walls = det.walls; f.openings = det.openings;
-  f.rooms = det.rooms.map((r, i) => ({ id: `r${i + 1}`, poly: r.poly }));
-  const labels = LABELS.map(([text, x, y]) => ({ text, x: x / det.scale, y: y / det.scale }));
-  const fx = applyLabels(f.rooms, labels, data.rooms, pointInPoly);
-  f.fixtures = fx.map((x, i) => ({ id: `x${i + 1}`, type: x.type, x: x.x, y: x.y, roomId: x.roomId, origin: `label:${x.fromLabel}` }));
+  const { floor, det } = floorFromImage(img, { labels: LABELS.map(([text, x, y]) => ({ text, x, y })), rules: data, src: '../docs/img/example-floorplan.png' });
+  // stable ids for the example (snapshots)
+  floor.rooms.forEach((r, i) => { r.id = `r${i + 1}`; });
+  floor.fixtures.forEach((x, i) => { x.id = `x${i + 1}`; x.roomId = floor.rooms.find((r) => pointInPoly(x, r.poly))?.id; });
+  floor.id = p.buildings[0].floors[0].id;
+  p.buildings[0].floors[0] = floor;
   if (suggest) suggestProject(p, data);
   return { project: p, det };
 }
