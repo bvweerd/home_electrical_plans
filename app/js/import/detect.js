@@ -17,7 +17,7 @@ function luminance(d, i) {
   return 255 - a * (255 - (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]));
 }
 
-/** Connected components (4-neighbour) of a boolean mask; returns bounding boxes with pixel counts. */
+/** Connected components (4-neighbour) of a boolean mask; returns bounding boxes, pixel counts and pixels. */
 function components(mask, w, h) {
   const seen = new Uint8Array(w * h);
   const out = [];
@@ -25,30 +25,70 @@ function components(mask, w, h) {
   for (let s = 0; s < w * h; s++) {
     if (!mask[s] || seen[s]) continue;
     let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
+    const px = [];
     stack.push(s); seen[s] = 1;
     while (stack.length) {
       const i = stack.pop();
+      px.push(i);
       const x = i % w, y = (i / w) | 0;
       n++;
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
       for (const j of nb) if (j >= 0 && mask[j] && !seen[j]) { seen[j] = 1; stack.push(j); }
     }
-    out.push({ x0, y0, x1: x1 + 1, y1: y1 + 1, n });
+    out.push({ x0, y0, x1: x1 + 1, y1: y1 + 1, n, px });
   }
   return out;
 }
 
-/** Pixels that belong to a run of at least minRun dark pixels along rows (dir 'h') or columns ('v'). */
-function longRuns(dark, w, h, minRun, dir) {
-  const m = new Uint8Array(w * h);
+/**
+ * Split a wall component (dir 'h' or 'v') into straight pieces: a new piece starts where the wall steps
+ * sideways or changes thickness (walls offset at a crossing, an interior wall continuing an exterior one).
+ * Bumps shorter than minLen (text, a door leaf touching the wall) stay part of the piece they interrupt.
+ */
+function splitComponent(c, dir, w, minLen) {
+  const along = dir === 'h' ? [c.x0, c.x1] : [c.y0, c.y1];
+  const L = along[1] - along[0];
+  const lo = new Int32Array(L).fill(1 << 30), hi = new Int32Array(L).fill(-1), cnt = new Int32Array(L);
+  for (const i of c.px) {
+    const x = i % w, y = (i / w) | 0;
+    const k = (dir === 'h' ? x : y) - along[0], q = dir === 'h' ? y : x;
+    cnt[k]++; if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q;
+  }
+  // runs of positions with the same cross-section (within a tolerance)
+  const runs = [];
+  for (let k = 0; k < L; k++) {
+    const r = runs[runs.length - 1];
+    if (!cnt[k]) continue;
+    const tol = r ? Math.max(2, 0.25 * (r.hi - r.lo + 1)) : 0;
+    if (r && r.end === k && Math.abs(lo[k] - r.lo) <= tol && Math.abs(hi[k] - r.hi) <= tol) { r.end = k + 1; r.n += cnt[k]; continue; }
+    runs.push({ start: k, end: k + 1, lo: lo[k], hi: hi[k], n: cnt[k] });
+  }
+  // fold short runs into a neighbour on the same line
+  const pieces = [];
+  for (const r of runs) {
+    const p = pieces[pieces.length - 1];
+    if (p && p.end === r.start && (r.end - r.start < minLen || p.end - p.start < minLen)) {
+      const keep = p.end - p.start >= r.end - r.start ? p : r;
+      pieces[pieces.length - 1] = { start: p.start, end: r.end, lo: keep.lo, hi: keep.hi, n: p.n + r.n };
+    } else pieces.push({ ...r });
+  }
+  return pieces.map((p) => {
+    const a = along[0] + p.start, b = along[0] + p.end;
+    return dir === 'h' ? { x0: a, x1: b, y0: p.lo, y1: p.hi + 1, n: p.n } : { y0: a, y1: b, x0: p.lo, x1: p.hi + 1, n: p.n };
+  });
+}
+
+/** Length of the dark run through every pixel, along rows (dir 'h') or columns ('v'). */
+function runLengths(dark, w, h, dir) {
+  const r = new Uint16Array(w * h);
   if (dir === 'h') {
     for (let y = 0; y < h; y++) {
       let s = -1;
       for (let x = 0; x <= w; x++) {
         const on = x < w && dark[y * w + x];
         if (on && s < 0) s = x;
-        if (!on && s >= 0) { if (x - s >= minRun) for (let k = s; k < x; k++) m[y * w + k] = 1; s = -1; }
+        if (!on && s >= 0) { const L = Math.min(65535, x - s); for (let k = s; k < x; k++) r[y * w + k] = L; s = -1; }
       }
     }
   } else {
@@ -57,11 +97,54 @@ function longRuns(dark, w, h, minRun, dir) {
       for (let y = 0; y <= h; y++) {
         const on = y < h && dark[y * w + x];
         if (on && s < 0) s = y;
-        if (!on && s >= 0) { if (y - s >= minRun) for (let k = s; k < y; k++) m[k * w + x] = 1; s = -1; }
+        if (!on && s >= 0) { const L = Math.min(65535, y - s); for (let k = s; k < y; k++) r[k * w + x] = L; s = -1; }
       }
     }
   }
-  return m;
+  return r;
+}
+
+/**
+ * Wall pixels per direction: a pixel is part of a horizontal wall when its horizontal run is long (≥ minRun)
+ * and clearly longer than its vertical run (the wall thickness), and the other way round. Junctions and
+ * corners, where both runs are long, belong to both directions. This keeps thick exterior walls apart
+ * from the walls that run into them.
+ */
+function wallMasks(dark, w, h, minRun) {
+  const H = runLengths(dark, w, h, 'h'), V = runLengths(dark, w, h, 'v');
+  const ch = new Uint8Array(w * h), cv = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    if (!dark[i]) continue;
+    if (H[i] >= minRun && H[i] >= 2 * V[i]) ch[i] = 1;
+    if (V[i] >= minRun && V[i] >= 2 * H[i]) cv[i] = 1;
+  }
+  // a whole run belongs to a direction when it carries a clear wall of that direction (≥ minRun/2 clear
+  // pixels): this adds the junctions and corners, not the thickness of the crossing walls
+  const mh = new Uint8Array(w * h), mv = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    let s = -1, n = 0;
+    for (let x = 0; x <= w; x++) {
+      const i = y * w + x, on = x < w && dark[i];
+      if (on) { if (s < 0) { s = x; n = 0; } n += ch[i]; }
+      if (!on && s >= 0) { if (n >= minRun / 2) for (let k = s; k < x; k++) mh[y * w + k] = 1; s = -1; }
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let s = -1, n = 0;
+    for (let y = 0; y <= h; y++) {
+      const i = y * w + x, on = y < h && dark[i];
+      if (on) { if (s < 0) { s = y; n = 0; } n += cv[i]; }
+      if (!on && s >= 0) { if (n >= minRun / 2) for (let k = s; k < y; k++) mv[k * w + x] = 1; s = -1; }
+    }
+  }
+  // drop thin lines (window panes, dimension lines) that would glue the wall pieces of a run together:
+  // a pixel of a horizontal wall needs at least 3 mask pixels across it, likewise for vertical walls
+  const thin = (m, across) => {
+    const R = runLengths(m, w, h, across);
+    for (let i = 0; i < w * h; i++) if (m[i] && R[i] < 3) m[i] = 0;
+  };
+  thin(mh, 'v'); thin(mv, 'h');
+  return { h: mh, v: mv };
 }
 
 /**
@@ -79,9 +162,10 @@ export function detectPlan(img, options = {}) {
 
   // 1. wall rectangles
   const rects = [];
+  const masks = wallMasks(dark, w, h, minRun);
   for (const dir of ['h', 'v']) {
-    const m = longRuns(dark, w, h, minRun, dir);
-    for (const c of components(m, w, h)) {
+    const m = masks[dir];
+    for (const c of components(m, w, h).flatMap((k) => splitComponent(k, dir, w, minRun / 2))) {
       const lenPx = dir === 'h' ? c.x1 - c.x0 : c.y1 - c.y0;
       const thick = dir === 'h' ? c.y1 - c.y0 : c.x1 - c.x0;
       const fill = c.n / ((c.x1 - c.x0) * (c.y1 - c.y0));
@@ -98,7 +182,6 @@ export function detectPlan(img, options = {}) {
 
   // 2a. merge collinear segments with a gap (openings)
   const maxGap = Math.max(9 * maxThick, minRun * 4);
-  const tolC = Math.max(2, maxThick * 0.35);
   let merged = true;
   while (merged) {
     merged = false;
@@ -107,7 +190,8 @@ export function detectPlan(img, options = {}) {
       for (let j = 0; j < segs.length; j++) {
         if (i === j) continue;
         const s = segs[i], u = segs[j];
-        if (s.dir !== u.dir || Math.abs(s.c - u.c) > tolC || Math.abs(s.t - u.t) > Math.max(2, 0.4 * Math.max(s.t, u.t))) continue;
+        // offset tolerance from the thinner of the two: walls on either side of a crossing wall are often offset
+        if (s.dir !== u.dir || Math.abs(s.c - u.c) > Math.max(2, Math.min(s.t, u.t) * 0.35) || Math.abs(s.t - u.t) > Math.max(2, 0.4 * Math.max(s.t, u.t))) continue;
         if (u.a < s.a) continue;
         const gap = u.a - s.b;
         if (gap > maxGap) continue;
@@ -115,7 +199,8 @@ export function detectPlan(img, options = {}) {
         const gaps = [...s.gaps, ...u.gaps];
         if (gap > minThick) gaps.push({ a: s.b, b: u.a, kind: 'gap' });
         const tt = (s.t * (s.b - s.a) + u.t * (u.b - u.a)) / (s.b - s.a + u.b - u.a);
-        segs[i] = { dir: s.dir, c: (s.c + u.c) / 2, a: Math.min(s.a, u.a), b: Math.max(s.b, u.b), t: tt, gaps };
+        const lc = (s.c * (s.b - s.a) + u.c * (u.b - u.a)) / (s.b - s.a + u.b - u.a);
+        segs[i] = { dir: s.dir, c: lc, a: Math.min(s.a, u.a), b: Math.max(s.b, u.b), t: tt, gaps };
         segs.splice(j, 1);
         merged = true;
         break outer;
@@ -166,7 +251,12 @@ export function detectPlan(img, options = {}) {
   segs = segs.filter((s, i) => total.get(find(i)) >= 0.3 * biggest);
 
   // 3. scale
-  const gapW = segs.flatMap((s) => s.gaps.map((g) => g.b - g.a)).filter((g) => g > maxThick * 2).sort((p, q) => p - q);
+  // windows sit in the (thicker) exterior walls: take the door width from gaps in interior walls when the
+  // plan shows a clear difference in thickness, else from all gaps
+  const tMax = Math.max(...segs.map((s) => s.t));
+  const gapsOf = (list) => list.flatMap((s) => s.gaps.map((g) => g.b - g.a)).filter((g) => g > maxThick * 2).sort((p, q) => p - q);
+  const inner = gapsOf(segs.filter((s) => s.t < 0.75 * tMax));
+  const gapW = inner.length >= 3 ? inner : gapsOf(segs);
   let scale = options.scale;
   if (!scale) {
     // doors are the most frequent opening width; windows vary. Median of the narrower half + the middle ≈ door.

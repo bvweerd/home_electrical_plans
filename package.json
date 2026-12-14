@@ -9,7 +9,8 @@
     "snapshot": "node tools/snapshot.mjs",
     "example": "node tools/import-example.mjs",
     "i18n": "node tools/i18n.mjs",
-    "ui": "node tools/ui.mjs"
+    "ui": "node tools/ui.mjs",
+    "detect": "node tools/detect-check.mjs"
   },
   "devDependencies": {
     "js-yaml": "4.1.0",
