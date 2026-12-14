@@ -22,6 +22,7 @@ heights:
   outdoor_light:   {default: 2.0}
   outdoor_outlet:  {default: 1.0}
   ev_charger:      {default: 1.2}
+  heat_pump_out:   {default: 1.0}            # safety switch beside the outdoor unit (practice)
   panel:           {default: 1.5}
 
 clearances:
@@ -63,7 +64,9 @@ circuits:
 rcd:
   max_ma: 30
   rcd_rating_a: 40
-  rcbo_for: [ev, outdoor, sub_panel]
+  # RCBO (personskyddsautomat) per group for these kinds/appliances: a fault there does not switch off the
+  # rest, and the rest does not switch off the freezer. Practice (Hager PSA folder; Byggahus), not a rule.
+  rcbo_for: [ev, outdoor, fridge, freezer, fridge_freezer, water_heater, heat_pump_air_air, heat_pump_air_water]
 
 panel:
   spare_share: 0.3

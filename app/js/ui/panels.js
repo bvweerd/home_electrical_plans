@@ -1,11 +1,12 @@
 // The side panel: properties of the selection, checks, groups, consumer unit and shopping list.
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isLight } from '../core/types.js';
 import { area, dist } from '../core/geom.js';
-import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cableHTML } from '../output/schedule.js';
+import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML, pullCSV } from '../output/schedule.js';
 import { panelLayoutSVG, singleLineSVG } from '../output/panel.js';
 import { bomHTML, bomCSV } from '../output/bomview.js';
 import { messageText } from '../output/report.js';
 import { boardShort } from '../output/drawing.js';
+import { RATINGS, feedSettings } from '../analysis/circuits.js';
 import { pin } from './edit.js';
 import { t } from './i18n.js';
 
@@ -170,7 +171,7 @@ export class SidePanel {
     const an = this.app.analysis;
     if (!an) return '';
     const rows = scheduleRows(this.store.project, an, t);
-    let h = `<div class="row"><button class="btn" data-act="csvSchedule">CSV</button><span class="muted">${esc(t('Click a group to select its points; change protection or cable below.'))}</span></div>`;
+    let h = `<div class="row"><button class="btn" data-act="csvSchedule">CSV</button><button class="btn" data-act="csvPull">${esc(t('Pull list'))} CSV</button>${this.app.focusRun ? `<button class="btn" data-act="clearFocus">${esc(t('Show all routes'))}</button>` : ''}<span class="muted">${esc(t('Click a group to see its route and points; change protection, RCD or cable below.'))}</span></div>`;
     h += `<div class="bomwrap">${scheduleHTML(rows, t)}</div>`;
     const key = this.selGroup;
     const c = key && an.plan.boards.flatMap((b) => b.circuits).find((x) => x.key === key);
@@ -178,9 +179,12 @@ export class SidePanel {
       const ov = this.store.project.overrides[key] ?? {};
       h += `<h3>${esc(t('Group'))} ${esc(c.numberLabel)}: ${esc(t(c.label))}</h3>`;
       h += field('Label', `<input data-ov="label" value="${esc(ov.label ?? '')}" placeholder="${esc(t(c.label))}">`);
-      h += field('Protection (A)', `<select data-ov="prot"><option value="">${esc(t('automatic'))} (${c.prot})</option>${[6, 10, 13, 16, 20, 25, 32].map((a) => `<option${ov.prot === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
-      h += field('Cable', `<select data-ov="cable"><option value="">${esc(t('automatic'))} (${c.cable})</option>${['3G1.5', '3G2.5', '5G1.5', '5G2.5', '5G6', '5G10'].map((a) => `<option${ov.cable === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
-      h += field('RCBO (own RCD)', `<input data-ov="rcd" type="checkbox"${ov.rcd === 'RCBO' ? ' checked' : ''}>`);
+      h += field('Protection (A)', `<select data-ov="prot"><option value="">${esc(t('automatic'))} (${c.prot})</option>${RATINGS.map((a) => `<option${ov.prot === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
+      h += field('Cable', `<select data-ov="cable"><option value="">${esc(t('automatic'))} (${c.cable})</option>${['3G1.5', '3G2.5', '3G6', '5G1.5', '5G2.5', '5G6', '5G10'].map((a) => `<option${ov.cable === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
+      const board = an.plan.boards.find((b) => b.circuits.includes(c));
+      h += field('RCD', this.rcdSelect(board, c));
+      if (c.poles !== 3 && board.phases !== 1) h += field('Phase', this.phaseSelect(c));
+      h += `<h3>${esc(t('Pull list'))}</h3><div class="bomwrap">${pullHTML(pullRows(this.store.project, an, t), t, { key: c.key })}</div>`;
       h += `<p class="muted">${esc(t('Group keys follow the rooms; if you change the rooms or the grouping, check overrides again.'))}</p>`;
     }
     h += `<h3>${esc(t('Cable list'))}</h3>${cableHTML(cableRows(an, t), t)}`;
@@ -188,17 +192,70 @@ export class SidePanel {
   }
 
   // --- panel ---------------------------------------------------------------------------------------------
+  rcdSelect(board, c, key = '') {
+    const ov = c.override ?? {};
+    const k = key ? ` data-key="${esc(key)}"` : '';
+    const o = (v, label) => `<option value="${v}"${(ov.rcd ?? '') === v ? ' selected' : ''}>${esc(label)}</option>`;
+    return `<select data-ov="rcd"${k} title="${esc(t('RCD'))}">${o('', `${c.rcd ?? '—'} · ${t('auto')}`)}${board.rcds.map((r) => o(r.id, r.id)).join('')}${o(`JFB${board.rcds.length + 1}`, `JFB${board.rcds.length + 1} (${t('new')})`)}${o('RCBO', t('RCBO (own RCD)'))}${o('none', t('none'))}</select>`;
+  }
+
+  phaseSelect(c, key = '') {
+    const ov = c.override ?? {};
+    const k = key ? ` data-key="${esc(key)}"` : '';
+    return `<select data-ov="phase"${k}><option value="">${esc(c.phase ?? '')} · ${esc(t('auto'))}</option>${['L1', 'L2', 'L3'].map((p) => `<option${ov.phase === p ? ' selected' : ''}>${p}</option>`).join('')}</select>`;
+  }
+
   panel() {
     const an = this.app.analysis;
     if (!an) return '';
     if (!an.plan.boards.length) return `<p>${esc(t('No consumer unit yet: press Suggest or place one with the panel tool.'))}</p>`;
-    const rows = scheduleRows(this.store.project, an, t);
-    let h = '';
+    const project = this.store.project;
+    const rows = scheduleRows(project, an, t);
+    let h = `<p class="muted">${esc(t('Arrange the consumer unit: move groups between RCDs, give a group its own RCBO, fix its phase or change the order. Your choices are kept when you suggest again.'))}</p>`;
     for (const b of an.plan.boards) {
-      h += `<h3>${esc(t(b.panel.name ?? 'Consumer unit'))} (${boardShort(an.plan, b)})</h3><div class="panelsvg">${panelLayoutSVG(an.plan, b, t)}</div>`;
-      h += `<details><summary>${esc(t('Single-line diagram'))}</summary><div class="panelsvg" style="overflow-x:auto">${singleLineSVG(this.store.project, an.plan, b, t)}</div></details>`;
+      const P = b.panel;
+      h += `<h3>${esc(t(P.name ?? 'Consumer unit'))} (${boardShort(an.plan, b)}) · ${b.phases === 1 ? '1~ 230 V' : '3~ 400 V'}</h3>`;
+      // board settings
+      h += `<div class="grid2">`;
+      h += field('RCDs (jordfelsbrytare)', `<select data-board="${P.id}" data-bprop="rcdCount"><option value="">${esc(t('automatic'))} (${b.rcdsAuto})</option>${[1, 2, 3, 4, 5, 6].map((n) => `<option${P.rcdCount === n ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
+      h += field('Size (modules)', `<select data-board="${P.id}" data-bprop="modules"><option value="">${esc(t('automatic'))} (${b.sizeAuto})</option>${[12, 18, 24, 36, 48, 54, 72, 96].filter((n) => n >= b.modulesUsed).map((n) => `<option${P.modules === n ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
+      h += `</div><p class="muted">${b.modulesUsed} ${esc(t('modules used'))} · ${b.size - b.modulesUsed} ${esc(t('free'))}</p>`;
+      if (P.kind === 'sub' && b.fedBy) h += this.feedForm(b);
+      // groups per block
+      const names = [...b.rcds.map((r) => `${r.id} 40 A 30 mA`), t('RCBO (own RCD)'), t('Other')];
+      h += `<table class="arrange"><thead><tr><th>${esc(t('Group'))}</th><th>${esc(t('Purpose'))}</th><th>${esc(t('RCD'))}</th><th>${esc(t('Phase'))}</th><th>A</th><th></th></tr></thead><tbody>`;
+      b.blocks.forEach((blk, bi) => {
+        if (!blk.length) return;
+        h += `<tr class="group"><th colspan="6">${esc(names[bi] ?? '')}</th></tr>`;
+        blk.forEach((c, i) => {
+          const fixedPhase = c.poles === 3 || b.phases === 1;
+          h += `<tr data-key="${esc(c.key)}"><td>${esc(c.numberLabel)}</td><td>${esc(t(c.label))}<br><small class="muted">${esc((c.rooms ?? []).join(', '))}</small></td>`;
+          h += `<td>${c.kind === 'feed' ? esc(c.rcd) : this.rcdSelect(b, c, c.key)}</td>`;
+          h += `<td>${fixedPhase || c.kind === 'feed' ? esc(c.phase ?? '') : this.phaseSelect(c, c.key)}</td>`;
+          h += `<td>${c.kind === 'feed' ? c.prot : `<select data-ov="prot" data-key="${esc(c.key)}">${RATINGS.map((a) => `<option${c.prot === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`}</td>`;
+          h += `<td class="nowrap"><button class="mini" data-act="moveGroup" data-dir="-1" data-key="${esc(c.key)}"${i === 0 ? ' disabled' : ''} title="${esc(t('Move up'))}">▲</button><button class="mini" data-act="moveGroup" data-dir="1" data-key="${esc(c.key)}"${i === blk.length - 1 ? ' disabled' : ''} title="${esc(t('Move down'))}">▼</button></td></tr>`;
+        });
+      });
+      h += `</tbody></table>`;
+      h += `<div class="panelsvg">${panelLayoutSVG(an.plan, b, t)}</div>`;
+      h += `<details><summary>${esc(t('Single-line diagram'))}</summary><div class="panelsvg" style="overflow-x:auto">${singleLineSVG(project, an.plan, b, t)}</div></details>`;
     }
+    h += `<div class="row"><button class="btn" data-act="resetPanel">${esc(t('Back to the suggested arrangement'))}</button></div>`;
     h += `<h3>${esc(t('Label for the door'))}</h3>${doorLabelHTML(rows, t)}`;
+    return h;
+  }
+
+  /** The feed to a sub-panel: phases, breaker, cable and RCD in the main panel. */
+  feedForm(b) {
+    const bld = b.building, f = bld.feed ?? {}, fs = b.fedBy.feed;
+    const s = this.store.project.settings;
+    const o = (v, cur, label) => `<option value="${v}"${String(cur ?? '') === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
+    let h = `<h4>${esc(t('Feed from the main panel'))}</h4><div class="grid2">`;
+    h += field('Phases', `<select data-feed="${bld.id}" data-fprop="phases"${s.phases === 1 ? ' disabled' : ''}>${o('', f.phases, `${t('automatic')} (${fs.phases})`)}${o(1, f.phases, '1 (230 V)')}${o(3, f.phases, '3 (400 V)')}</select>`);
+    h += field('Breaker in the main panel (A)', `<select data-feed="${bld.id}" data-fprop="prot">${o('', f.prot, `${t('automatic')} (${fs.prot})`)}${RATINGS.map((a) => o(a, f.prot, `${a}${a >= s.mainFuse ? ` (≥ ${t('main fuse')})` : ''}`)).join('')}</select>`);
+    h += field('Cable', `<select data-feed="${bld.id}" data-fprop="cable">${o('', f.cable, `${t('automatic')} (${fs.cable})`)}${(fs.phases === 3 ? ['5G6', '5G10', '5G16'] : ['3G6', '3G10']).map((c) => o(c, f.cable, c)).join('')}</select>`);
+    h += field('RCD in the main panel', `<select data-feed="${bld.id}" data-fprop="rcd">${o('', f.rcd, t('none (30 mA in the sub-panel)'))}${o('rcd300s', f.rcd, t('300 mA type S (selective)'))}${o('rcd30', f.rcd, t('30 mA (not selective)'))}</select>`);
+    h += `</div><p class="muted">${esc(t('Ground cable'))}: ${esc(fs.ground)}. ${esc(t('The sub-panel has its own main switch and 30 mA RCDs. A 300 mA type S RCD in the main panel is allowed as extra fire protection; it does not replace the 30 mA RCDs.'))}</p>`;
     return h;
   }
 
@@ -222,12 +279,34 @@ export class SidePanel {
       return;
     }
     if (el.dataset.bommode != null) { this.bomMode = el.value; this.render(); return; }
+    if (el.dataset.board) {
+      st.commit((p) => {
+        const P = p.buildings.flatMap((b) => b.floors.flatMap((f) => f.panels)).find((x) => x.id === el.dataset.board);
+        if (!P) return;
+        if (el.value === '') delete P[el.dataset.bprop]; else P[el.dataset.bprop] = parseInt(el.value, 10);
+      });
+      return;
+    }
+    if (el.dataset.feed) {
+      st.commit((p) => {
+        const bld = p.buildings.find((b) => b.id === el.dataset.feed);
+        if (!bld) return;
+        const f = (bld.feed ??= {});
+        const k = el.dataset.fprop;
+        const v = el.value === '' ? null : ['phases', 'prot'].includes(k) ? parseInt(el.value, 10) : el.value;
+        if (v == null) delete f[k]; else f[k] = v;
+        // a cable for the other number of phases does not fit any more
+        if (k === 'phases') delete f.cable;
+        if (!Object.keys(f).length) delete bld.feed;
+      });
+      return;
+    }
     if (el.dataset.ov) {
-      const key = this.selGroup;
+      const key = el.dataset.key ?? this.selGroup;
       st.commit((p) => {
         const ov = (p.overrides[key] ??= {});
         const k = el.dataset.ov;
-        const v = el.type === 'checkbox' ? (el.checked ? 'RCBO' : null) : el.value === '' ? null : k === 'prot' ? parseInt(el.value, 10) : el.value;
+        const v = el.value === '' ? null : k === 'prot' ? parseInt(el.value, 10) : el.value;
         if (v == null) delete ov[k]; else ov[k] = v;
         if (!Object.keys(ov).length) delete p.overrides[key];
       });
@@ -261,6 +340,19 @@ export class SidePanel {
     }
   }
 
+  /** Swap a group with its neighbour in its block (RCD) and keep that order. */
+  moveGroup(key, dir) {
+    const an = this.app.analysis;
+    for (const b of an.plan.boards) for (const blk of b.blocks) {
+      const i = blk.findIndex((c) => c.key === key);
+      if (i < 0 || !blk[i + dir]) continue;
+      const order = blk.map((c) => c.key);
+      [order[i], order[i + dir]] = [order[i + dir], order[i]];
+      this.store.commit((p) => { order.forEach((k, n) => { (p.overrides[k] ??= {}).order = n; }); });
+      return;
+    }
+  }
+
   onClick(e) {
     const st = this.store;
     const act = e.target.closest('[data-act]')?.dataset.act;
@@ -274,6 +366,18 @@ export class SidePanel {
         return;
       }
       if (act === 'suggestRoom' || act === 'suggest') { this.app.suggest(); return; }
+      if (act === 'moveGroup') { this.moveGroup(e.target.closest('[data-key]').dataset.key, parseInt(e.target.closest('[data-dir]').dataset.dir, 10)); return; }
+      if (act === 'clearFocus') { this.selGroup = null; this.app.showRun(null); return; }
+      if (act === 'csvPull') { this.app.download(`${st.project.name}-pull-list.csv`, '﻿' + pullCSV(pullRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
+      if (act === 'showRun') { this.app.showRun(e.target.closest('[data-key]').dataset.key); return; }
+      if (act === 'resetPanel') {
+        st.commit((p) => {
+          for (const o of Object.values(p.overrides)) { delete o.rcd; delete o.phase; delete o.order; }
+          for (const k of Object.keys(p.overrides)) if (!Object.keys(p.overrides[k]).length) delete p.overrides[k];
+          for (const b of p.buildings) for (const f of b.floors) for (const P of f.panels) { delete P.rcdCount; delete P.modules; }
+        });
+        return;
+      }
       if (act === 'import') { this.app.importFile(); return; }
       if (act === 'new') { this.app.newDialog(); return; }
       if (act === 'csvSchedule') { this.app.download(`${st.project.name}-group-schedule.csv`, '﻿' + scheduleCSV(scheduleRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
@@ -286,9 +390,7 @@ export class SidePanel {
     const row = e.target.closest('tr[data-key]');
     if (row && this.tab === 'groups') {
       this.selGroup = row.dataset.key;
-      const c = this.app.analysis.plan.boards.flatMap((b) => b.circuits).find((x) => x.key === this.selGroup);
-      if (c?.points.length) this.app.focusIds(c.points, { keepTab: true });
-      this.render();
+      this.app.showRun(this.selGroup);
     }
   }
 }

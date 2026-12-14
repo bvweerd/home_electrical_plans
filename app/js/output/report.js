@@ -1,7 +1,7 @@
 // The complete printable report as one HTML document: drawings per floor, checks, group schedule, door
 // label, consumer unit layout, single-line diagram, cable list and the shopping list.
 import { renderSheet } from './drawing.js';
-import { scheduleRows, scheduleHTML, doorLabelHTML, cableRows, cableHTML } from './schedule.js';
+import { scheduleRows, scheduleHTML, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML } from './schedule.js';
 import { panelLayoutSVG, singleLineSVG } from './panel.js';
 import { bomHTML } from './bomview.js';
 import { CONSTRUCTION, WIRING } from '../core/model.js';
@@ -29,7 +29,7 @@ th{background:#f1f3f4}td.num{text-align:right;white-space:nowrap}tr.group th{bac
 @page{size:A4;margin:12mm}
 `;
 
-export function reportHTML(project, analysis, rules, { t = ident, date = null } = {}) {
+export function reportHTML(project, analysis, rules, { t = ident, date = null, groupSheets = true } = {}) {
   const d = date ?? new Date().toISOString().slice(0, 10);
   const s = project.settings;
   const rows = scheduleRows(project, analysis, t);
@@ -55,6 +55,24 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null } 
   for (const b of project.buildings) for (const f of b.floors) {
     if (!f.rooms.length && !f.points.length) continue;
     parts.push(`<div class="sheet">${renderSheet(project, b, f, { analysis, t, date: d })}</div>`);
+  }
+  // conduit routes: one route sheet per floor, the pull list, then one sheet per group
+  parts.push(`<h2>${esc(t('Conduit routes'))} (${esc(t('route drawing'))})</h2><p class="note">${esc(t('Routes are a proposal; the electrician decides.'))}</p>`);
+  const floorsWith = [];
+  for (const b of project.buildings) for (const f of b.floors) if (f.rooms.length || f.points.length) floorsWith.push([b, f]);
+  for (const [b, f] of floorsWith) parts.push(`<div class="sheet">${renderSheet(project, b, f, { analysis, t, date: d, sheet: 'trace' })}</div>`);
+  const pulls = pullRows(project, analysis, t);
+  parts.push(`<h2>${esc(t('Pull list'))}</h2>${pullHTML(pulls, t)}`);
+  if (groupSheets) {
+    parts.push(`<h2>${esc(t('Routes per group'))}</h2>`);
+    for (const board of analysis.plan.boards) for (const c of board.circuits) {
+      const r = analysis.runs.circuits.get(c.key);
+      if (!r) continue;
+      for (const [b, f] of floorsWith) {
+        if (!r.segments.some((x) => x.floorId === f.id)) continue;
+        parts.push(`<div class="sheet">${renderSheet(project, b, f, { analysis, t, date: d, focus: c.key })}${pullHTML(pulls, t, { key: c.key })}</div>`);
+      }
+    }
   }
   // schedule
   parts.push(`<h2>${esc(t('Group schedule'))} (${esc(t('gruppförteckning'))})</h2>${scheduleHTML(rows, t)}`);

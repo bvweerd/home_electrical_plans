@@ -110,3 +110,58 @@ Set per project (Settings); they change the boxes and cables in the shopping lis
 |---|---|---|
 | Loop (*genomgående*) | the cable runs box to box; connections in the device boxes | deeper boxes, connectors per box |
 | Junction box (*kopplingsdosa*) | one junction box per room in the ceiling, a drop to every point | one junction box per room, more cable |
+
+## 8. Supply: one or three phases
+
+Swedish villas are almost always three-phase (3 × 16–25 A). Older cottages (*fritidshus*) may be single-phase;
+the grid operator knows. With **Phases = 1** the engine uses the single-phase variant of three-phase appliances
+(🟡 practice, [Byggahus](https://www.byggahus.se/forum/threads/1-fas-spis-vilken-kabel.117255/)):
+
+| Appliance | 3-phase | 1-phase |
+|---|---|---|
+| Hob | 3 × 16 A, 5G2.5 | 1 × 20 A, 3G6 (power management in the hob) |
+| Water heater | 3 × 10 A, 5G1.5 | 1 × 16 A, 3G2.5 |
+| EV charger | 11 kW, 3 × 16 A, 5G6 | 3.7 kW, 1 × 16 A, 3G6 |
+| Air-to-water heat pump | 3 × 16 A, 5G2.5 | 1 × 16 A, 3G2.5 |
+| Sauna heater | 6 kW, 3 × 16 A | 3.6 kW, 1 × 16 A |
+| Three-phase outlet (CEE) | 3 × 16 A | not possible: error |
+
+## 9. Feed to a sub-panel (garage, outbuilding)
+
+Set per building in the Panel tab. Defaults (🟡 practice):
+
+- **Phases:** automatic: three-phase when the sub-panel has three-phase groups or more than 3 kW demand, else
+  single-phase.
+- **Breaker in the main panel:** the largest rating *below* the main fuse (so a fault does not blow the main fuse),
+  at most 20 A (3-phase) or 16 A (1-phase). Cable 5G10 / 3G6; ground cable N1XE-U / N1XV-U in conduit.
+- **RCD in the main panel:** none by default. The breaker gives fault protection in the TN system (the electrician
+  measures the loop impedance) and the sub-panel has its own main switch and 30 mA RCDs. A **300 mA type S**
+  (selective, delayed) RCD may be added as fire/installation protection; it is selective against the 30 mA RCDs
+  downstream and does not replace them
+  ([Hager](https://assets.hager.com/step-content/P/HA_22844867/Document/std.lang.all/SE_TECHAPP_28-04-2015_33_JFB.pdf),
+  [Siemens](https://assets.new.siemens.com/siemens/assets/api/uuid:7135f225-3055-4424-a332-6cd6f792c702/presentation-normapparater-2021-02-19-johan-kareback.pdf)).
+  A 30 mA RCD in the main panel is allowed but not selective (warning).
+
+## 10. RCBOs and heat pumps
+
+- **RCBO (*personskyddsautomat*) per group** for EV charger, outdoor, fridge/freezer, water heater and heat pumps;
+  the other groups share 2+ RCDs (🟡 [Hager PSA](https://assets1.sc.hager.com/sweden/files/PSA_folder_digital.pdf)).
+  Everything can be rearranged in the Panel tab: RCD per group, own RCBO, phase, rating, order, number of RCDs and
+  panel size.
+- **Heat pump outdoor unit** (Settings: air-to-air, air-to-water or none): on the façade of the living room
+  (air-to-air) or the technical room/laundry (air-to-water), not on the wall with the front door and not in front
+  of a window; its own group, a lockable **safety switch** (*säkerhetsbrytare*, IP65) beside the unit
+  (🟡 [Byggahus](https://www.byggahus.se/forum/threads/luftvarmepump-sakerhetsbrytare.251749/); check the
+  manufacturer's instructions). The indoor unit of an air-to-air pump is fed from the outdoor unit.
+
+## 11. Conduit routes (route drawing)
+
+Not usual on Swedish drawings, which show points and group numbers; the app draws them as a separate sheet.
+
+- **In the wall at box height** between low boxes in the same room, along the walls and around a corner, but never
+  across a doorway or a window down to the floor.
+- **Via the ceiling** otherwise: up in the wall from the box (▲), across the ceiling (installation layer or attic),
+  down to the next box; drawn as a dashed arc.
+- **Junction boxes** (*kopplingsdosa*) in the ceiling of each room with the junction-box wiring method.
+- The **pull list** gives every stretch from box to box with route and length; lengths in the shopping list add
+  0.3 m per box and 10 % waste.

@@ -11,6 +11,7 @@ stores:
   jula:     {name: Jula,     url: https://www.jula.se}
   kjell:    {name: Kjell & Company, url: https://www.kjell.com/se}
   clas:     {name: Clas Ohlson, url: https://www.clasohlson.com/se}
+  wholesale: {name: Electrical wholesaler (Ahlsell, Elektroskandia, Rexel; through your electrician), url: https://www.ahlsell.se}
 
 items:
   # --- Conduit and cable ---------------------------------------------------------------------------------
@@ -400,3 +401,152 @@ items:
     group: data
     unit: pcs
     offers: [{store: kjell, price: null}]
+
+  # --- Added 2026-12-14: single-phase supply, sub-panel feeds, heat pumps, all breaker ratings ---------------
+  cable_n1xv_3g6:
+    name: Cable N1XV-U 3G6 (indoor, in conduit or in the ground)
+    name_sv: Kabel N1XV-U 3G6
+    group: cable
+    unit: m
+    offers:
+      - {store: hornbach, product: "N1XV-U 3G6,0 0,6/1kV T500", price: 49.00, seen: 2026-12-14, url: https://www.hornbach.se/p/n1xv-u-3g6-0-0-6-1kv-t500/12249433/}
+  cable_n1xv_3g10:
+    name: Cable N1XV-U 3G10
+    name_sv: Kabel N1XV-U 3G10
+    group: cable
+    unit: m
+    offers:
+      - {store: hornbach, price: null}
+  cable_ground_n1xe_5g16:
+    name: Ground cable N1XE-U 5G16
+    name_sv: Markkabel N1XE-U 5G16
+    group: outdoor
+    unit: m
+    offers:
+      - {store: hornbach, price: null}
+  isolator_25a_ip65:
+    name: Safety switch 4-pole 25 A IP65 (lockable)
+    name_sv: Säkerhetsbrytare 4-polig 25 A IP65
+    group: outdoor
+    unit: pcs
+    offers:
+      - {store: hornbach, product: "Säkerhetsbrytare GARO SBG 425GH 4-polig 25 A IP65", price: 529.00, seen: 2026-12-14, url: https://www.hornbach.se/p/sakerhetsbrytare-garo-sbg-425gh-4-polig-25-a-ip65-3155207/6338244/}
+  rcd_4p_40a_300ma_s:
+    name: RCD 4-pole 40 A 300 mA type A, selective (S)
+    name_sv: Jordfelsbrytare 4-polig 40 A 300 mA typ A selektiv (S)
+    group: panel
+    unit: pcs
+    offers:
+      - {store: wholesale, product: "ABB F204 A S-40/0,3 (2CSF204101R3400)", price: null, url: https://www.onninen.fi/en/abb-f204-a-4-pole-40a-300ma-s/p/ACU212}
+  mcb_1p_c6:
+    name: MCB 1-pole C6
+    name_sv: Dvärgbrytare 1-polig C6
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  mcb_1p_c13:
+    name: MCB 1-pole C13
+    name_sv: Dvärgbrytare 1-polig C13
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  mcb_1p_c20:
+    name: MCB 1-pole C20
+    name_sv: Dvärgbrytare 1-polig C20
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  mcb_1p_c25:
+    name: MCB 1-pole C25
+    name_sv: Dvärgbrytare 1-polig C25
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  mcb_1p_c32:
+    name: MCB 1-pole C32
+    name_sv: Dvärgbrytare 1-polig C32
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  mcb_3p_c6:
+    name: MCB 3-pole C6
+    name_sv: Dvärgbrytare 3-polig C6
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  mcb_3p_c13:
+    name: MCB 3-pole C13
+    name_sv: Dvärgbrytare 3-polig C13
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  mcb_3p_c25:
+    name: MCB 3-pole C25
+    name_sv: Dvärgbrytare 3-polig C25
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  mcb_3p_c32:
+    name: MCB 3-pole C32
+    name_sv: Dvärgbrytare 3-polig C32
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  rcbo_1pn_6a:
+    name: RCBO 1P+N C6 30 mA
+    name_sv: Personskyddsautomat 1P+N C6 30 mA
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  rcbo_1pn_13a:
+    name: RCBO 1P+N C13 30 mA
+    name_sv: Personskyddsautomat 1P+N C13 30 mA
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  rcbo_1pn_20a:
+    name: RCBO 1P+N C20 30 mA
+    name_sv: Personskyddsautomat 1P+N C20 30 mA
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  rcbo_1pn_25a:
+    name: RCBO 1P+N C25 30 mA
+    name_sv: Personskyddsautomat 1P+N C25 30 mA
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}
+  rcbo_1pn_32a:
+    name: RCBO 1P+N C32 30 mA
+    name_sv: Personskyddsautomat 1P+N C32 30 mA
+    group: panel
+    unit: pcs
+    offers:
+      - {store: bauhaus, price: null}
+      - {store: hornbach, price: null}

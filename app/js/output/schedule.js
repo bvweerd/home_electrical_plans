@@ -109,3 +109,50 @@ export function cableHTML(rows, t = ident) {
   return `<table class="cables"><thead><tr><th>${esc(t('Run'))}</th><th>${esc(t('Cable'))}</th><th>${esc(t('Length (m)'))}</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.cable)}</td><td class="num">${r.length}</td></tr>`).join('')}</tbody>
 <tfoot>${Object.entries(tot).map(([k, v]) => `<tr><th colspan="2">${esc(t('Total'))} ${esc(k)}</th><td class="num">${v}</td></tr>`).join('')}</tfoot></table>`;
 }
+
+const ROUTE = { wall: 'in the wall', ceiling: 'via the ceiling', floor: 'to another floor' };
+
+/**
+ * Pull list: per group every stretch of conduit from box to box, how it runs and how long it is,
+ * in the order the conduit is pulled from the panel.
+ */
+export function pullRows(project, analysis, t = ident) {
+  const names = new Map();
+  for (const b of project.buildings) for (const f of b.floors) {
+    const room = (id) => { const r = f.rooms.find((x) => x.id === id); return r ? (r.name ?? t(r.type ?? '')) : ''; };
+    for (const p of f.points) names.set(p.id, `${t(POINT_TYPES[p.type]?.label ?? p.type)}${p.roomId ? ` · ${room(p.roomId)}` : ''}${p.label ? ` (${p.label})` : ''}`);
+    for (const p of f.panels) names.set(p.id, t(p.name ?? (p.kind === 'main' ? 'Consumer unit' : p.kind === 'sub' ? 'Sub-panel' : 'Media cabinet')));
+    for (const r of f.rooms) names.set(`J:${f.id}:${r.id}`, `${t('Junction box')} · ${r.name ?? t(r.type ?? '')}`);
+  }
+  const rows = [];
+  for (const board of analysis.plan.boards) {
+    const short = boardShort(analysis.plan, board);
+    for (const c of board.circuits) {
+      const r = analysis.runs.circuits.get(c.key);
+      if (!r) continue;
+      r.segments.forEach((sg, i) => rows.push({
+        key: c.key, group: `${short} ${c.numberLabel}`, label: t(c.label ?? ''), step: i + 1,
+        from: names.get(sg.from) ?? t('Junction box'), to: names.get(sg.to) ?? '', route: t(ROUTE[sg.kind] ?? sg.kind),
+        up: sg.kind === 'wall' ? '' : [sg.fromUp ? t('up at the start') : '', sg.toUp ? t('down at the end') : ''].filter(Boolean).join(', '),
+        length: sg.length, cable: r.cable,
+      }));
+    }
+  }
+  return rows;
+}
+
+const PULL_COLS = [['group', 'Group'], ['step', '#'], ['from', 'From'], ['to', 'To'], ['route', 'Route'], ['up', 'Up/down'], ['length', 'Length (m)'], ['cable', 'Conduit']];
+
+export function pullHTML(rows, t = ident, { key = null } = {}) {
+  const list = key ? rows.filter((r) => r.key === key) : rows;
+  let last = null;
+  const body = list.map((r) => {
+    const head = r.key !== last && !key ? `<tr class="group"><th colspan="${PULL_COLS.length}">${esc(r.group)} · ${esc(r.label)}</th></tr>` : '';
+    last = r.key;
+    return head + `<tr data-key="${esc(r.key)}">${PULL_COLS.map(([k]) => `<td class="c-${k}${k === 'length' ? ' num' : ''}">${esc(r[k] ?? '')}</td>`).join('')}</tr>`;
+  }).join('');
+  const total = Math.round(list.reduce((s, r) => s + r.length, 0) * 10) / 10;
+  return `<table class="pull"><thead><tr>${PULL_COLS.map(([, h]) => `<th>${esc(t(h))}</th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><th colspan="${PULL_COLS.length - 2}">${esc(t('Total without reserve and waste'))}</th><td class="num">${total}</td><td></td></tr></tfoot></table>`;
+}
+
+export const pullCSV = (rows, t = ident) => toCSV(rows, PULL_COLS.map(([k, h]) => [k, t(h)]));

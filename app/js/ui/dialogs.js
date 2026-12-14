@@ -89,6 +89,7 @@ export class Dialogs {
 <div class="field"><label>${esc(t('Wi-Fi access points (PoE)'))}</label>${chk('accessPoints', s.accessPoints)}</div>
 <div class="field"><label>${esc(t('EV charger'))}</label>${chk('ev', s.ev)}</div>
 <div class="field"><label>${esc(t('EV load balancing'))}</label>${chk('evLoadBalancing', s.evLoadBalancing)}</div>
+<div class="field"><label>${esc(t('Heat pump outdoor unit'))}</label>${sel('heatPump', { air_air: 'Air-to-air heat pump / air conditioner', air_water: 'Air-to-water heat pump', none: 'None' }, s.heatPump ?? 'none')}</div>
 </fieldset>
 <fieldset><legend>${esc(t('Stores in the shopping list'))}</legend>
 ${stores.map(([k, v]) => `<label style="margin-right:12px"><input type="checkbox" name="store_${k}"${s.stores.includes(k) ? ' checked' : ''}> ${esc(v.name)}</label>`).join('')}
@@ -97,7 +98,7 @@ ${stores.map(([k, v]) => `<label style="margin-right:12px"><input type="checkbox
 <div class="buttons"><button class="btn" value="cancel" formnovalidate>${esc(t('Cancel'))}</button><button class="btn primary" value="ok">${esc(t('Save'))}</button></div>`;
     return this.open(html, (fd) => {
       const out = {};
-      for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch']) out[k] = fd.get(k);
+      for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch', 'heatPump']) out[k] = fd.get(k);
       for (const k of ['ceilingHeight', 'mainFuse', 'phases']) out[k] = parseFloat(fd.get(k));
       for (const k of ['smokeWired', 'data', 'accessPoints', 'ev', 'evLoadBalancing']) out[k] = fd.get(k) === 'on';
       out.stores = stores.map(([k]) => k).filter((k) => fd.get(`store_${k}`) === 'on');

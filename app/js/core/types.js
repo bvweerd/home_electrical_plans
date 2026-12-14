@@ -37,9 +37,10 @@ export const POINT_TYPES = {
   outdoor_outlet: { label: 'Outdoor outlet IP44', mount: 'wall', h: 1.0, load: 300, sym: 'outlet_ip44', sockets: 2, outdoor: true },
   appliance: { label: 'Appliance outlet', mount: 'wall', h: 0.3, load: 0, sym: 'outlet_appliance', sockets: 1 },
   fixed: { label: 'Fixed connection', mount: 'wall', h: 0.5, load: 0, sym: 'fixed' },
-  hob: { label: 'Hob connection (3-phase)', mount: 'wall', h: 0.3, load: 0, sym: 'hob' },
+  hob: { label: 'Hob connection', mount: 'wall', h: 0.3, load: 0, sym: 'hob' },
   cee: { label: 'Three-phase outlet 16 A (CEE)', mount: 'wall', h: 1.2, load: 0, sym: 'cee' },
   ev_charger: { label: 'EV charger', mount: 'wall', h: 1.2, load: 0, sym: 'ev', outdoor: true },
+  heat_pump_out: { label: 'Heat pump outdoor unit (safety switch)', mount: 'wall', h: 1.0, load: 0, sym: 'isolator', outdoor: true },
   ceiling: { label: 'Ceiling point', mount: 'ceiling', load: 60, sym: 'ceiling' },
   wall_light: { label: 'Wall light point', mount: 'wall', h: 2.0, load: 40, sym: 'wall_light' },
   outdoor_light: { label: 'Outdoor light', mount: 'wall', h: 2.0, load: 40, sym: 'wall_light', outdoor: true },
@@ -70,18 +71,32 @@ export const APPLIANCES = {
   oven: { label: 'Oven', W: 3500, phases: 1, dedicated: true, prot: 16, cable: '3G2.5', diversity: 0.5, h: 0.75 },
   microwave: { label: 'Microwave', W: 1200, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 0.3, h: 1.6 },
   hood: { label: 'Cooker hood', W: 250, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 0.5, h: 2.2, fixed: true },
-  hob: { label: 'Hob', W: 7400, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 0.5 },
+  hob: { label: 'Hob', W: 7400, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 0.5, single: { W: 4600, prot: 20, cable: '3G6' } },
   washing_machine: { label: 'Washing machine', W: 2000, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 0.5, h: 1.2 },
   tumble_dryer: { label: 'Tumble dryer', W: 2500, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 0.5, h: 1.2 },
-  water_heater: { label: 'Water heater', W: 3000, phases: 3, dedicated: true, prot: 10, cable: '5G1.5', diversity: 1, h: 1.5, fixed: true },
-  heat_pump: { label: 'Heat pump', W: 3000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 1.5, fixed: true },
+  water_heater: { label: 'Water heater', W: 3000, phases: 3, dedicated: true, prot: 10, cable: '5G1.5', diversity: 1, h: 1.5, fixed: true, single: { W: 3000, prot: 16, cable: '3G2.5' } },
+  heat_pump: { label: 'Heat pump', W: 3000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 1.5, fixed: true, single: { W: 3000, prot: 16, cable: '3G2.5' } },
+  // outdoor units on the façade, behind a lockable safety switch (säkerhetsbrytare) beside the unit
+  heat_pump_air_air: { label: 'Air-to-air heat pump / air conditioner', W: 1800, phases: 1, dedicated: true, prot: 16, cable: '3G2.5', diversity: 1, h: 1.0, isolator: true },
+  heat_pump_air_water: { label: 'Air-to-water heat pump', W: 5000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 1.0, isolator: true, single: { W: 3500, prot: 16, cable: '3G2.5' } },
   floor_heating: { label: 'Floor heating', W: 800, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 0.7, h: 1.0, fixed: true },
   fan: { label: 'Extract fan', W: 30, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 1, h: 2.1, fixed: true },
-  sauna: { label: 'Sauna heater', W: 6000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 0.5, fixed: true },
+  sauna: { label: 'Sauna heater', W: 6000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 0.5, fixed: true, single: { W: 3600, prot: 16, cable: '3G2.5' } },
   media: { label: 'Media cabinet', W: 100, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 1, h: 0.3 },
-  ev: { label: 'EV charger 11 kW', W: 11000, phases: 3, dedicated: true, prot: 16, cable: '5G6', diversity: 1, rcd: 'B/A+6mA DC' },
+  ev: { label: 'EV charger 11 kW', W: 11000, phases: 3, dedicated: true, prot: 16, cable: '5G6', diversity: 1, rcd: 'B/A+6mA DC', single: { label: 'EV charger 3.7 kW', W: 3680, prot: 16, cable: '3G6' } },
   cee: { label: 'Three-phase outlet', W: 3000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 0.3 },
 };
+
+/**
+ * The appliance as it is connected on a supply with `phases` phases: 3-phase appliances get their
+ * single-phase variant (practice: hob 1 × 20 A, EV charger 3.7 kW). null when it cannot run on one phase.
+ */
+export function applianceFor(key, phases = 3) {
+  const a = APPLIANCES[key];
+  if (!a) return null;
+  if (phases !== 1 || a.phases !== 3) return a;
+  return a.single ? { ...a, ...a.single, phases: 1 } : null;
+}
 
 /** Fixtures: what is drawn on the plan. w × d in metres; appliance = the appliance it stands for. */
 export const FIXTURE_TYPES = {

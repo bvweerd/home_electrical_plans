@@ -149,7 +149,7 @@ class App {
     $('zoomOut').onclick = () => this.canvas.zoom(0.8);
     $('zoomFit').onclick = () => this.canvas.fit();
     $('fileImport').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) this.runImport(f); };
-    const L = [['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['runs', 'Conduit'], ['data', 'Data cables']];
+    const L = [['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['runs', 'Conduit routes'], ['data', 'Data cables']];
     $('layers').innerHTML = L.map(([k, l]) => `<label><input type="checkbox" data-layer="${k}"${this.canvas.layers.has(k) ? ' checked' : ''}> <span data-t>${l}</span></label>`).join('');
     translateDom($('layers'));
     $('layers').onchange = (e) => {
@@ -294,6 +294,20 @@ class App {
     w.document.open();
     w.document.write(html.replace('<head>', `<head><base href="${location.href.replace(/[^/]*$/, '')}">`).replace('<body>', `<body><p class="noprint"><button onclick="print()">${t('Print / save as PDF')}</button></p>`));
     w.document.close();
+  }
+
+  /** Show one group's conduit route on the plan (the others faded), with lengths; null shows all. */
+  showRun(key) {
+    this.focusRun = key;
+    if (key) {
+      this.canvas.layers.add('runs');
+      const box = document.querySelector('#layers [data-layer="runs"]');
+      if (box) box.checked = true;
+      const c = this.analysis?.plan.boards.flatMap((b) => b.circuits).find((x) => x.key === key);
+      if (c?.points.length) this.focusIds(c.points, { keepTab: true });
+    }
+    this.canvas.render();
+    this.side.render();
   }
 
   // --- helpers -------------------------------------------------------------------------------------------

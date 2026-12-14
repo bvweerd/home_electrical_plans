@@ -87,6 +87,27 @@ for (const lang of process.argv[2] ? [process.argv[2]] : ['en', 'sv', 'nl']) {
   const nb = await page.evaluate(() => window.__app.analysis.plan.boards.length);
   if (nb < 2) { console.log(`✗ ${lang}: garage without sub-panel`); failures++; }
   await page.screenshot({ path: `${out}/ui-${lang}-garage.png` });
+  // arrange the consumer unit: feed to the garage with a 300 mA type S RCD, a group up, an RCBO
+  await page.click('[data-tab="panel"]');
+  await page.waitForTimeout(150);
+  await page.selectOption('select[data-fprop="rcd"]', 'rcd300s');
+  await page.waitForTimeout(150);
+  await page.selectOption('select[data-fprop="phases"]', '1');
+  await page.waitForTimeout(150);
+  const feed = await page.evaluate(() => window.__app.analysis.plan.boards.find((b) => b.fedBy)?.fedBy);
+  if (!feed || feed.feed.rcd !== 'rcd300s' || feed.poles !== 1) { console.log(`✗ ${lang}: feed settings not applied`); failures++; }
+  await page.click('button[data-act="moveGroup"][data-dir="1"]:not([disabled])');
+  await page.waitForTimeout(150);
+  await page.selectOption('select[data-ov="rcd"][data-key]', 'RCBO');
+  await page.waitForTimeout(150);
+  if (lang === 'en') await page.screenshot({ path: `${out}/ui-${lang}-panel-arranged.png`, fullPage: true });
+  // one group's route
+  await page.click('[data-tab="groups"]');
+  await page.click('table.schedule tbody tr:nth-child(2)');
+  await page.waitForTimeout(200);
+  if (!(await page.$('#canvas .runs.focus'))) { console.log(`✗ ${lang}: route of one group not shown`); failures++; }
+  if (lang === 'en') await page.screenshot({ path: `${out}/ui-${lang}-route.png` });
+  await page.click('[data-act="clearFocus"]');
   // report
   const [rep] = await Promise.all([page.waitForEvent('popup'), page.click('#btnReport')]);
   await rep.waitForLoadState();

@@ -34,7 +34,7 @@ for (const m of fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8').match
 for (const map of [POINT_TYPES, FIXTURE_TYPES, APPLIANCES, CONSTRUCTION]) for (const v of Object.values(map)) add(v.label);
 for (const v of [...Object.values(ROOM_TYPES), ...Object.values(WIRING)]) add(v);
 for (const [, l] of LEGEND) add(l);
-for (const s of ['error', 'warn', 'info', 'Lighting and outlets', 'Wet rooms', 'Window outlets', 'Outdoor', 'Worktop 1', 'Worktop 2', 'Media cabinet', 'Consumer unit', 'Ground floor', 'Upper floor', 'House', 'Garage', 'Outbuilding', 'Window outlets', 'Worktop light', 'Island']) add(s);
+for (const s of ['error', 'warn', 'info', 'Lighting and outlets', 'Wet rooms', 'Window outlets', 'Outdoor', 'Worktop 1', 'Worktop 2', 'Media cabinet', 'Consumer unit', 'Ground floor', 'Upper floor', 'House', 'Garage', 'Outbuilding', 'Window outlets', 'Worktop light', 'Island', 'In the wall at box height', 'Via the ceiling (installation layer or attic)', 'Up from the box into the ceiling', 'Junction box (kopplingsdosa)', 'To another floor', 'in the wall', 'via the ceiling', 'to another floor', 'None', 'To']) add(s);
 
 const all = [...keys].sort((a, b) => a.localeCompare(b));
 if (process.argv.includes('--list')) { console.log(JSON.stringify(Object.fromEntries(all.map((k) => [k, ''])), null, 1)); process.exit(0); }
@@ -47,7 +47,7 @@ for (const lang of ['sv', 'nl']) {
   // placeholders must survive the translation
   const ph = Object.entries(dict).filter(([k, v]) => !k.startsWith('//') && v && [...k.matchAll(/\{\w+\}/g)].some((m) => !v.includes(m[0])));
   console.log(`${lang}: ${all.length} texts · ${miss.length} missing · ${extra.length} unused · ${ph.length} with lost placeholders`);
-  for (const m of miss.slice(0, 15)) console.log(`  missing: ${m}`);
+  for (const m of miss.slice(0, process.argv.includes('--all') ? 1e9 : 15)) console.log(`  missing: ${m}`);
   for (const [k] of ph) console.log(`  placeholder: ${k}`);
   if (process.argv.includes('-v')) for (const e of extra) console.log(`  unused: ${e}`);
   bad += miss.length + ph.length;

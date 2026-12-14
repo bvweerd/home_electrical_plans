@@ -1,6 +1,6 @@
 // Circuits (grupper): which points go together, protection, cable, RCD, phase, numbering, and the panel
 // layout (modules). Deterministic: the same project gives the same circuits.
-import { POINT_TYPES, APPLIANCES, WET_ROOMS, isLowVoltage } from '../core/types.js';
+import { POINT_TYPES, APPLIANCES, WET_ROOMS, isLowVoltage, applianceFor } from '../core/types.js';
 import { centroid, manhattan } from '../core/geom.js';
 
 const NOT_POWERED = new Set(['data', 'ap', 'tv', 'meter']);
@@ -18,10 +18,37 @@ function powered(building, settings) {
   return out;
 }
 
-const loadOf = (p) => {
-  if (p.appliance && APPLIANCES[p.appliance]) return APPLIANCES[p.appliance].W;
+const loadOf = (p, phases = 3) => {
+  const key = p.appliance ?? (p.type === 'hob' ? 'hob' : p.type === 'ev_charger' ? 'ev' : p.type === 'cee' ? 'cee' : null);
+  if (key && APPLIANCES[key]) return (applianceFor(key, phases) ?? APPLIANCES[key]).W;
   return POINT_TYPES[p.type]?.load ?? 0;
 };
+
+/** Standard ratings (A) for breakers and fuses. */
+export const RATINGS = [6, 10, 13, 16, 20, 25, 32];
+
+/**
+ * The feed to a sub-panel as set on its building (building.feed), with defaults:
+ *   phases  'auto' (3-phase when the sub-panel has 3-phase groups or more than 3 kW demand) | 1 | 3
+ *   prot    breaker in the main panel: the largest rating below the main fuse (selectivity), at most 20 A
+ *           (3-phase) or 16 A (1-phase)
+ *   rcd     'none' (fault protection by the breaker; 30 mA RCDs in the sub-panel) | 'rcd300s' (300 mA
+ *           type S, selective, as fire/installation protection) | 'rcd30' (30 mA: not selective)
+ */
+export function feedSettings(building, settings, sub = null) {
+  const f = building.feed ?? {};
+  let phases = settings.phases === 1 ? 1 : f.phases === 1 || f.phases === 3 ? f.phases : null;
+  if (phases == null) {
+    const three = sub?.circuits.some((c) => c.poles === 3);
+    const demand = (sub?.circuits ?? []).reduce((t, c) => t + c.loadW * c.diversity, 0);
+    phases = three || demand > 3000 ? 3 : 1;
+  }
+  const cap = phases === 3 ? 20 : 16;
+  const below = RATINGS.filter((a) => a < settings.mainFuse && a <= cap);
+  const prot = f.prot ?? below[below.length - 1] ?? 10;
+  const cable = f.cable ?? (phases === 3 ? '5G10' : '3G6');
+  return { phases, auto: f.phases == null || f.phases === 'auto', prot, cable, rcd: f.rcd ?? 'none', ground: phases === 3 ? `N1XE-U ${cable}` : `N1XV-U ${cable}` };
+}
 
 function newCircuit(kind, label, cfg, extra = {}) {
   return {
@@ -53,16 +80,19 @@ export function planCircuits(project, rules) {
     if (!target) { warnings.push({ code: 'no_panel', building: b.id }); continue; }
     let board = boards.find((x) => x.panel === target.panel);
     if (!board) {
-      board = { panel: target.panel, building: own ? b : mainBuilding, floor: target.floor, circuits: [], rcds: [], feeds: [] };
+      // a sub-panel runs on the phases of its feed (a 1-phase feed: single-phase appliances only)
+      const feedPh = own && b !== mainBuilding && b.feed?.phases === 1 ? 1 : s.phases === 1 ? 1 : 3;
+      board = { panel: target.panel, building: own ? b : mainBuilding, floor: target.floor, circuits: [], rcds: [], feeds: [], phases: feedPh };
       boards.push(board);
     }
+    const PH = board.phases;
     const pts = powered(b, s);
     const roomOf = (p, floor) => floor.rooms.find((r) => r.id === (p.forRoomId ?? p.roomId));
     const used = new Set();
     const push = (c) => { board.circuits.push(c); for (const id of c.points) byPoint.set(id, c); return c; };
     const take = (c, { p, floor }) => {
       c.points.push(p.id); used.add(p.id);
-      c.loadW += loadOf(p);
+      c.loadW += loadOf(p, PH);
       const r = roomOf(p, floor);
       const name = r?.name ?? r?.type ?? (p.outdoor ? 'Outdoor' : '');
       if (name && !c.rooms.includes(name)) c.rooms.push(name);
@@ -80,8 +110,11 @@ export function planCircuits(project, rules) {
     for (const x of free()) {
       const a = x.p.appliance && APPLIANCES[x.p.appliance];
       if (!a?.dedicated && !['hob', 'cee', 'ev_charger'].includes(x.p.type)) continue;
-      const ap = a ?? APPLIANCES[x.p.type === 'ev_charger' ? 'ev' : x.p.type];
-      const c = newCircuit('dedicated', ap.label, { prot: ap.prot, poles: ap.phases === 3 ? 3 : 1, cable: ap.cable, diversity: ap.diversity }, { appliance: x.p.appliance ?? x.p.type });
+      const akey = x.p.appliance ?? (x.p.type === 'ev_charger' ? 'ev' : x.p.type);
+      // on a single-phase supply 3-phase appliances get their single-phase variant; none → stays 3-phase (error)
+      const single = applianceFor(akey, PH);
+      const ap = single ?? APPLIANCES[akey];
+      const c = newCircuit('dedicated', ap.label, { prot: ap.prot, poles: ap.phases === 3 ? 3 : 1, cable: ap.cable, diversity: ap.diversity }, { appliance: akey, needsThreePhase: !single });
       if (x.p.type === 'ev_charger') { c.rcd = 'RCBO'; c.rcdType = 'B or A + 6 mA DC'; c.kind = 'ev'; }
       take(c, x); push(c);
     }
@@ -113,7 +146,7 @@ export function planCircuits(project, rules) {
         (a.r ? manhattan(centroid(a.r.poly), pos) : 99) - (b2.r ? manhattan(centroid(b2.r.poly), pos) : 99));
       let cur = null;
       for (const g of order) {
-        const load = g.items.reduce((t, x) => t + loadOf(x.p), 0);
+        const load = g.items.reduce((t, x) => t + loadOf(x.p, PH), 0);
         if (!cur || cur.points.length + g.items.length > R.general.max_boxes || cur.loadW + load > R.general.max_load_w) {
           cur = push(newCircuit(kind, label, R.general));
         }
@@ -139,8 +172,12 @@ export function planCircuits(project, rules) {
   const mainBoard = boards.find((x) => x.panel.kind === 'main');
   for (const sub of boards.filter((x) => x.panel.kind === 'sub')) {
     if (!mainBoard) break;
-    const c = newCircuit('feed', 'Feed to sub-panel', { prot: R.sub_panel.prot, poles: 3, cable: R.sub_panel.cable, diversity: 0.5 });
-    c.rcd = 'none (RCDs in the sub-panel)';
+    const fs = feedSettings(sub.building, s, sub);
+    sub.phases = fs.phases;
+    const c = newCircuit('feed', 'Feed to sub-panel', { prot: fs.prot, poles: fs.phases === 3 ? 3 : 1, cable: fs.cable, diversity: 0.5 });
+    c.feed = fs;
+    c.rcd = fs.rcd === 'rcd300s' ? '300 mA S' : fs.rcd === 'rcd30' ? '30 mA' : 'none (RCDs in the sub-panel)';
+    c.rcdType = fs.rcd === 'rcd300s' ? 'A S' : 'A';
     c.loadW = sub.circuits.reduce((t, x) => t + x.loadW, 0);
     c.rooms = [sub.building.name];
     c.subBoard = sub;
@@ -152,47 +189,71 @@ export function planCircuits(project, rules) {
   return { boards, byPoint, warnings };
 }
 
-const keyOf = (c, i) => c.userKey ? `custom:${c.userKey}` : `${c.kind}:${c.appliance ?? ''}:${c.rooms.join('+')}:${i}`;
+// Stable keys for overrides: by purpose and rooms, numbered only when the same purpose repeats.
+const baseKey = (c) => (c.userKey ? `custom:${c.userKey}` : `${c.kind}:${c.appliance ?? ''}:${c.rooms.join('+')}`);
 
 /** Overrides, RCDs, phases, numbering, modules. */
 function finishBoard(board, project, rules) {
   const s = project.settings;
   const ov = project.overrides ?? {};
+  const seen = new Map();
   board.circuits.forEach((c, i) => {
-    c.key = keyOf(c, i);
-    const o = ov[c.key];
-    if (o) for (const k of ['prot', 'curve', 'cable', 'rcd', 'poles', 'label']) if (o[k] != null) c[k] = o[k];
+    const base = baseKey(c);
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    c.key = n === 1 ? base : `${base}#${n}`;
+    // overrides of older projects were keyed with the position: "<base>:<index>"
+    const o = ov[c.key] ?? ov[`${base}:${i}`];
+    c.override = o ?? null;
+    if (o) for (const k of ['prot', 'curve', 'cable', 'label']) if (o[k] != null) c[k] = o[k];
     c.demandW = Math.round(c.loadW * c.diversity);
   });
-  // RCDs: grouped (≥ 2 RCDs for the rest) or an RCBO per circuit
-  const rcboKinds = new Set(rules.placement.rcd.rcbo_for.map((k) => (k === 'sub_panel' ? 'feed' : k)));
+  const P = board.panel;
+  // RCDs: an RCBO per group where the rules or the user say so; the rest spread over grouped RCDs
+  const rcboFor = new Set(rules.placement.rcd.rcbo_for);
   const rest = [];
   for (const c of board.circuits) {
-    if (c.kind === 'feed') { c.rcd = c.rcd ?? 'none (RCDs in the sub-panel)'; continue; }
-    if (c.rcd === 'RCBO' || rcboKinds.has(c.kind) || s.rcdStrategy === 'rcbo') { c.rcd = 'RCBO'; continue; }
-    if (c.rcd && c.rcd.startsWith('none')) continue;
+    const o = c.override ?? {};
+    if (c.kind === 'feed') continue;
+    if (o.rcd === 'none') { c.rcd = 'none'; continue; }
+    if (o.rcd === 'RCBO' || (o.rcd == null && (c.rcd === 'RCBO' || rcboFor.has(c.kind) || rcboFor.has(c.appliance) || s.rcdStrategy === 'rcbo'))) { c.rcd = 'RCBO'; continue; }
+    c.rcd = null;
     rest.push(c);
   }
-  const nR = rest.length ? Math.max(rest.length >= 2 ? 2 : 1, Math.ceil(rest.length / 9)) : 0;
+  const fixedMax = Math.max(0, ...rest.map((c) => (/^JFB(\d+)$/.exec(c.override?.rcd ?? '') ?? [0, 0])[1] * 1));
+  const auto = rest.length ? Math.max(rest.length >= 2 ? 2 : 1, Math.ceil(rest.length / 9)) : 0;
+  const nR = Math.max(P.rcdCount ?? auto, fixedMax, rest.length ? 1 : 0);
+  board.rcdsAuto = auto;
   board.rcds = Array.from({ length: nR }, (_, i) => ({ id: `JFB${i + 1}`, rating: rules.placement.rcd.rcd_rating_a, ma: rules.placement.rcd.max_ma, type: 'A', poles: 4, circuits: [], demandW: 0 }));
+  const put = (r, c) => { r.circuits.push(c); r.demandW += c.demandW; c.rcd = r.id; };
+  for (const c of rest) { const m = /^JFB(\d+)$/.exec(c.override?.rcd ?? ''); if (m) put(board.rcds[m[1] - 1], c); }
   // spread: big loads first to the least loaded RCD; wet rooms and kitchen split over RCDs
-  for (const c of rest.slice().sort((a, b) => b.demandW - a.demandW || a.key.localeCompare(b.key))) {
-    const r = board.rcds.slice().sort((a, b) => a.demandW - b.demandW || a.circuits.length - b.circuits.length)[0];
-    r.circuits.push(c); r.demandW += c.demandW; c.rcd = r.id;
+  for (const c of rest.filter((x) => !x.rcd).sort((a, b) => b.demandW - a.demandW || a.key.localeCompare(b.key))) {
+    put(board.rcds.slice().sort((a, b) => a.demandW - b.demandW || a.circuits.length - b.circuits.length)[0], c);
   }
-  // phases
+  // phases: user-chosen first, then the biggest loads to the least loaded phase
   const ph = { L1: 0, L2: 0, L3: 0 };
-  for (const c of board.circuits.slice().sort((a, b) => b.demandW - a.demandW || a.key.localeCompare(b.key))) {
-    if (c.poles === 3) { c.phase = 'L1-L3'; for (const k in ph) ph[k] += c.demandW / 3; continue; }
-    if (s.phases === 1) { c.phase = 'L1'; ph.L1 += c.demandW; continue; }
+  const single = board.phases === 1;
+  for (const c of board.circuits) {
+    if (c.poles === 3 && !single) { c.phase = 'L1-L3'; for (const k in ph) ph[k] += c.demandW / 3; c.phaseFixed = true; }
+    else if (single) { c.phase = 'L1'; ph.L1 += c.demandW; c.phaseFixed = true; }
+    else if (['L1', 'L2', 'L3'].includes(c.override?.phase)) { c.phase = c.override.phase; ph[c.phase] += c.demandW; c.phaseFixed = true; }
+    else c.phaseFixed = false;
+  }
+  for (const c of board.circuits.filter((x) => !x.phaseFixed).sort((a, b) => b.demandW - a.demandW || a.key.localeCompare(b.key))) {
     const k = Object.keys(ph).sort((a, b) => ph[a] - ph[b])[0];
     c.phase = k; ph[k] += c.demandW;
   }
   board.phaseW = ph;
-  // order: per RCD, then RCBOs, then feeds; number by group, 3-pole groups take three numbers ("7–9")
-  const order = [...board.rcds.flatMap((r) => r.circuits.sort((a, b) => a.poles - b.poles || a.kind.localeCompare(b.kind))),
-    ...board.circuits.filter((c) => c.rcd === 'RCBO'), ...board.circuits.filter((c) => c.kind === 'feed')];
-  for (const c of board.circuits) if (!order.includes(c)) order.push(c);
+  // order: per RCD, then RCBOs, then the rest and the feeds; within a block the user's order, else poles/kind
+  const block = (list) => list.map((c, i) => ({ c, i })).sort((a, b) => (a.c.override?.order ?? a.i) - (b.c.override?.order ?? b.i) || a.i - b.i).map((x) => x.c);
+  const blocks = [
+    ...board.rcds.map((r) => block(r.circuits.sort((a, b) => a.poles - b.poles || a.kind.localeCompare(b.kind)))),
+    block(board.circuits.filter((c) => c.rcd === 'RCBO')),
+    block(board.circuits.filter((c) => c.rcd !== 'RCBO' && !board.rcds.some((r) => r.id === c.rcd))),
+  ];
+  board.blocks = blocks;
+  const order = blocks.flat();
   let n = 1;
   for (const c of order) {
     c.number = n;
@@ -200,16 +261,18 @@ function finishBoard(board, project, rules) {
     n += c.poles === 3 ? 3 : 1;
   }
   board.circuits = order;
-  // modules: main switch, SPD, RCDs, MCBs, RCBOs (1P+N = 2; 3-phase RCBO = 4-pole RCD + 3-pole MCB), timer
+  // modules: main switch, SPD, RCDs, MCBs, RCBOs (1P+N = 2; 3-phase RCBO = 4-pole RCD + 3-pole MCB), timer,
+  // and an RCD for a sub-panel feed
   let mod = 4; // main switch 3P+N
   const items = [{ what: 'main_switch', modules: 4 }];
-  if (board.panel.kind === 'main' && rules.placement.panel.spd) { mod += 4; items.push({ what: 'spd', modules: 4 }); }
+  if (P.kind === 'main' && rules.placement.panel.spd) { mod += 4; items.push({ what: 'spd', modules: 4 }); }
   for (const r of board.rcds) { mod += 4; items.push({ what: 'rcd', modules: 4, ref: r.id }); }
   for (const c of board.circuits) {
+    if (c.kind === 'feed' && c.feed?.rcd !== 'none') { mod += 4; items.push({ what: 'rcd_feed', modules: 4, ref: c.key }); }
     const m = c.rcd === 'RCBO' ? (c.poles === 3 ? 7 : 2) : c.poles === 3 ? 3 : 1;
     mod += m; items.push({ what: c.rcd === 'RCBO' ? 'rcbo' : 'mcb', modules: m, ref: c.key });
   }
-  if (board.panel.kind === 'main' && s.windowControl === 'timer' && board.circuits.some((c) => c.kind === 'window')) {
+  if (P.kind === 'main' && s.windowControl === 'timer' && board.circuits.some((c) => c.kind === 'window')) {
     mod += 3; items.push({ what: 'timer', modules: 3 });
   }
   const spare = Math.ceil(mod * rules.placement.panel.spare_share) + rules.placement.panel.spare_circuits;
@@ -217,7 +280,8 @@ function finishBoard(board, project, rules) {
   const sizes = [12, 18, 24, 36, 48, 54, 72, 96];
   board.modulesUsed = mod;
   board.modulesSpare = spare;
-  board.size = sizes.find((x) => x >= need) ?? need;
+  board.sizeAuto = sizes.find((x) => x >= need) ?? need;
+  board.size = P.modules && P.modules >= mod ? P.modules : board.sizeAuto;
   board.layout = items;
 }
 

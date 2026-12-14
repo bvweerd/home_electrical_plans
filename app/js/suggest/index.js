@@ -238,6 +238,43 @@ function evCharger(project, rules) {
   }
 }
 
+/**
+ * Heat pump outdoor unit on the façade (settings.heatPump: air_air | air_water | none). The point is the
+ * lockable safety switch beside the unit. Air-to-air: the living room's façade (short pipes to the indoor unit,
+ * which is fed from the outdoor unit); air-to-water: the technical room or laundry, where the indoor module
+ * stands. Not on the wall with the front door, not in front of a window (practice; noise away from bedrooms).
+ */
+function heatPump(project, rules) {
+  const kind = project.settings.heatPump;
+  if (!kind || kind === 'none') return;
+  if (project.buildings.some((b) => b.floors.some((f) => f.points.some((p) => p.type === 'heat_pump_out' && !isSuggestion(p))))) return;
+  const host = project.buildings.find((b) => b.kind === 'main') ?? project.buildings[0];
+  const floor = host.floors.slice().sort((a, b) => a.level - b.level)[0];
+  if (!floor) return;
+  const prefer = kind === 'air_water' ? ['technical', 'laundry', 'bathroom_laundry', 'garage', 'storage', 'kitchen', 'living'] : ['living', 'dining', 'kitchen', 'office', 'hall'];
+  const rank = (r) => (prefer.includes(r.type) ? prefer.indexOf(r.type) : prefer.length);
+  const rooms = floor.rooms.filter((r) => r.type !== 'outdoor').sort((a, b) => rank(a) - rank(b) || area(b.poly) - area(a.poly));
+  // first a quiet spot (≥ 1.2 m free, clear of windows), then anything free on the façade
+  for (const [minLen, clear, all] of [[1.2, 0.5, false], [0.8, 0.2, false], [0.8, 0.2, true]]) {
+    for (const room of rooms) {
+      if (!all && !prefer.includes(room.type)) continue;
+      const E = roomEdges(floor, room).filter((x) => x.exterior && !x.openings.some((o) => o.o.kind === 'door' && o.o.width < 1.6 && room.type !== 'living'));
+      let best = null;
+      for (const e of E) {
+        const busy = e.openings.map((o) => [o.s0 - clear, o.s1 + clear]);
+        for (const sp of freeSpans(e, room, rules, busy)) if (sp[1] - sp[0] >= minLen && (!best || sp[1] - sp[0] > best.sp[1] - best.sp[0])) best = { e, sp };
+      }
+      if (!best) continue;
+      const { e, sp } = best;
+      const t = e.wall?.thickness ?? 0.3;
+      const p = add(posOn(e, (sp[0] + sp[1]) / 2), mul(e.normal, -t));
+      const appliance = kind === 'air_water' ? 'heat_pump_air_water' : 'heat_pump_air_air';
+      floor.points.push({ id: uid('p'), type: 'heat_pump_out', x: p.x, y: p.y, angle: facing(e) + 180, h: rules.placement.heights.heat_pump_out?.default ?? 1.0, roomId: room.id, outdoor: true, appliance, origin: 'rule:heat_pump' });
+      return;
+    }
+  }
+}
+
 /** Run all suggestions (keeps pinned/user objects). */
 export function suggestProject(project, rules, { only } = {}) {
   clearSuggestions(project, only?.floor ?? null);
@@ -249,6 +286,7 @@ export function suggestProject(project, rules, { only } = {}) {
     windowControl(project, b, rules);
   }
   evCharger(project, rules);
+  heatPump(project, rules);
   for (const b of project.buildings) placePanels(project, b, rules);
   return project;
 }

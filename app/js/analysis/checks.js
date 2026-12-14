@@ -1,6 +1,6 @@
 // Checks on a plan. Each message: { level: error | warn | info, code, text, params, ids, source }.
 // Texts are English keys with {placeholders} (translated in the UI). Checks warn; they never change the plan.
-import { WET_ROOMS, LIVING_ROOMS, isSwitch, POINT_TYPES } from '../core/types.js';
+import { WET_ROOMS, LIVING_ROOMS, isSwitch, POINT_TYPES, APPLIANCES } from '../core/types.js';
 import { pointInPoly, area } from '../core/geom.js';
 import { zoneFn } from '../core/zones.js';
 import { voltageDrop } from './runs.js';
@@ -16,6 +16,8 @@ const SRC = {
   count: 'SS 437 01 02 § 7 / Swedish practice',
   data: 'SS-EN 50173-1 (90 m permanent link)',
   worktop: 'Voltimum kök (≤ 1 m between worktop outlets)',
+  feed: 'SS 436 40 00 § 411 / § 536 (selectivity); Hager: 300 mA type S only as installation protection',
+  isolator: 'SS 436 40 00 § 537 (switching off for maintenance); manufacturer instructions',
 };
 
 export function runChecks(project, plan, runs, load, rules) {
@@ -79,8 +81,19 @@ export function runChecks(project, plan, runs, load, rules) {
         if (vd > rules.placement.limits.voltage_drop_pct) msg('warn', 'vd', 'Group {n}: voltage drop {vd} % at {L} m; use a larger cable.', { n: c.numberLabel, vd: c.voltageDrop, L: Math.round(r.length) }, c.points, SRC.vd);
       }
       if (!c.rcd || c.rcd === 'none') {
-        if (c.kind !== 'feed') msg('error', 'rcd', 'Group {n} has no RCD (30 mA).', { n: c.numberLabel }, c.points, SRC.rcd);
+        if (c.override?.rcd === 'none') msg('error', 'rcd_user', 'Group {n}: you chose no RCD; outlets and lighting in homes need 30 mA.', { n: c.numberLabel }, c.points, SRC.rcd);
+        else if (c.kind !== 'feed') msg('error', 'rcd', 'Group {n} has no RCD (30 mA).', { n: c.numberLabel }, c.points, SRC.rcd);
       }
+      if (c.needsThreePhase && board.phases === 1) msg('error', 'three_phase', 'Group {n} ({label}) needs three phases, but this panel has a single-phase supply.', { n: c.numberLabel, label: c.label }, c.points);
+      if (c.kind === 'feed') {
+        const fd = c.feed;
+        const n = c.numberLabel, name = c.rooms[0] ?? '';
+        if (c.prot >= project.settings.mainFuse) msg('warn', 'feed_selective', 'Group {n} (feed to {name}): {prot} A is not below the main fuse {f} A, so a fault may blow the main fuse too. Choose a smaller breaker.', { n, name, prot: c.prot, f: project.settings.mainFuse }, [c.subBoard.panel.id], SRC.feed);
+        if (fd.rcd === 'rcd30') msg('warn', 'feed_rcd30', 'Group {n} (feed to {name}): a 30 mA RCD before the 30 mA RCDs in the sub-panel is not selective: one fault switches off the whole building. Use 300 mA type S or none.', { n, name }, [c.subBoard.panel.id], SRC.feed);
+        else if (fd.rcd === 'rcd300s') msg('info', 'feed_rcd300', 'Group {n} (feed to {name}): 300 mA type S RCD as installation protection; the 30 mA RCDs for people stay in the sub-panel.', { n, name }, [c.subBoard.panel.id], SRC.feed);
+        else msg('info', 'feed_none', 'Group {n} (feed to {name}): no RCD in the main panel; the breaker gives fault protection (the electrician measures the loop impedance). 30 mA RCDs in the sub-panel.', { n, name }, [c.subBoard.panel.id], SRC.feed);
+      }
+      if (APPLIANCES[c.appliance]?.isolator) msg('info', 'isolator', 'Group {n} ({label}): a lockable safety switch beside the outdoor unit.', { n: c.numberLabel, label: c.label }, c.points, SRC.isolator);
       if (c.kind === 'ev') msg('info', 'ev', 'EV charger: type B RCD, or type A with 6 mA DC detection (often built into the charger).', {}, c.points, SRC.ev);
     }
     if (board.panel.kind === 'sub' && !board.fedBy) msg('warn', 'sub_feed', 'Sub-panel without a feed from the main panel.', {}, [board.panel.id]);
@@ -93,7 +106,7 @@ export function runChecks(project, plan, runs, load, rules) {
     else if (load.worst > 0.8 * load.mainFuse) msg('warn', 'main_fuse_near', 'Estimated load {a} A is close to the main fuse {f} A.', { a: load.worst, f: load.mainFuse }, [], SRC.load);
     if (load.evA > 0 && project.settings.evLoadBalancing && load.evWithBalancingA < load.evA) msg('info', 'ev_balancing', 'EV charger: with load balancing about {a} A per phase is left for charging.', { a: load.evWithBalancingA }, [], SRC.load);
     if (load.evA > 0 && !project.settings.evLoadBalancing && load.totalA > load.mainFuse) msg('error', 'ev_fuse', 'EV charger without load balancing exceeds the main fuse.', {}, [], SRC.load);
-    if (load.imbalancePct > rules.placement.limits.phase_imbalance_pct) msg('info', 'imbalance', 'Phase loads differ by {p} %.', { p: load.imbalancePct }, []);
+    if (project.settings.phases !== 1 && load.imbalancePct > rules.placement.limits.phase_imbalance_pct) msg('info', 'imbalance', 'Phase loads differ by {p} %.', { p: load.imbalancePct }, []);
   }
   // data link length
   for (const d of runs.data) if (d.length > rules.placement.limits.data_link_m) msg('error', 'data_len', 'Data cable of {L} m is longer than 90 m.', { L: d.length }, [d.point], SRC.data);

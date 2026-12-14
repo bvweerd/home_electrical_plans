@@ -3,10 +3,10 @@
 import { CONSTRUCTION } from '../core/model.js';
 
 const CABLE_ITEM = {
-  conduit: { '3G1.5': 'pre_wired_conduit_16_3g15', '5G1.5': 'pre_wired_conduit_16_5g15', '3G2.5': 'pre_wired_conduit_16_3g25', '5G2.5': 'pre_wired_conduit_20_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16' },
-  surface: { '3G1.5': 'cable_ekk_3g15', '5G1.5': 'cable_ekk_5g15', '3G2.5': 'cable_ekk_3g25', '5G2.5': 'cable_ekk_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16' },
+  conduit: { '3G6': 'cable_n1xv_3g6', '3G1.5': 'pre_wired_conduit_16_3g15', '5G1.5': 'pre_wired_conduit_16_5g15', '3G2.5': 'pre_wired_conduit_16_3g25', '5G2.5': 'pre_wired_conduit_20_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16' },
+  surface: { '3G6': 'cable_n1xv_3g6', '3G1.5': 'cable_ekk_3g15', '5G1.5': 'cable_ekk_5g15', '3G2.5': 'cable_ekk_3g25', '5G2.5': 'cable_ekk_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16' },
 };
-const GROUND_ITEM = { 'N1XE-U 5G10': 'cable_ground_n1xe_5g10', 'N1XE-U 5G6': 'cable_ground_n1xe_5g6' };
+const GROUND_ITEM = { 'N1XE-U 5G10': 'cable_ground_n1xe_5g10', 'N1XE-U 5G6': 'cable_ground_n1xe_5g6', 'N1XE-U 5G16': 'cable_ground_n1xe_5g16', 'N1XV-U 3G6': 'cable_n1xv_3g6', 'N1XV-U 3G10': 'cable_n1xv_3g10' };
 
 /** Count what is needed: { itemId: { qty, unit:'pcs'|'m', why: Set } }. */
 export function countMaterials(project, plan, runs) {
@@ -35,6 +35,7 @@ export function countMaterials(project, plan, runs) {
         case 'fixed': case 'hob': add(wallBox, 1, 'fixed connections'); add('connection_box', 1); break;
         case 'cee': add('cee_outlet_16a', 1); break;
         case 'ev_charger': add('ev_charger', 1); break;
+        case 'heat_pump_out': add('isolator_25a_ip65', 1, 'safety switch beside the outdoor unit'); break;
         case 'ceiling': add('box_ceiling', 1, 'ceiling points'); add('dcl_outlet', 1); break;
         case 'wall_light': case 'under_cabinet': add(wallBox, 1, 'light points'); break;
         case 'outdoor_light': add('box_surface', 1, 'outdoor lights'); break;
@@ -69,7 +70,7 @@ export function countMaterials(project, plan, runs) {
   if (!cons.conduit) add('cable_channel', Math.ceil(Object.values(cables).reduce((t, L) => t + L, 0) * 0.6), 'surface runs');
   // feeds to outbuildings
   for (const f of runs.feeds) {
-    add(GROUND_ITEM[f.ground] ?? 'cable_ground_n1xe_5g10', Math.ceil(f.length), 'feed to outbuilding');
+    add(GROUND_ITEM[f.ground] ?? `unknown_ground_${f.ground}`, Math.ceil(f.length), 'feed to outbuilding');
     add('ground_conduit_50', Math.ceil(f.trench * (s.data ? 2 : 1)), s.data ? 'power + data in the trench' : 'trench');
     add('warning_tape', Math.ceil(f.trench), 'trench');
   }
@@ -87,6 +88,8 @@ export function countMaterials(project, plan, runs) {
     add('rcd_4p_40a_30ma', board.rcds.length, 'RCDs');
     if (board.panel.kind === 'main' && board.layout.some((l) => l.what === 'spd')) add('spd_type2', 1);
     for (const c of board.circuits) {
+      if (c.kind === 'feed' && c.feed?.rcd === 'rcd300s') add('rcd_4p_40a_300ma_s', 1, 'feed to the sub-panel: selective installation protection');
+      if (c.kind === 'feed' && c.feed?.rcd === 'rcd30') add('rcd_4p_40a_30ma', 1, 'feed to the sub-panel');
       if (c.rcd === 'RCBO') {
         if (c.poles === 3) { add(c.kind === 'ev' ? 'rcd_4p_40a_30ma_b' : 'rcd_4p_40a_30ma', 1, c.kind === 'ev' ? 'EV: type B, or type A if the charger has 6 mA DC detection' : 'RCD for a 3-phase circuit'); add(`mcb_3p_c${c.prot}`, 1); }
         else add(`rcbo_1pn_${c.prot}a`, 1);

@@ -60,7 +60,7 @@ export class Canvas {
     if (!store.project) return;
     const b = store.building, f = store.floor;
     const an = this.app.analysis;
-    const scene = renderFloor(store.project, b, f, { analysis: an, layers: this.layers, selected: store.selected, t });
+    const scene = renderFloor(store.project, b, f, { analysis: an, layers: this.layers, selected: store.selected, t, focus: this.app.focusRun ?? null });
     const v = this.view;
     let overlay = '';
     // handles of a selected wall

@@ -54,6 +54,8 @@ for (let seed = 1; seed <= N; seed++) {
       s.smokeWired = r() < 0.3; s.data = r() < 0.8; s.accessPoints = r() < 0.7; s.ev = r() < 0.4;
       s.mainFuse = pick(r, [16, 20, 25, 35]); s.phases = r() < 0.1 ? 1 : 3;
       s.outletBelowSwitch = pick(r, ['none', 'kitchen_hall', 'all']);
+      s.heatPump = pick(r, ['air_air', 'air_water', 'none']);
+      for (const b of p.buildings) if (b.kind !== 'main') b.feed = { phases: pick(r, ['auto', 1, 3]), rcd: pick(r, ['none', 'rcd300s', 'rcd30']) };
     }
     suggestProject(p, data);
     const res = analyse(p, data);

@@ -3,7 +3,7 @@
 //   loop      box to box (genomgående): the circuit is a chain, nearest box first
 //   junction  a junction box (kopplingsdosa) in the ceiling of each room, star to the boxes in the room
 // Data: star from the media cabinet, one conduit per data box.
-import { manhattan, centroid } from '../core/geom.js';
+import { manhattan, centroid, pointInPoly } from '../core/geom.js';
 import { ceilingOf } from '../core/model.js';
 import { crossSection } from './circuits.js';
 
@@ -13,7 +13,14 @@ const FLOOR_HEIGHT = 2.7;
 function pos(project, building, floor, o) {
   const H = ceilingOf(project, floor);
   const h = o.h == null ? H : o.h;
-  return { x: o.x + (building.offset?.x ?? 0), y: o.y + (building.offset?.y ?? 0), z: floor.level * FLOOR_HEIGHT + h, zc: floor.level * FLOOR_HEIGHT + H, room: o.roomId ?? null, level: floor.level, h };
+  return { x: o.x + (building.offset?.x ?? 0), y: o.y + (building.offset?.y ?? 0), z: floor.level * FLOOR_HEIGHT + h, zc: floor.level * FLOOR_HEIGHT + H, room: o.roomId ?? null, level: floor.level, h, id: o.id ?? null, wallId: o.wallId ?? null, ceiling: o.h == null, ox: building.offset?.x ?? 0, oy: building.offset?.y ?? 0 };
+}
+
+/** How a run between two boxes goes: 'wall' (in the wall at box height), 'ceiling' (up, across, down) or 'floor' (to another storey). */
+export function routeKind(a, b) {
+  if (a.level !== b.level) return 'floor';
+  if (a.room && a.room === b.room && a.h < 1.4 && b.h < 1.4) return 'wall';
+  return 'ceiling';
 }
 
 /** Route cost between two boxes: in the wall when both are low in the same room, otherwise via the ceiling. */
@@ -26,6 +33,42 @@ export function routeLength(a, b) {
 
 /** L-shaped polyline for the drawing (plan only). */
 const lpath = (a, b) => [{ x: a.x, y: a.y }, { x: b.x, y: a.y }, { x: b.x, y: b.y }];
+
+/**
+ * Path in plan for a run inside the walls of one room: straight along a wall, or around the corner when the
+ * boxes are on two walls (the corner of the L that lies on the room's edge).
+ */
+function wallPath(a, b, room) {
+  if (Math.abs(a.x - b.x) < 0.05 || Math.abs(a.y - b.y) < 0.05 || (a.wallId && a.wallId === b.wallId)) return [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
+  const cands = [{ x: b.x, y: a.y }, { x: a.x, y: b.y }];
+  if (room) {
+    const P = room.poly.map((q) => ({ x: q.x + a.ox, y: q.y + a.oy }));
+    const edgeDist = (c) => Math.min(...P.map((q, i) => { const r = P[(i + 1) % P.length]; return segDist(c, q, r); }));
+    cands.sort((u, v) => edgeDist(u) - edgeDist(v));
+    // a corner outside the room means the walls do not meet there: go via the inside corner
+    if (!pointInPoly(cands[0], P) && edgeDist(cands[0]) > 0.3) return [{ x: a.x, y: a.y }, cands[1], { x: b.x, y: b.y }];
+  }
+  return [{ x: a.x, y: a.y }, cands[0], { x: b.x, y: b.y }];
+}
+
+/** Does a run at box height cross a doorway (or a window down to the floor)? Then it goes via the ceiling. */
+function crossesOpening(path, floor, a) {
+  for (const o of floor.openings) {
+    if (!(o.kind === 'door' || (o.sill ?? 1) < 0.4)) continue;
+    const w = floor.walls.find((x) => x.id === o.wallId);
+    if (!w) continue;
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
+    const c = { x: w.a.x + ((w.b.x - w.a.x) * o.t) / L + a.ox, y: w.a.y + ((w.b.y - w.a.y) * o.t) / L + a.oy };
+    for (let i = 0; i + 1 < path.length; i++) if (segDist(c, path[i], path[i + 1]) < o.width / 2 + w.thickness / 2 + 0.05) return true;
+  }
+  return false;
+}
+
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
 
 function locate(project) {
   const map = new Map();
@@ -56,7 +99,20 @@ export function computeRuns(project, plan, rules) {
       const segs = [];
       let length = 0;
       let jb = 0, farthest = 0;
-      const seg = (a, b, x, from = 0) => { const d = routeLength(a, b); length += d; farthest = Math.max(farthest, from + d); segs.push({ path: lpath(a, b), floorId: x?.f.id ?? pl.f.id, buildingId: x?.b.id ?? pl.b.id }); };
+      const seg = (a, b, x, from = 0, junction = false) => {
+        let kind = routeKind(a, b);
+        const room = kind === 'wall' ? x?.f.rooms.find((r) => r.id === a.room) : null;
+        const wp = kind === 'wall' ? wallPath(a, b, room) : null;
+        if (wp && x && crossesOpening(wp, x.f, a)) kind = 'ceiling';
+        const d = kind === 'ceiling' && a.level === b.level ? (a.zc - a.z) + manhattan(a, b) + (b.zc - b.z) : routeLength(a, b);
+        length += d; farthest = Math.max(farthest, from + d);
+        segs.push({
+          kind, length: Math.round(d * 100) / 100, from: a.id, to: b.id, fromJunction: junction,
+          fromUp: kind !== 'wall' && !a.ceiling, toUp: kind !== 'wall' && !b.ceiling,
+          a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y },
+          path: kind === 'wall' ? wp : lpath(a, b), floorId: x?.f.id ?? pl.f.id, buildingId: x?.b.id ?? pl.b.id,
+        });
+      };
       if (s.wiring === 'junction') {
         // one junction box per room (ceiling, room centre); trunk panel → boxes, star from each box
         const rooms = new Map();
@@ -65,7 +121,7 @@ export function computeRuns(project, plan, rules) {
           if (!rooms.has(k)) {
             const room = it.f.rooms.find((r) => r.id === it.o.roomId);
             const c0 = room ? centroid(room.poly) : it.o;
-            rooms.set(k, { it, J: pos(project, it.b, it.f, { x: c0.x, y: c0.y, h: null, roomId: it.o.roomId }), list: [] });
+            rooms.set(k, { it, J: { ...pos(project, it.b, it.f, { x: c0.x, y: c0.y, h: null, roomId: it.o.roomId }), id: `J:${k}` }, list: [] });
           }
           rooms.get(k).list.push(it);
         }
@@ -77,7 +133,7 @@ export function computeRuns(project, plan, rules) {
           const d = routeLength(cur, g.J);
           seg(cur, g.J, g.it, at); jb++;
           at += d;
-          for (const it of g.list) seg(g.J, it.P, it, at);
+          for (const it of g.list) seg(g.J, it.P, it, at, true);
           cur = g.J;
         }
       } else {
@@ -93,7 +149,8 @@ export function computeRuns(project, plan, rules) {
       }
       const boxes = items.length;
       const total = (length + boxes * R.box_reserve_m) * (1 + R.waste);
-      circuits.set(c.key, { key: c.key, cable: c.cable, length: Math.ceil(total * 10) / 10, boxes, junctionBoxes: jb, segments: segs, rawLength: length, farthest });
+      const junctions = s.wiring === 'junction' ? segs.filter((x) => x.fromJunction).map((x) => ({ id: x.from, x: x.a.x, y: x.a.y, floorId: x.floorId })).filter((j, i, all) => all.findIndex((k) => k.id === j.id) === i) : [];
+      circuits.set(c.key, { key: c.key, cable: c.cable, length: Math.ceil(total * 10) / 10, boxes, junctionBoxes: jb, segments: segs, junctions, rawLength: length, farthest });
       c.length = circuits.get(c.key).length;
       // two-way switches: extra switched conductors between the pair
       for (const it of items.filter((x) => x.o.type === 'switch2' && x.o.partner && x.o.id < x.o.partner)) {
@@ -114,7 +171,7 @@ export function computeRuns(project, plan, rules) {
     const flat = manhattan(A, B);
     const trench = Math.max(1, flat - 2);
     const length = Math.ceil(((A.zc - A.z) + flat + 2 * R.outbuilding_entry_m) * (1 + R.waste) * 10) / 10;
-    feeds.push({ key: board.fedBy.key, cable: board.fedBy.cable, ground: rules.placement.circuits.sub_panel.ground_cable, length, trench: Math.ceil(trench * 10) / 10, depth: R.ground_depth_m, from: A, to: B, building: b.b.id });
+    feeds.push({ key: board.fedBy.key, cable: board.fedBy.cable, ground: board.fedBy.feed?.ground ?? rules.placement.circuits.sub_panel.ground_cable, length, trench: Math.ceil(trench * 10) / 10, depth: R.ground_depth_m, from: A, to: B, building: b.b.id });
     board.fedBy.length = length;
   }
   // main feed meter → main panel

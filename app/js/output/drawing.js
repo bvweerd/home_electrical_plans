@@ -81,7 +81,7 @@ function fixtureSvg(x, t, sel) {
   return `<g class="fixture${sel ? ' selected' : ''}" data-id="${x.id}" transform="translate(${f3(x.x)} ${f3(x.y)}) rotate(${rot})">${inner}${label}</g>`;
 }
 
-const SHORT = { washing_machine: 'TM', tumble_dryer: 'TT', dishwasher: 'DM', fridge: 'K', freezer: 'F', fridge_freezer: 'KF', oven: 'U', microwave: 'MV', hood: 'FL', water_heater: 'VVB', heat_pump: 'VP', fan: 'FL', floor_heating: 'GV', sauna: 'B', media: 'IT' };
+const SHORT = { heat_pump_air_air: 'LLVP', heat_pump_air_water: 'LVVP', washing_machine: 'TM', tumble_dryer: 'TT', dishwasher: 'DM', fridge: 'K', freezer: 'F', fridge_freezer: 'KF', oven: 'U', microwave: 'MV', hood: 'FL', water_heater: 'VVB', heat_pump: 'VP', fan: 'FL', floor_heating: 'GV', sauna: 'B', media: 'IT' };
 
 /**
  * One floor as an SVG <g>. ctx: { analysis, layers: Set of 'background','rooms','fixtures','points','runs','data',
@@ -118,22 +118,9 @@ export function renderFloor(project, building, floor, ctx = {}) {
       out.push(`<text class="roomarea" x="${f3(c.x)}" y="${f3(c.y + 0.2)}" font-size="0.17" text-anchor="middle">${area(r.poly).toFixed(1)} m²</text>`);
     }
   }
-  // runs
-  if (an && L.has('runs')) {
-    out.push('<g class="runs">');
-    for (const board of an.plan.boards) for (const c of board.circuits) {
-      const r = an.runs.circuits.get(c.key);
-      if (!r) continue;
-      const col = runColour(c.number);
-      const d = r.segments.filter((s) => s.floorId === floor.id).map((s) => 'M ' + s.path.map((p) => `${f3(p.x - ox)} ${f3(p.y - oy)}`).join(' L ')).join(' ');
-      if (d) out.push(`<path class="run" data-circuit="${esc(c.key)}" d="${d}" stroke="${col}"/>`);
-    }
-    if (L.has('data')) {
-      const d = an.runs.data.filter((x) => x.floorId === floor.id).map((x) => 'M ' + x.path.map((p) => `${f3(p.x - ox)} ${f3(p.y - oy)}`).join(' L ')).join(' ');
-      if (d) out.push(`<path class="run data" d="${d}"/>`);
-    }
-    out.push('</g>');
-  }
+  // runs: the conduit routes (route drawing). In the wall: solid, along the wall; via the ceiling: a dashed arc
+  // between the boxes with a ▲ where the conduit goes up into the ceiling; junction boxes as dots.
+  if (an && L.has('runs')) out.push(runsSvg(an, floor, ox, oy, { ...ctx, layers: L }));
   // group numbers of sub-panels get the panel's short name: "U1:3"
   const prefix = new Map();
   if (an) for (const bd of an.plan.boards) if (bd.panel.kind !== 'main') for (const c of bd.circuits) prefix.set(c, `${boardShort(an.plan, bd)}:`);
@@ -147,7 +134,7 @@ export function renderFloor(project, building, floor, ctx = {}) {
       if (!pt) continue;
       const c = an?.plan.byPoint.get(p.id);
       const label = c ? `${prefix.get(c) ?? ''}${c.numberLabel}` : '';
-      const q = { ...p, applianceShort: SHORT[p.appliance] ?? '' };
+      const q = { ...p, applianceShort: SHORT[p.appliance] ?? '', phaseMark: c ? (c.poles === 3 ? '3~' : '1~') : undefined };
       out.push(pointSymbol(q, pt.sym, {
         label: L.has('labels') ? esc(label) : '',
         cls: `${p.pinned ? 'pinned ' : ''}${p.origin?.startsWith('rule:') ? 'suggested ' : ''}${sel.has(p.id) ? 'selected' : ''} t-${p.type}`,
@@ -156,6 +143,63 @@ export function renderFloor(project, building, floor, ctx = {}) {
     }
   }
   return out.join('\n');
+}
+
+/** The run layer of one floor (see renderFloor). ctx.focus: a circuit key to show alone with lengths. */
+export function runsSvg(an, floor, ox, oy, ctx = {}) {
+  const out = [`<g class="runs${ctx.focus ? ' focus' : ''}">`];
+  const P = (p) => `${f3(p.x - ox)} ${f3(p.y - oy)}`;
+  const roomOf = new Map(floor.rooms.map((r) => [r.id, r]));
+  const pointRoom = new Map(floor.points.map((p) => [p.id, p.roomId]));
+  for (const board of an.plan.boards) for (const c of board.circuits) {
+    const r = an.runs.circuits.get(c.key);
+    if (!r) continue;
+    const on = !ctx.focus || ctx.focus === c.key;
+    if (ctx.focus && !on && ctx.print) continue;
+    const segs = r.segments.filter((x) => x.floorId === floor.id);
+    if (!segs.length) continue;
+    const col = runColour(c.number);
+    const k = (c.number % 5) - 2; // spread parallel arcs of different groups
+    let g = '';
+    const ups = new Map();
+    for (const sg of segs) {
+      if (sg.kind === 'wall') {
+        // a little into the room, so the line runs beside the wall
+        const room = roomOf.get(pointRoom.get(sg.to));
+        const cc = room ? centroid(room.poly) : null;
+        const pts = sg.path.map((p) => {
+          const q = { x: p.x - ox, y: p.y - oy };
+          if (!cc) return q;
+          const dx = cc.x - q.x, dy = cc.y - q.y, d = Math.hypot(dx, dy) || 1;
+          return { x: q.x + (dx / d) * 0.1, y: q.y + (dy / d) * 0.1 };
+        });
+        g += `<path class="run inwall" d="M ${pts.map((p) => `${f3(p.x)} ${f3(p.y)}`).join(' L ')}"/>`;
+      } else {
+        const a = { x: sg.a.x - ox, y: sg.a.y - oy }, b = { x: sg.b.x - ox, y: sg.b.y - oy };
+        const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+        const bend = Math.min(0.8, 0.12 * L) + 0.06 * k;
+        const m = { x: (a.x + b.x) / 2 - (dy / L) * bend, y: (a.y + b.y) / 2 + (dx / L) * bend };
+        g += `<path class="run ceil${sg.kind === 'floor' ? ' storey' : ''}" d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
+        if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
+        if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
+        if (ctx.focus === c.key && L > 0.6) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.17" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m</text>`;
+      }
+      if (sg.kind === 'wall' && ctx.focus === c.key) {
+        const mid = sg.path[Math.floor(sg.path.length / 2)];
+        g += `<text class="runlen" x="${f3(mid.x - ox)}" y="${f3(mid.y - oy - 0.18)}" font-size="0.15" text-anchor="middle">${sg.length.toFixed(1)} m</text>`;
+      }
+    }
+    // ▲: the conduit goes up from the box into the ceiling (installation layer or attic)
+    for (const u of ups.values()) g += `<path class="up" d="M ${f3(u.x - 0.08)} ${f3(u.y + 0.05)} L ${f3(u.x + 0.08)} ${f3(u.y + 0.05)} L ${f3(u.x)} ${f3(u.y - 0.1)} Z"/>`;
+    for (const j of (r.junctions ?? []).filter((x) => x.floorId === floor.id)) g += `<circle class="jbox" cx="${f3(j.x - ox)}" cy="${f3(j.y - oy)}" r="0.09"/>`;
+    out.push(`<g class="run-group${on ? ' on' : ''}" data-circuit="${esc(c.key)}" stroke="${col}" fill="${col}" color="${col}">${g}</g>`);
+  }
+  if (ctx.layers?.has?.('data') && !ctx.focus) {
+    const d = an.runs.data.filter((x) => x.floorId === floor.id).map((x) => 'M ' + x.path.map(P).join(' L ')).join(' ');
+    if (d) out.push(`<path class="run data" d="${d}"/>`);
+  }
+  out.push('</g>');
+  return out.join('');
 }
 
 /** Short name of a board: C for the main consumer unit, U1, U2… for sub-panels. */
@@ -180,8 +224,16 @@ export const DRAWING_CSS = `
 .fixture.selected rect{stroke:#1a73e8}
 .roomlabel{fill:#333;font-weight:600}
 .roomarea{fill:#777}
-.run{fill:none;stroke-width:0.03;stroke-dasharray:0.12 0.06;opacity:0.85}
+.run{fill:none;stroke-width:0.035;opacity:0.9}
+.run.inwall{stroke-linejoin:round}
+.run.ceil{stroke-dasharray:0.14 0.07}
+.run.storey{stroke-dasharray:0.04 0.06}
 .run.data{stroke:#5f6368;stroke-dasharray:0.04 0.06;stroke-width:0.02}
+.runs .up{stroke:none}
+.runs .jbox{stroke:none}
+.runs .runlen{stroke:none;fill:#202124;paint-order:stroke;font-weight:600}
+.runs.focus .run-group:not(.on){opacity:0.12}
+.runs.focus .run-group.on .run{stroke-width:0.05}
 .sym{color:#202124}
 .sym .lab{fill:currentColor;font-weight:600}
 .sym.selected{color:#1a73e8 !important}
@@ -196,6 +248,18 @@ export function legendSvg(t = ident, x = 0, y = 0, used = null) {
     const yy = y + i * 0.55;
     return `<g transform="translate(${x} ${yy})">${pointSymbol({ x: 0.3, y: -0.2, h: k.startsWith('panel') || ['ceiling', 'ap', 'smoke'].includes(k) ? (['ceiling', 'ap', 'smoke'].includes(k) ? null : 1) : 1, angle: 90, ...props }, k)}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}</text></g>`;
   }).join('');
+}
+
+/** Legend rows for the route styles of the route drawing. */
+export function routeLegend(t = ident, x = 0, y = 0) {
+  const rows = [
+    ['<path class="run inwall" d="M 0 0 L 0.6 0" stroke="#0072b2"/>', 'In the wall at box height'],
+    ['<path class="run ceil" d="M 0 0 Q 0.3 -0.15 0.6 0" stroke="#0072b2"/>', 'Via the ceiling (installation layer or attic)'],
+    ['<path class="up" d="M 0.22 0.05 L 0.38 0.05 L 0.3 -0.1 Z" fill="#0072b2"/>', 'Up from the box into the ceiling'],
+    ['<circle class="jbox" cx="0.3" cy="0" r="0.09" fill="#0072b2"/>', 'Junction box (kopplingsdosa)'],
+    ['<path class="run ceil storey" d="M 0 0 L 0.6 0" stroke="#0072b2"/>', 'To another floor'],
+  ];
+  return `<g class="runs">${rows.map(([sym, label], i) => `<g transform="translate(${x} ${y + i * 0.5})">${sym}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}</text></g>`).join('')}</g>`;
 }
 
 /** Symbol keys used on a floor (for a compact legend). */
@@ -225,15 +289,18 @@ export function renderSheet(project, building, floor, ctx = {}) {
   const mmPerM = 1000;
   const scale = scales.find((s) => (b.w * mmPerM) / s <= areaW && (b.h * mmPerM) / s <= areaH) ?? 250;
   const k = mmPerM / scale; // mm per metre on paper
-  const layers = new Set(ctx.layers ?? ['rooms', 'fixtures', 'points', 'labels']);
+  const trace = ctx.sheet === 'trace' || !!ctx.focus;
+  const layers = new Set(ctx.layers ?? (trace ? ['rooms', 'points', 'labels', 'runs'] : ['rooms', 'fixtures', 'points', 'labels']));
   layers.delete('background');
-  const g = renderFloor(project, building, floor, { ...ctx, layers, selected: new Set() });
+  const g = renderFloor(project, building, floor, { ...ctx, layers, selected: new Set(), print: true });
+  const fc = ctx.focus ? ctx.analysis?.plan.boards.flatMap((x) => x.circuits).find((c) => c.key === ctx.focus) : null;
+  const kindLine = fc ? `${t('Group')} ${fc.numberLabel}: ${t(fc.label)} · ${fc.cable} · ${fc.length ?? ''} m` : trace ? `${t('Conduit routes')} (${t('route drawing')})` : `${t('Installation drawing')} (${t('installationsritning')})`;
   const used = usedSymbols([floor]);
   const lx = PW - M - legendW;
   const date = ctx.date ?? new Date().toISOString().slice(0, 10);
   const title = `${esc(project.name)} · ${esc(building.name)} · ${esc(floor.name)}`;
   const legendRows = LEGEND.filter(([key]) => used.has(key));
-  const legendScale = Math.min(10, (PH - 2 * M - titleH - 20) / Math.max(1, legendRows.length * 0.55));
+  const legendScale = Math.min(10, (PH - 2 * M - titleH - 20) / Math.max(1, legendRows.length * 0.55 + (trace ? 2.9 : 0)));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}">
 <style>${DRAWING_CSS}
 .frame{fill:none;stroke:#000;stroke-width:0.5}.tb text{font-size:2.9px}.tb .big{font-size:4.2px;font-weight:700}.tb .small{font-size:2.2px;fill:#444}</style>
@@ -241,13 +308,13 @@ export function renderSheet(project, building, floor, ctx = {}) {
 <g transform="translate(${M + 2} ${M + 2}) scale(${k}) translate(${f3(-b.x)} ${f3(-b.y)})">${g}</g>
 <line x1="${lx - 2}" y1="${M}" x2="${lx - 2}" y2="${PH - M}" stroke="#000" stroke-width="0.3"/>
 <text x="${lx + 2}" y="${M + 7}" font-size="4.2" font-weight="700">${esc(t('Legend'))}</text>
-<g transform="translate(${lx + 2} ${M + 14}) scale(${f3(legendScale)})">${legendSvg(t, 0, 0, used)}</g>
+<g transform="translate(${lx + 2} ${M + 14}) scale(${f3(legendScale)})">${legendSvg(t, 0, 0, used)}${trace ? routeLegend(t, 0, legendRows.length * 0.55 + 0.3) : ''}</g>
 <g class="tb" transform="translate(${lx - 2} ${PH - M - titleH})">
 <rect x="0" y="0" width="${legendW + 2}" height="${titleH}" fill="#fff" stroke="#000" stroke-width="0.4"/>
 <text x="3" y="7" class="big" ${title.length > 34 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${title}</text>
-<text x="3" y="13">${esc(t('Installation drawing'))} (${esc(t('installationsritning'))}) · 1:${scale} (A3)</text>
+<text x="3" y="13" ${kindLine.length > 44 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(kindLine)} · 1:${scale} (A3)</text>
 <text x="3" y="18">${esc(t('Date'))}: ${date}</text>
-<text x="3" y="23">${esc(t('Numbers at the points: group numbers.'))}</text>
+<text x="3" y="23">${esc(t(trace ? 'Routes are a proposal; the electrician decides.' : 'Numbers at the points: group numbers.'))}</text>
 <text x="3" y="29" class="small">${esc(t('Planning basis, not a drawing for execution.'))}</text>
 <text x="3" y="32.5" class="small">${esc(t('The registered electrical installer decides.'))}</text>
 </g>
