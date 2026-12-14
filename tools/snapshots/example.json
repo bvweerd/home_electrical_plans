@@ -4,7 +4,7 @@
   "House/Ground floor/WC: ceiling×1 outlet×1 switch×1",
   "House/Ground floor/Dusch/Tvätt: ceiling×1 fixed×3 wall_light×1",
   "House/Ground floor/Kök: appliance×2 ceiling×1 data×1 fixed×1 hob×1 outlet×3 switch×1 switch2×2 under_cabinet×1 worktop_outlet×3",
-  "House/Ground floor/Matsal: ceiling×1 data×1 outlet×4 switch×1 window_outlet×2",
+  "House/Ground floor/Matsal: ceiling×1 data×1 heat_pump_out×1 outlet×4 switch×1 window_outlet×2",
   "House/Ground floor/Hall: ap×1 ceiling×1 outdoor_light×1 outdoor_outlet×1 outlet×2 smoke×1 switch×2 switch2×2",
   "House/Ground floor/Entré: ceiling×1 meter×1 outdoor_light×1 outdoor_outlet×1 outlet×3 smoke×1 switch×2 switch2×2"
  ],
@@ -13,27 +13,29 @@
   "House/media@hall"
  ],
  "schedule": [
-  "C 1 C10 1P JFB1 L2 3G1.5 6.2m 1p Washing machine | Dusch/Tvätt",
-  "C 2 C10 1P JFB1 L2 3G1.5 6.7m 1p Fridge | Kök",
-  "C 3 C10 1P JFB1 L3 3G1.5 7.5m 1p Media cabinet | ",
-  "C 4 C10 1P JFB1 L1 3G1.5 33.3m 4p Window outlets | Rum, Matsal",
-  "C 5 C10 1P JFB1 L3 3G1.5 8.9m 1p Worktop 2 | Kök",
-  "C 6–8 C16 3P JFB1 L1-L3 5G2.5 11.9m 1p Hob | Kök",
-  "C 9 C10 1P JFB2 L1 3G1.5 10.6m 1p Dishwasher | Kök",
-  "C 10 C10 1P JFB2 L3 3G1.5 54.2m 12p Lighting and outlets | Rum, Matsal",
-  "C 11 C10 1P JFB2 L2 3G1.5 32.7m 9p Lighting and outlets | Kök",
-  "C 12 C10 1P JFB2 L3 3G1.5 17.7m 8p Lighting and outlets | Entré",
-  "C 13 C10 1P JFB2 L1 3G1.5 15.8m 6p Lighting and outlets | Hall",
-  "C 14 C10 1P JFB2 L1 3G1.5 23.1m 7p Wet rooms | Dusch/Tvätt, WC",
-  "C 15 C10 1P JFB2 L3 3G1.5 11.2m 2p Worktop 1 | Kök",
-  "C 16–18 C10 3P JFB2 L1-L3 5G1.5 7.3m 1p Water heater | Dusch/Tvätt",
-  "C 19 C10 1P RCBO L3 3G1.5 17m 4p Outdoor | Hall, Entré"
+  "C 1 C10 1P JFB1 L3 3G1.5 7.5m 1p Media cabinet | ",
+  "C 2–4 C16 3P JFB1 L1-L3 5G2.5 11.9m 1p Hob | Kök",
+  "C 5 C10 1P JFB2 L2 3G1.5 10.6m 1p Dishwasher | Kök",
+  "C 6 C10 1P JFB2 L3 3G1.5 6.2m 1p Washing machine | Dusch/Tvätt",
+  "C 7 C10 1P JFB2 L2 3G1.5 62m 12p Lighting and outlets | Rum, Matsal",
+  "C 8 C10 1P JFB2 L2 3G1.5 38.8m 9p Lighting and outlets | Kök",
+  "C 9 C10 1P JFB2 L1 3G1.5 20.7m 8p Lighting and outlets | Entré",
+  "C 10 C10 1P JFB2 L2 3G1.5 20.5m 6p Lighting and outlets | Hall",
+  "C 11 C10 1P JFB2 L1 3G1.5 26m 7p Wet rooms | Dusch/Tvätt, WC",
+  "C 12 C10 1P JFB2 L2 3G1.5 33.3m 4p Window outlets | Rum, Matsal",
+  "C 13 C10 1P JFB2 L3 3G1.5 11.2m 2p Worktop 1 | Kök",
+  "C 14 C10 1P JFB2 L3 3G1.5 8.9m 1p Worktop 2 | Kök",
+  "C 15–17 C10 3P RCBO L1-L3 5G1.5 7.3m 1p Water heater | Dusch/Tvätt",
+  "C 18 C10 1P RCBO L3 3G1.5 6.7m 1p Fridge | Kök",
+  "C 19 C16 1P RCBO L1 3G2.5 13.6m 1p Air-to-air heat pump / air conditioner | Matsal",
+  "C 20 C10 1P RCBO L3 3G1.5 17m 4p Outdoor | Hall, Entré"
  ],
  "boards": [
-  "main 54 modules, 2 RCD"
+  "main 72 modules, 2 RCD"
  ],
- "load": "11.3 A worst, 2 % imbalance",
+ "load": "13.1 A worst, 2 % imbalance",
  "checks": [
+  "info isolator",
   "info legal",
   "info zone_ip",
   "info zone_ip",
@@ -41,14 +43,16 @@
  ],
  "bom": [
   "consumer_unit 1",
-  "mcb_1p_c10 12",
+  "mcb_1p_c10 11",
   "mcb_3p_c10 1",
   "mcb_3p_c16 1",
-  "rcbo_1pn_10a 1",
-  "rcd_4p_40a_30ma 2",
+  "rcbo_1pn_10a 2",
+  "rcbo_1pn_16a 1",
+  "rcd_4p_40a_30ma 3",
   "spd_type2 1",
   "cable_ekk_5g10 8",
-  "pre_wired_conduit_16_3g15 245",
+  "pre_wired_conduit_16_3g15 270",
+  "pre_wired_conduit_16_3g25 14",
   "pre_wired_conduit_16_5g15 17",
   "pre_wired_conduit_20_5g25 12",
   "box_airtight 34",
@@ -70,19 +74,21 @@
   "media_cabinet 1",
   "poe_switch 1",
   "patch_panel 1",
-  "smoke_alarm 2"
+  "smoke_alarm 2",
+  "isolator_25a_ip65 1"
  ],
  "totals": {
-  "bauhaus": "6692 kr + 18 unpriced",
-  "hornbach": "7964 kr + 7 unpriced",
+  "bauhaus": "6622 kr + 19 unpriced",
+  "hornbach": "9605 kr + 9 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "0 kr + 2 unpriced",
   "kjell": "699 kr + 4 unpriced"
  },
  "cables": {
-  "3G1.5": 244.9,
+  "3G1.5": 269.4,
   "5G2.5": 11.9,
   "5G1.5": 16.9,
+  "3G2.5": 13.6,
   "5G10": 7.9
  }
 }

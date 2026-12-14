@@ -1,6 +1,6 @@
 {
  "rooms": [
-  "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 switch×1 window_outlet×2",
+  "House/Ground floor/bedroom: ceiling×1 data×1 heat_pump_out×1 outlet×4 switch×1 window_outlet×2",
   "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 switch×1 window_outlet×1",
   "House/Ground floor/living: ceiling×1 data×1 outlet×4 switch2×2",
   "House/Ground floor/bathroom: ceiling×1 fixed×1 outlet×1 switch×1 wall_light×1",
@@ -16,38 +16,42 @@
   "House/media@laundry"
  ],
  "schedule": [
-  "C 1 C10 1P JFB1 L1 3G1.5 3.5m 1p Tumble dryer | laundry",
-  "C 2 C10 1P JFB1 L3 3G1.5 7.5m 1p Fridge/freezer | kitchen",
-  "C 3 C10 1P JFB1 L3 3G1.5 53.4m 12p Lighting and outlets | kitchen, bedroom",
-  "C 4 C10 1P JFB1 L2 3G1.5 22.6m 7p Lighting and outlets | living",
-  "C 5 C10 1P JFB1 L1 3G1.5 22.1m 8p Lighting and outlets | entrance",
-  "C 6 C10 1P JFB1 L2 3G1.5 10.1m 1p Worktop 2 | kitchen",
-  "C 7 C10 1P JFB2 L2 3G1.5 4.2m 1p Washing machine | laundry",
-  "C 8 C10 1P JFB2 L2 3G1.5 4.7m 1p Media cabinet | ",
-  "C 9 C10 1P JFB2 L3 3G1.5 44.3m 11p Lighting and outlets | bedroom, hall",
-  "C 10 C10 1P JFB2 L2 3G1.5 24.4m 6p Lighting and outlets | bedroom",
-  "C 11 C10 1P JFB2 L3 3G1.5 35.1m 10p Wet rooms | laundry, bathroom",
-  "C 12 C10 1P JFB2 L3 3G1.5 23.5m 5p Wet rooms | wc",
-  "C 13 C10 1P JFB2 L3 3G1.5 52.6m 6p Window outlets | bedroom, hall",
-  "C 14 C10 1P JFB2 L1 3G1.5 9m 1p Worktop 1 | kitchen",
-  "C 15 C10 1P RCBO L3 3G1.5 15.4m 2p Outdoor | entrance"
+  "C 1 C10 1P JFB1 L2 3G1.5 3.5m 1p Tumble dryer | laundry",
+  "C 2 C10 1P JFB1 L2 3G1.5 4.7m 1p Media cabinet | ",
+  "C 3 C10 1P JFB1 L2 3G1.5 53.4m 12p Lighting and outlets | kitchen, bedroom",
+  "C 4 C10 1P JFB1 L3 3G1.5 27.5m 6p Lighting and outlets | bedroom",
+  "C 5 C10 1P JFB1 L1 3G1.5 37.9m 10p Wet rooms | laundry, bathroom",
+  "C 6 C10 1P JFB1 L3 3G1.5 9m 1p Worktop 1 | kitchen",
+  "C 7 C10 1P JFB2 L3 3G1.5 4.2m 1p Washing machine | laundry",
+  "C 8 C10 1P JFB2 L3 3G1.5 49m 11p Lighting and outlets | bedroom, hall",
+  "C 9 C10 1P JFB2 L1 3G1.5 27.4m 7p Lighting and outlets | living",
+  "C 10 C10 1P JFB2 L3 3G1.5 33m 8p Lighting and outlets | entrance",
+  "C 11 C10 1P JFB2 L1 3G1.5 23.5m 5p Wet rooms | wc",
+  "C 12 C10 1P JFB2 L3 3G1.5 52.6m 6p Window outlets | bedroom, hall",
+  "C 13 C10 1P JFB2 L2 3G1.5 10.1m 1p Worktop 2 | kitchen",
+  "C 14 C10 1P RCBO L2 3G1.5 7.5m 1p Fridge/freezer | kitchen",
+  "C 15 C16 1P RCBO L1 3G2.5 10.7m 1p Air-to-air heat pump / air conditioner | bedroom",
+  "C 16 C10 1P RCBO L2 3G1.5 15.4m 2p Outdoor | entrance"
  ],
  "boards": [
   "main 48 modules, 2 RCD"
  ],
- "load": "5 A worst, 6 % imbalance",
+ "load": "6.8 A worst, 3 % imbalance",
  "checks": [
+  "info isolator",
   "info legal",
   "info zone_ip"
  ],
  "bom": [
   "consumer_unit 1",
-  "mcb_1p_c10 14",
-  "rcbo_1pn_10a 1",
+  "mcb_1p_c10 13",
+  "rcbo_1pn_10a 2",
+  "rcbo_1pn_16a 1",
   "rcd_4p_40a_30ma 2",
   "spd_type2 1",
   "cable_ekk_5g10 15",
-  "pre_wired_conduit_16_3g15 333",
+  "pre_wired_conduit_16_3g15 359",
+  "pre_wired_conduit_16_3g25 11",
   "pre_wired_conduit_16_5g15 14",
   "box_airtight 18",
   "box_ceiling 12",
@@ -68,17 +72,19 @@
   "media_cabinet 1",
   "poe_switch 1",
   "patch_panel 1",
-  "smoke_alarm 2"
+  "smoke_alarm 2",
+  "isolator_25a_ip65 1"
  ],
  "totals": {
-  "bauhaus": "10595 kr + 15 unpriced",
-  "hornbach": "10263 kr + 5 unpriced",
+  "bauhaus": "10525 kr + 16 unpriced",
+  "hornbach": "10890 kr + 7 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "0 kr + 1 unpriced",
   "kjell": "1398 kr + 4 unpriced"
  },
  "cables": {
-  "3G1.5": 332.4,
+  "3G1.5": 358.7,
+  "3G2.5": 10.7,
   "5G1.5": 13.8,
   "5G10": 14.6
  }
