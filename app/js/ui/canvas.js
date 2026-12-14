@@ -1,19 +1,20 @@
 // The drawing canvas: pan/zoom, rendering of the current floor (output/drawing.js markup) and the tools.
 import { renderFloor, floorBounds, DRAWING_CSS } from '../output/drawing.js';
-import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES } from '../core/types.js';
+import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, isLight } from '../core/types.js';
 import { dist, centroid } from '../core/geom.js';
 import { roomAt } from '../import/rooms.js';
 import { guessRoomType } from '../suggest/index.js';
 import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin } from './edit.js';
 import { t } from './i18n.js';
+import { explain } from '../core/why.js';
 
-const LAYERS = ['background', 'rooms', 'fixtures', 'points', 'labels', 'runs', 'data'];
+const LAYERS = ['background', 'rooms', 'fixtures', 'points', 'labels', 'links', 'runs', 'data'];
 
 export class Canvas {
   constructor(svg, store, app) {
     Object.assign(this, { svg, store, app });
     this.view = { x: 0, y: 0, k: 60 }; // screen px = (world − x) × k
-    this.layers = new Set(['background', 'rooms', 'fixtures', 'points', 'labels', 'runs']);
+    this.layers = new Set(['background', 'rooms', 'fixtures', 'points', 'labels', 'links', 'runs']);
     this.tool = 'select';
     this.toolArg = null;
     this.draft = null;     // wall polyline / calibration points
@@ -98,7 +99,8 @@ export class Canvas {
       else { this.view.x += e.deltaY / this.view.k; this.render(); }
     }, { passive: false });
     s.addEventListener('pointerdown', (e) => this.down(e));
-    s.addEventListener('pointermove', (e) => this.move(e));
+    s.addEventListener('pointermove', (e) => { this.move(e); this.card(e); });
+    s.addEventListener('pointerleave', () => this.card(null));
     s.addEventListener('pointerup', (e) => this.up(e));
     s.addEventListener('dblclick', (e) => this.dbl(e));
     s.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -108,10 +110,33 @@ export class Canvas {
 
   targetOf(e) {
     const el = e.target.closest?.('[data-id],[data-handle]');
-    if (!el) return null;
-    if (el.dataset.handle) return { handle: el.dataset.handle, wallId: el.dataset.wall };
-    const found = this.store.find(el.dataset.id);
-    return found ? { id: el.dataset.id, ...found } : null;
+    if (el?.dataset.handle) return { handle: el.dataset.handle, wallId: el.dataset.wall };
+    // symbols are thin lines: a point or panel near the cursor wins over what lies under it (room, wall),
+    // so you do not have to hit the line exactly
+    const near = this.nearestPoint(e);
+    const hitId = el?.dataset.id;
+    const hitKind = hitId ? this.store.find(hitId)?.kind : null;
+    const id = (hitKind === 'points' || hitKind === 'panels') ? hitId : near ?? hitId;
+    if (!id) return null;
+    const found = this.store.find(id);
+    return found ? { id, ...found } : null;
+  }
+
+  /** The point or panel of this floor closest to the pointer, within ~14 screen px (at least 0.2 m). */
+  nearestPoint(e) {
+    const f = this.store.floor;
+    if (!f || !this.layers.has('points')) return null;
+    const p = this.toWorld(e);
+    const r = Math.max(14 / this.view.k, 0.2);
+    let best = null, bd = r;
+    for (const o of [...f.points, ...f.panels]) {
+      // wall symbols are drawn a little into the room from the box position: test both
+      const a = (o.angle ?? 0) * Math.PI / 180;
+      const c = { x: o.x + Math.cos(a) * 0.15, y: o.y + Math.sin(a) * 0.15 };
+      const d = Math.min(dist(p, o), dist(p, c));
+      if (d < bd) { bd = d; best = o.id; }
+    }
+    return best;
   }
 
   down(e) {
@@ -140,6 +165,8 @@ export class Canvas {
         this.svg.setPointerCapture(e.pointerId);
         return;
       }
+      // Ctrl/⌘ + click: link or unlink a switch and a light (one of them selected, the other clicked)
+      if ((e.ctrlKey || e.metaKey) && tg.kind === 'points' && st.selected.size === 1 && this.toggleLink([...st.selected][0], tg.id)) return;
       // rooms and walls are selected but only moved with Alt (they are the reference for everything else)
       if (!st.selected.has(tg.id)) st.select(tg.id, e.shiftKey);
       else if (e.shiftKey) { st.selected.delete(tg.id); st.emit('select'); return; }
@@ -249,6 +276,76 @@ export class Canvas {
     if (this.draft?.rect) { this.draft.rect.c = snapDraw(st.floor, p); this.render(); return; }
     if (this.tool === 'wall' && this.draft) { this.draft.cursor = snapDraw(st.floor, p, this.draft.pts.at(-1)); this.render(); return; }
     if (this.tool.startsWith('point:')) { this.hover = p; this.render(); }
+  }
+
+  /** Hover card: what the point under the cursor is, its group and why it is there. */
+  card(e) {
+    this.cardEl ??= Object.assign(document.body.appendChild(document.createElement('div')), { className: 'hovercard', hidden: true });
+    const el = this.cardEl;
+    const id = e && this.tool === 'select' && !this.drag ? this.nearestPoint(e) : null;
+    if (!id) { el.hidden = true; return; }
+    const fd = this.store.find(id), o = fd.obj, f = fd.floor;
+    const room = f.rooms.find((r) => r.id === o.roomId);
+    const label = fd.kind === 'panels' ? t(o.name ?? 'Panel') : t(POINT_TYPES[o.type]?.label ?? o.type);
+    const c = this.app.analysis?.plan.byPoint.get(o.id);
+    const why = explain(o.origin, this.app.rules?.why);
+    const lines = [
+      room ? (room.name ?? t(ROOM_TYPES[room.type] ?? '')) : '',
+      o.h != null && POINT_TYPES[o.type]?.mount !== 'ceiling' ? `${t('Height')} ${Number(o.h).toFixed(2)} m` : '',
+      c ? `${t('Group')} ${c.numberLabel} · ${c.cable} · ${c.curve}${c.prot}` : '',
+      isSwitch(o.type) ? `${t('Controls')}: ${(o.controls ?? []).length}` : '',
+    ].filter(Boolean);
+    const h = (s) => String(s).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    el.innerHTML = `<b>${h(label)}</b><div class="muted">${lines.map(h).join(' · ')}</div>${why ? `<div>${h(t(why.text))}</div>` : ''}`;
+    el.hidden = false;
+    const x = Math.min(e.clientX + 16, innerWidth - el.offsetWidth - 8), y = Math.min(e.clientY + 16, innerHeight - el.offsetHeight - 8);
+    el.style.left = `${x}px`; el.style.top = `${y}px`;
+  }
+
+  /** Drag from the palette: show the ghost while over the drawing (e: a pointer event, or null to clear). */
+  dragOver(tool, arg, e) {
+    const r = this.svg.getBoundingClientRect();
+    const inside = e && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (tool === 'point:' && inside) { this.tool = 'point:'; this.toolArg = arg; this.hover = this.toWorld(e); }
+    else this.hover = null;
+    this.render();
+    return inside;
+  }
+
+  /** Drop from the palette: place the object where the pointer is and select it. Returns the object or null. */
+  drop(tool, arg, e) {
+    const st = this.store, p = this.toWorld(e);
+    let o = null;
+    if (tool === 'point:') {
+      o = st.commit(() => { const q = makePoint(this.store.floor, arg, p); if (q) this.store.floor.points.push(q); return q; });
+      if (!o) this.app.toast(t('Wall points go on a wall face inside a room.'));
+    } else if (tool === 'fixture:') o = st.commit(() => addFixture(this.store.floor, arg, p));
+    else if (tool === 'panel:') {
+      o = st.commit(() => addPanel(this.store.floor, arg, p, this.store.building));
+      if (!o) this.app.toast(t('Panels go on a wall face inside a room.'));
+    }
+    this.hover = null;
+    this.setTool('select');
+    if (o?.id) st.select(o.id);
+    return o;
+  }
+
+  /** Link a switch to a light (or unlink it). a, b: point ids in any order. Returns false when not a pair. */
+  toggleLink(a, b) {
+    const st = this.store, A = st.find(a), B = st.find(b);
+    if (!A || !B || A.kind !== 'points' || B.kind !== 'points' || a === b) return false;
+    const controllable = (p) => isLight(p.type) || p.type === 'window_outlet' || p.type === 'outlet_switched';
+    let sw, li;
+    if (isSwitch(A.obj.type) && controllable(B.obj)) [sw, li] = [A.obj, B.obj];
+    else if (isSwitch(B.obj.type) && controllable(A.obj)) [sw, li] = [B.obj, A.obj];
+    else { this.app.toast(t('Ctrl/⌘ + click links a switch and a light: select one, then click the other.')); return true; }
+    const linked = (sw.controls ?? []).includes(li.id);
+    st.commit(() => {
+      sw.controls = linked ? sw.controls.filter((x) => x !== li.id) : [...(sw.controls ?? []), li.id];
+      pin(sw);
+    });
+    this.app.toast(linked ? t('Unlinked.') : t('Linked: the switch controls this light.'));
+    return true;
   }
 
   up(e) {

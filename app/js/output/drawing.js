@@ -121,6 +121,8 @@ export function renderFloor(project, building, floor, ctx = {}) {
   // runs: the conduit routes (route drawing). In the wall: solid, along the wall; via the ceiling: a dashed arc
   // between the boxes with a ▲ where the conduit goes up into the ceiling; junction boxes as dots.
   if (an && L.has('runs')) out.push(runsSvg(an, floor, ox, oy, { ...ctx, layers: L }));
+  // control lines: which switch switches which light (as on Swedish installation drawings)
+  if (L.has('points') && (L.has('links') || sel.size)) out.push(linksSvg(floor, L.has('links') ? null : sel, sel));
   // group numbers of sub-panels get the panel's short name: "U1:3"
   const prefix = new Map();
   if (an) for (const bd of an.plan.boards) if (bd.panel.kind !== 'main') for (const c of bd.circuits) prefix.set(c, `${boardShort(an.plan, bd)}:`);
@@ -143,6 +145,29 @@ export function renderFloor(project, building, floor, ctx = {}) {
     }
   }
   return out.join('\n');
+}
+
+/**
+ * Control lines between switches and the lights (or window outlets) they control: a thin dashed arc.
+ * only: a set of ids; when given, only lines touching one of them are drawn. sel: highlighted ids.
+ */
+export function linksSvg(floor, only = null, sel = new Set()) {
+  const byId = new Map(floor.points.map((p) => [p.id, p]));
+  const out = ['<g class="links">'];
+  for (const s of floor.points) {
+    if (!s.controls?.length) continue;
+    for (const id of s.controls) {
+      const l = byId.get(id);
+      if (!l) continue;
+      if (only && !only.has(s.id) && !only.has(l.id)) continue;
+      const mx = (s.x + l.x) / 2, my = (s.y + l.y) / 2, dx = l.x - s.x, dy = l.y - s.y;
+      const cx = mx - dy * 0.2, cy = my + dx * 0.2; // bend to one side so it does not hide walls
+      const on = sel.has(s.id) || sel.has(l.id);
+      out.push(`<path class="ctl${on ? ' on' : ''}" data-link="${s.id} ${l.id}" d="M ${f3(s.x)} ${f3(s.y)} Q ${f3(cx)} ${f3(cy)} ${f3(l.x)} ${f3(l.y)}"/>`);
+    }
+  }
+  out.push('</g>');
+  return out.join('');
 }
 
 /** The run layer of one floor (see renderFloor). ctx.focus: a circuit key to show alone with lengths. */
@@ -224,6 +249,8 @@ export const DRAWING_CSS = `
 .fixture.selected rect{stroke:#1a73e8}
 .roomlabel{fill:#333;font-weight:600}
 .roomarea{fill:#777}
+.ctl{fill:none;stroke:#5f6368;stroke-width:0.018;stroke-dasharray:0.08 0.05;pointer-events:none}
+.ctl.on{stroke:#e8710a;stroke-width:0.04;stroke-dasharray:none}
 .run{fill:none;stroke-width:0.035;opacity:0.9}
 .run.inwall{stroke-linejoin:round}
 .run.ceil{stroke-dasharray:0.14 0.07}
@@ -262,6 +289,11 @@ export function routeLegend(t = ident, x = 0, y = 0) {
   return `<g class="runs">${rows.map(([sym, label], i) => `<g transform="translate(${x} ${y + i * 0.5})">${sym}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}</text></g>`).join('')}</g>`;
 }
 
+/** Legend row for the control lines of the installation drawing. */
+export function linkLegend(t = ident, x = 0, y = 0) {
+  return `<g transform="translate(${x} ${y})"><path class="ctl" d="M 0 0 Q 0.3 -0.15 0.6 0"/><text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t('Switch → the lights it controls'))}</text></g>`;
+}
+
 /** Symbol keys used on a floor (for a compact legend). */
 export function usedSymbols(floors) {
   const s = new Set();
@@ -290,7 +322,7 @@ export function renderSheet(project, building, floor, ctx = {}) {
   const scale = scales.find((s) => (b.w * mmPerM) / s <= areaW && (b.h * mmPerM) / s <= areaH) ?? 250;
   const k = mmPerM / scale; // mm per metre on paper
   const trace = ctx.sheet === 'trace' || !!ctx.focus;
-  const layers = new Set(ctx.layers ?? (trace ? ['rooms', 'points', 'labels', 'runs'] : ['rooms', 'fixtures', 'points', 'labels']));
+  const layers = new Set(ctx.layers ?? (trace ? ['rooms', 'points', 'labels', 'runs'] : ['rooms', 'fixtures', 'points', 'labels', 'links']));
   layers.delete('background');
   const g = renderFloor(project, building, floor, { ...ctx, layers, selected: new Set(), print: true });
   const fc = ctx.focus ? ctx.analysis?.plan.boards.flatMap((x) => x.circuits).find((c) => c.key === ctx.focus) : null;
@@ -300,7 +332,7 @@ export function renderSheet(project, building, floor, ctx = {}) {
   const date = ctx.date ?? new Date().toISOString().slice(0, 10);
   const title = `${esc(project.name)} · ${esc(building.name)} · ${esc(floor.name)}`;
   const legendRows = LEGEND.filter(([key]) => used.has(key));
-  const legendScale = Math.min(10, (PH - 2 * M - titleH - 20) / Math.max(1, legendRows.length * 0.55 + (trace ? 2.9 : 0)));
+  const legendScale = Math.min(10, (PH - 2 * M - titleH - 20) / Math.max(1, legendRows.length * 0.55 + (trace ? 2.9 : 0.6)));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}">
 <style>${DRAWING_CSS}
 .frame{fill:none;stroke:#000;stroke-width:0.5}.tb text{font-size:2.9px}.tb .big{font-size:4.2px;font-weight:700}.tb .small{font-size:2.2px;fill:#444}</style>
@@ -308,7 +340,7 @@ export function renderSheet(project, building, floor, ctx = {}) {
 <g transform="translate(${M + 2} ${M + 2}) scale(${k}) translate(${f3(-b.x)} ${f3(-b.y)})">${g}</g>
 <line x1="${lx - 2}" y1="${M}" x2="${lx - 2}" y2="${PH - M}" stroke="#000" stroke-width="0.3"/>
 <text x="${lx + 2}" y="${M + 7}" font-size="4.2" font-weight="700">${esc(t('Legend'))}</text>
-<g transform="translate(${lx + 2} ${M + 14}) scale(${f3(legendScale)})">${legendSvg(t, 0, 0, used)}${trace ? routeLegend(t, 0, legendRows.length * 0.55 + 0.3) : ''}</g>
+<g transform="translate(${lx + 2} ${M + 14}) scale(${f3(legendScale)})">${legendSvg(t, 0, 0, used)}${trace ? routeLegend(t, 0, legendRows.length * 0.55 + 0.3) : layers.has('links') ? linkLegend(t, 0, legendRows.length * 0.55 + 0.3) : ''}</g>
 <g class="tb" transform="translate(${lx - 2} ${PH - M - titleH})">
 <rect x="0" y="0" width="${legendW + 2}" height="${titleH}" fill="#fff" stroke="#000" stroke-width="0.4"/>
 <text x="3" y="7" class="big" ${title.length > 34 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${title}</text>

@@ -13,5 +13,6 @@ export function loadData() {
     rooms: readYaml('rules/room_types.yaml'),
     placement: readYaml('rules/placement.yaml'),
     catalog: readYaml('catalog/materials_se.yaml'),
+    why: readYaml('rules/why.yaml'),
   };
 }

@@ -33,6 +33,29 @@ export class Dialogs {
 
   close() { if (this.dlg.open) this.dlg.close(); }
 
+  /** Help: how to work with the drawing. */
+  help() {
+    const rows = [
+      ['Click', 'Select a point, room, wall or furniture. You do not have to hit the line: the nearest symbol counts.'],
+      ['Drag', 'Move the selection. Wall points snap to the nearest wall.'],
+      ['Drag from the toolbar', 'Place a new point, furniture or panel where you drop it.'],
+      ['Shift + click', 'Add to or remove from the selection.'],
+      ['Ctrl/⌘ + click', 'Link or unlink a switch and a light: select one, then Ctrl/⌘ + click the other.'],
+      ['Alt + drag', 'Move walls and rooms.'],
+      ['Hover', 'Shows what a point is, its group and why it is there.'],
+      ['Del', 'Delete the selection.'],
+      ['R', 'Rotate furniture 90°.'],
+      ['Ctrl/⌘ + Z / Y', 'Undo / redo.'],
+      ['F · + · −', 'Fit the drawing · zoom in · zoom out. Scroll to zoom, drag the background or hold Space to pan.'],
+      ['Esc', 'Back to Select.'],
+    ];
+    const html = `<h2>${esc(t('Help'))}</h2>
+<div class="help"><dl>${rows.map(([k, v]) => `<dt>${esc(t(k))}</dt><dd>${esc(t(v))}</dd>`).join('')}</dl>
+<p class="muted">${esc(t('Every suggestion can be changed. What you change is kept when you press Suggest again; the side panel says why a suggestion is there and where the rule comes from.'))}</p></div>
+<div class="buttons"><button class="btn primary" value="ok">${esc(t('Close'))}</button></div>`;
+    return this.open(html);
+  }
+
   /** Start dialog: example, template, import, empty. Returns a project or 'import' or null. */
   async newProject({ first = false } = {}) {
     const html = `<h2>${esc(t(first ? 'Welcome' : 'New plan'))}</h2>

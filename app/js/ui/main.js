@@ -47,8 +47,8 @@ class App {
   async start() {
     const params = new URLSearchParams(location.search);
     const lang = chooseLanguage(params.get('lang'), localStorage.getItem('hep.lang'), navigator.languages ?? []);
-    const [rooms, placement, catalog] = await Promise.all(['../rules/room_types.yaml', '../rules/placement.yaml', '../catalog/materials_se.yaml'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => yaml.load(s))));
-    this.rules = { rooms, placement, catalog };
+    const [rooms, placement, catalog, why] = await Promise.all(['../rules/room_types.yaml', '../rules/placement.yaml', '../catalog/materials_se.yaml', '../rules/why.yaml'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => yaml.load(s))));
+    this.rules = { rooms, placement, catalog, why };
     await this.setLanguage(lang);
     this.buildTools();
     this.bindTop();
@@ -97,7 +97,33 @@ class App {
     el.onclick = (e) => {
       const b = e.target.closest('[data-tool]');
       if (!b) return;
+      if (this.paletteDragged) { this.paletteDragged = false; return; }
       this.canvas.setTool(b.dataset.tool, b.dataset.arg || null);
+    };
+    // drag a point, furniture or panel from the palette onto the drawing
+    el.onpointerdown = (e) => {
+      const b = e.target.closest('[data-tool]');
+      if (!b || !['point:', 'fixture:', 'panel:'].includes(b.dataset.tool) || e.button !== 0) return;
+      const tool = b.dataset.tool, arg = b.dataset.arg;
+      const sx = e.clientX, sy = e.clientY;
+      let on = false;
+      const move = (ev) => {
+        if (!on && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+        if (!on) { on = true; document.body.classList.add('dragging-tool'); }
+        this.canvas.dragOver(tool, arg, ev);
+      };
+      const up = (ev) => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        if (!on) return;
+        document.body.classList.remove('dragging-tool');
+        this.paletteDragged = true;
+        setTimeout(() => { this.paletteDragged = false; }, 0);
+        if (this.canvas.dragOver(tool, arg, ev)) this.canvas.drop(tool, arg, ev);
+        else this.canvas.setTool('select');
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
     };
     this.onTool(this.canvas.tool, this.canvas.toolArg);
   }
@@ -105,7 +131,7 @@ class App {
   onTool(tool, arg) {
     for (const b of $('tools').querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === tool && (!b.dataset.arg || b.dataset.arg === arg || tool === 'fixture:' || tool === 'panel:'));
     const hints = {
-      select: 'Click to select, drag to move. Shift adds to the selection. Alt + drag moves walls and rooms.',
+      select: 'Click to select, drag to move. Shift adds to the selection. Ctrl/⌘ + click links a switch to a light. Alt + drag moves walls and rooms.',
       pan: 'Drag to pan. Scroll to zoom.',
       wall: 'Click the corners of the wall. Double-click or Enter ends it.',
       door: 'Click on a wall to add a door.', window: 'Click on a wall to add a window.',
@@ -143,13 +169,15 @@ class App {
       }
     };
     $('btnReport').onclick = () => this.report();
+    $('btnHelp').onclick = () => this.dialogs.help();
+    window.addEventListener('keydown', (e) => { if (e.key === '?' && !e.target.closest('input, textarea, select, dialog')) this.dialogs.help(); });
     $('lang').onchange = (e) => this.setLanguage(e.target.value);
     $('projectName').onchange = (e) => this.store.commit((p) => { p.name = e.target.value || t('Project'); });
     $('zoomIn').onclick = () => this.canvas.zoom(1.25);
     $('zoomOut').onclick = () => this.canvas.zoom(0.8);
     $('zoomFit').onclick = () => this.canvas.fit();
     $('fileImport').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) this.runImport(f); };
-    const L = [['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['runs', 'Conduit routes'], ['data', 'Data cables']];
+    const L = [['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['links', 'Switch links'], ['runs', 'Conduit routes'], ['data', 'Data cables']];
     $('layers').innerHTML = L.map(([k, l]) => `<label><input type="checkbox" data-layer="${k}"${this.canvas.layers.has(k) ? ' checked' : ''}> <span data-t>${l}</span></label>`).join('');
     translateDom($('layers'));
     $('layers').onchange = (e) => {

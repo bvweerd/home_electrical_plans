@@ -144,3 +144,15 @@ button.mini { border: 1px solid var(--line); background: var(--surface); border-
 button.mini[disabled] { opacity: 0.3; cursor: default; }
 td.nowrap { white-space: nowrap; }
 table.pull td, table.pull th { font-size: 12px; }
+/* dragging a symbol from the palette onto the drawing */
+.tools .tool { touch-action: none; }
+body.dragging-tool, body.dragging-tool * { cursor: copy !important; user-select: none; }
+/* hover card on the drawing */
+.hovercard { position: fixed; z-index: 30; pointer-events: none; max-width: 300px; background: var(--surface, #fff); color: var(--text, #202124); border: 1px solid var(--border, #dadce0); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.15); padding: 8px 10px; font-size: 12px; line-height: 1.35; }
+.hovercard b { display: block; font-size: 13px; margin-bottom: 2px; }
+.hovercard .muted { color: var(--muted, #5f6368); }
+.why { background: var(--surface-2, #f1f3f4); border-radius: 6px; padding: 6px 8px; font-size: 12px; margin: 6px 0; }
+.why .src { color: var(--muted, #5f6368); font-size: 11px; margin-top: 3px; }
+.help dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.help dt { font-weight: 600; white-space: nowrap; }
+.help dd { margin: 0; }

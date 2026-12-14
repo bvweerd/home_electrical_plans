@@ -7,6 +7,7 @@ import { ROOT } from './lib.mjs';
 import { POINT_TYPES, ROOM_TYPES, FIXTURE_TYPES, APPLIANCES } from '../app/js/core/types.js';
 import { CONSTRUCTION, WIRING } from '../app/js/core/model.js';
 import { LEGEND } from '../app/js/output/symbols.js';
+import { readYaml } from './lib.mjs';
 
 const keys = new Set();
 const add = (s) => { if (s && /\p{L}/u.test(s)) keys.add(s); };
@@ -36,6 +37,11 @@ for (const v of [...Object.values(ROOM_TYPES), ...Object.values(WIRING)]) add(v)
 for (const [, l] of LEGEND) add(l);
 for (const s of ['error', 'warn', 'info', 'Lighting and outlets', 'Wet rooms', 'Window outlets', 'Outdoor', 'Worktop 1', 'Worktop 2', 'Media cabinet', 'Consumer unit', 'Ground floor', 'Upper floor', 'House', 'Garage', 'Outbuilding', 'Window outlets', 'Worktop light', 'Island', 'In the wall at box height', 'Via the ceiling (installation layer or attic)', 'Up from the box into the ceiling', 'Junction box (kopplingsdosa)', 'To another floor', 'in the wall', 'via the ceiling', 'to another floor', 'None', 'To']) add(s);
 
+// explanations of the suggestion rules
+for (const e of Object.values(readYaml('rules/why.yaml'))) add(e.text);
+// the help dialog: [key, text] rows
+const dlg = fs.readFileSync(path.join(ROOT, 'app/js/ui/dialogs.js'), 'utf8');
+for (const m of dlg.matchAll(/\['((?:\\'|[^'])+)', '((?:\\'|[^'])+)'\],/g)) { add(m[1]); add(m[2]); }
 const all = [...keys].sort((a, b) => a.localeCompare(b));
 if (process.argv.includes('--list')) { console.log(JSON.stringify(Object.fromEntries(all.map((k) => [k, ''])), null, 1)); process.exit(0); }
 let bad = 0;

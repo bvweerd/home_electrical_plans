@@ -8,6 +8,7 @@ import { messageText } from '../output/report.js';
 import { boardShort } from '../output/drawing.js';
 import { RATINGS, feedSettings } from '../analysis/circuits.js';
 import { pin } from './edit.js';
+import { explain } from '../core/why.js';
 import { t } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -73,12 +74,20 @@ export class SidePanel {
       h += field('Label', input('label', o.label));
       if (!isSwitch(o.type) && !['data', 'ap', 'tv', 'meter'].includes(o.type)) h += field('Own group name', input('circuit', o.circuit, 'text', `placeholder="${esc(t('automatic'))}"`));
       if (isSwitch(o.type)) {
-        const lights = floor.points.filter((p) => isLight(p.type) || p.type === 'window_outlet').filter((p) => dist(p, o) < 12);
-        h += `<h3>${esc(t('Controls'))}</h3>` + (lights.map((l) => `<label class="field"><span>${esc(t(POINT_TYPES[l.type].label))} · ${esc(this.roomName(floor, l.roomId))}</span><input type="checkbox" data-control="${l.id}"${(o.controls ?? []).includes(l.id) ? ' checked' : ''}></label>`).join('') || `<p class="muted">${esc(t('No lights nearby.'))}</p>`);
+        // all lights of the floor, the linked ones first, then by distance
+        const on = new Set(o.controls ?? []);
+        const lights = floor.points.filter((p) => isLight(p.type) || p.type === 'window_outlet')
+          .sort((a, b) => (on.has(b.id) - on.has(a.id)) || dist(a, o) - dist(b, o));
+        h += `<h3>${esc(t('Controls'))}</h3><p class="muted">${esc(t('Tick the lights, or Ctrl/⌘ + click a light on the drawing.'))}</p>`;
+        h += lights.map((l) => `<label class="field"><span>${esc(t(POINT_TYPES[l.type].label))} · ${esc(this.roomName(floor, l.roomId))} · ${dist(l, o).toFixed(1)} m</span><input type="checkbox" data-control="${l.id}"${on.has(l.id) ? ' checked' : ''}></label>`).join('') || `<p class="muted">${esc(t('No lights on this floor.'))}</p>`;
+      }
+      if (isLight(o.type) || o.type === 'window_outlet') {
+        const by = floor.points.filter((p) => isSwitch(p.type) && (p.controls ?? []).includes(o.id));
+        h += `<h3>${esc(t('Switched by'))}</h3>` + (by.length ? `<p class="muted">${by.map((p) => `${esc(t(POINT_TYPES[p.type].label))} · ${esc(this.roomName(floor, p.roomId))}`).join('<br>')}</p>` : `<p class="muted">${esc(t('No switch yet.'))}</p>`) + `<p class="muted">${esc(t('Ctrl/⌘ + click a switch on the drawing to link or unlink it.'))}</p>`;
       }
       const c = this.app.analysis?.plan.byPoint.get(o.id);
       if (c) h += `<p class="muted">${esc(t('Group'))} ${esc(c.numberLabel)} · ${esc(t(c.label))} · ${esc(c.cable)} · ${esc(c.curve)}${c.prot}</p>`;
-      h += `<p class="muted">${esc(t('Rule'))}: ${esc(o.origin ?? '')}</p>`;
+      h += whyBox(o, this.app.rules?.why);
     } else if (kind === 'rooms') {
       h += `<h3>${esc(o.name ?? t(ROOM_TYPES[o.type] ?? 'Room'))} ${origin}</h3>`;
       h += field('Name', input('name', o.name));
@@ -101,12 +110,14 @@ export class SidePanel {
       h += field('Type', select('type', opts(FIXTURE_TYPES, o.type)));
       h += field('Width (m)', input('w', o.w ?? FIXTURE_TYPES[o.type]?.w, 'number', 'step="0.05" min="0.2"'));
       h += field('Depth (m)', input('d', o.d ?? FIXTURE_TYPES[o.type]?.d, 'number', 'step="0.05" min="0.2"'));
+      h += whyBox(o, this.app.rules?.why);
       h += `<div class="row"><button class="btn" data-act="rotate">${esc(t('Rotate 90°'))} (R)</button></div>`;
     } else if (kind === 'panels') {
       h += `<h3>${esc(t(o.name ?? 'Panel'))} ${origin}</h3>`;
       h += field('Name', input('name', o.name));
       h += field('Kind', select('kind', opts({ main: 'Consumer unit', sub: 'Sub-panel', media: 'Media cabinet' }, o.kind)));
       h += field('Height (m, centre)', input('h', o.h, 'number', 'step="0.05" min="0.3" max="2"'));
+      h += whyBox(o, this.app.rules?.why);
     }
     h += `<div class="row"><button class="btn" data-act="delete">${esc(t('Delete'))} (Del)</button>${o.pinned && o.origin?.startsWith('rule:') ? `<button class="btn" data-act="unpin">${esc(t('Let suggestions replace it'))}</button>` : ''}</div>`;
     return h;
@@ -393,4 +404,12 @@ export class SidePanel {
       this.app.showRun(this.selGroup);
     }
   }
+}
+
+/** The explanation of a suggestion: why it is there and where the rule comes from. */
+export function whyBox(o, table) {
+  const e = explain(o.origin, table);
+  if (!e) return o.origin?.startsWith('rule:') ? '' : `<p class="muted">${esc(t('Added by you.'))}</p>`;
+  const src = e.source === 'practice' ? t('Swedish practice (not a standard)') : e.source;
+  return `<div class="why"><b>${esc(t('Why here'))}</b><br>${esc(t(e.text))}<div class="src">${esc(t('Source'))}: ${esc(src)}${e.verify ? ` · ${esc(t('to verify against the standard'))}` : ''}${o.pinned ? ` · ${esc(t('edited by you'))}` : ''}</div></div>`;
 }

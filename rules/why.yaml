@@ -1,0 +1,52 @@
+# Why a suggestion is where it is: one short explanation and its source per suggestion rule (the `origin` of a
+# point is "rule:<id>"). Lookup: the full id, else the part before the first dot. Shown in the side panel and
+# the hover card. Sources: docs/swedish-standards.md and docs/suggestion-rules.md. practice = common Swedish
+# practice, not a standard; verify: true = still to be checked against the standard.
+
+outlet.spread: {text: "Outlets spread along the walls, about one per 4 m of wall and at least 0.6 m apart.", source: practice}
+outlet.furnishable_wall: {text: "At least one outlet on every wall section where furniture can stand.", source: "SS 437 01 02 § 7", verify: true}
+outlet.bedside: {text: "One double outlet on each side of the bed.", source: "SS 437 01 02 § 7", verify: true}
+outlet.desk: {text: "Outlets at the desk place, next to the data outlet.", source: practice}
+outlet.sofa: {text: "Outlet beside the sofa for a reading lamp and charging.", source: practice}
+outlet.tv_place: {text: "TV and media place: 6 outlets (3 doubles) with data beside them.", source: "SS 437 01 02 § 7 (Voltimum summary)"}
+outlet.tv_wall: {text: "Outlet high on the wall behind a wall-mounted TV (1.1–1.3 m).", source: practice}
+outlet.charging: {text: "Entrance: 3 outlets for a charging place.", source: "SS 437 01 02 § 7 (Voltimum summary)"}
+outlet.worktop: {text: "Kitchen worktop: one double outlet per started metre of free worktop, at least 3, at 1.15 m.", source: practice, verify: true}
+outlet.worktop_side: {text: "Outlet at the end of the worktop.", source: practice}
+outlet.island: {text: "Outlet in the side of the kitchen island.", source: practice}
+outlet.mirror: {text: "Outlet beside the mirror, outside bathroom zones 0–2.", source: "SS 436 40 00 § 701"}
+outlet.window: {text: "Window outlet: a switched outlet beside the window for a window lamp; all of them on one control.", source: practice}
+outlet.below_switch: {text: "Outlet below the switch at the door, for the vacuum cleaner.", source: practice}
+light.mirror: {text: "Mirror light above the washbasin; IP44 and suited to the bathroom zone.", source: "SS 436 40 00 § 701"}
+light.under_cabinet: {text: "Lighting under the wall cabinets, over the worktop.", source: practice}
+lights.centre: {text: "Ceiling point (DCL lamputtag) in the middle of the room, switched at the door.", source: "SS 437 01 02 § 7"}
+lights.above_table: {text: "Ceiling point above the dining table.", source: practice}
+lights.above_island: {text: "Ceiling point above the kitchen island.", source: practice}
+lights.hall: {text: "Hall: one ceiling point per 4 m of hall length.", source: practice}
+lights.living: {text: "Large living room (over 25 m²): two ceiling points.", source: practice}
+switch.door: {text: "Switch at the door on the latch side, 0.15–0.2 m from the frame, 1.0 m above the floor.", source: practice}
+switch.two_way: {text: "Two-way switches (trappkoppling) at both ends of a hall or a stair.", source: practice}
+switch.outside_wet_room: {text: "Switch for the wet-room light outside its door.", source: practice}
+switch.outdoor: {text: "Switch for the outdoor light inside the door.", source: practice}
+switch.under_cabinet: {text: "Switch for the worktop lighting at the worktop.", source: practice}
+switch.window_outlets: {text: "One switch at the entrance turns all window outlets on and off.", source: practice}
+data.room: {text: "Data outlet (2× RJ45) beside a power outlet, one cable per port to the media cabinet.", source: "SS-EN 50173; older SS 437 01 46"}
+data.desk: {text: "Data at the desk place.", source: practice}
+data.tv: {text: "Data at the TV place.", source: practice}
+data.access_point: {text: "Wi-Fi access point in the ceiling, powered over the network cable (PoE).", source: practice}
+appliance: {text: "Own point for a built-in appliance; large ones get their own group.", source: practice}
+appliance.hob: {text: "Hob: fixed connection behind the base cabinet; 3-phase 16 A, or 1×20 A on a single-phase supply.", source: practice}
+appliance.washer: {text: "Washing machine on its own group, outside bathroom zone 2.", source: "SS 436 40 00 § 701"}
+appliance.water_heater: {text: "Water heater (VVB): fixed connection on its own group with an RCBO.", source: "Hager recommendation"}
+appliance.fridge: {text: "Fridge or freezer on its own RCBO, so a fault elsewhere does not switch it off.", source: "Hager recommendation"}
+appliance.fan: {text: "Extract fan in a wet room without a window.", source: practice}
+heat_pump: {text: "Heat pump or AC outdoor unit on an outside wall, with a lockable safety switch (säkerhetsbrytare) beside it.", source: "manufacturer instructions; practice"}
+ev: {text: "EV charger at the parking place on its own group: RCD type A with 6 mA DC detection in the charger, or type B.", source: "SS 436 40 00 § 722"}
+outdoor.light: {text: "Wall light at each exterior door.", source: practice}
+outdoor.outlet: {text: "Earthed outlet IP44 at the entrance and the terrace.", source: practice}
+meter: {text: "Electricity meter where the supply enters the building.", source: "network company"}
+panel.main: {text: "Consumer unit near the supply entry, in a dry room with free space in front.", source: "SS 437 01 02 § 5"}
+panel.sub: {text: "Sub-panel in the outbuilding, fed from the consumer unit.", source: "SS 436 40 00"}
+panel.media: {text: "Media cabinet near the consumer unit: the centre of the data cabling.", source: "SS-EN 50173"}
+smoke: {text: "Smoke alarm: at least one per floor, outside the bedrooms, about one per 60 m².", source: "BBR 5:254"}
+furnish: {text: "Furniture or fixture placed so the points can be planned around it; not an electrical item.", source: practice}
