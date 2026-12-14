@@ -61,9 +61,9 @@
   "spd_type2 1",
   "cable_ekk_5g10 11",
   "cable_ekk_5g6 9",
-  "pre_wired_conduit_16_3g15 383",
+  "pre_wired_conduit_16_3g15 451",
   "pre_wired_conduit_16_3g25 11",
-  "pre_wired_conduit_16_5g15 14",
+  "pre_wired_conduit_16_5g15 16",
   "pre_wired_conduit_20_5g25 9",
   "box_airtight 27",
   "box_ceiling 12",
@@ -92,17 +92,17 @@
  ],
  "totals": {
   "bauhaus": "35959 kr + 7 unpriced",
-  "hornbach": "36922 kr + 2 unpriced",
+  "hornbach": "38217 kr + 2 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "0 kr + 0 unpriced",
   "kjell": "1398 kr + 3 unpriced"
  },
  "cables": {
-  "3G1.5": 382.2,
+  "3G1.5": 450.2,
   "5G2.5": 8.6,
   "3G2.5": 10.6,
   "5G6": 8.8,
-  "5G1.5": 13.2,
+  "5G1.5": 15.2,
   "5G10": 10.6
  }
 }

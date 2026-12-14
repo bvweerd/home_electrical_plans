@@ -51,9 +51,9 @@
   "rcd_4p_40a_30ma 3",
   "spd_type2 1",
   "cable_ekk_5g10 8",
-  "pre_wired_conduit_16_3g15 270",
+  "pre_wired_conduit_16_3g15 319",
   "pre_wired_conduit_16_3g25 14",
-  "pre_wired_conduit_16_5g15 17",
+  "pre_wired_conduit_16_5g15 19",
   "pre_wired_conduit_20_5g25 12",
   "box_airtight 34",
   "box_ceiling 8",
@@ -79,15 +79,15 @@
  ],
  "totals": {
   "bauhaus": "22539 kr + 8 unpriced",
-  "hornbach": "24075 kr + 2 unpriced",
+  "hornbach": "24644 kr + 2 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "0 kr + 1 unpriced",
   "kjell": "699 kr + 3 unpriced"
  },
  "cables": {
-  "3G1.5": 269.4,
+  "3G1.5": 318.4,
   "5G2.5": 11.9,
-  "5G1.5": 16.9,
+  "5G1.5": 18.7,
   "3G2.5": 13.6,
   "5G10": 7.9
  }
