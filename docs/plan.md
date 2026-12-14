@@ -131,7 +131,7 @@ Each message has a code, the rule and its source, and points to the object in th
 ## 7. Technology
 
 Same approach as [Buildplans](https://github.com/bvweerd/Buildplans): **plain JavaScript ES modules, no build step,
-no framework**, static hosting on **GitHub Pages** (workflow in `.github/workflows/pages.yml`).
+no framework**, static hosting on **GitHub Pages** (deployed from the `main` branch root; `.nojekyll` serves the files as they are).
 
 - Drawing and editing: **SVG** (crisp at every zoom, directly exportable); pan/zoom/snap ourselves.
 - Image import: canvas + own wall detection; **pdf.js** for PDFs; **Tesseract.js** for OCR (lazy-loaded).
