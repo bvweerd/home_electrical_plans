@@ -1,0 +1,112 @@
+# Room types: recognition (Swedish labels on floor plans) and requirements per room.
+# Confidence: confirmed | practice | verify (see docs/swedish-standards.md). Units: mm, m².
+# Counts are earthed double outlets unless stated otherwise.
+
+labels:            # lower-case label on the plan → room type
+  vardagsrum: living
+  allrum: living
+  sällskapsrum: living
+  sovrum: bedroom
+  rum: bedroom
+  kök: kitchen
+  matsal: dining
+  matplats: dining
+  hall: hall
+  entré: entrance
+  groventré: entrance
+  wc: wc
+  toalett: wc
+  bad: bathroom
+  badrum: bathroom
+  dusch: bathroom
+  "dusch/tvätt": bathroom_laundry
+  tvätt: laundry
+  tvättstuga: laundry
+  kontor: office
+  arbetsrum: office
+  förråd: storage
+  klädkammare: storage
+  kk: storage
+  garage: garage
+  carport: outdoor
+  altan: outdoor
+  uteplats: outdoor
+
+fixture_labels:    # abbreviations on plans → fixtures
+  k: fridge
+  f: freezer
+  kf: fridge_freezer
+  kyl: fridge
+  frys: freezer
+  dm: dishwasher
+  tm: washing_machine
+  tt: tumble_dryer
+  vvb: water_heater
+  spis: hob
+  ugn: oven
+  mikro: microwave
+  vedspis: wood_stove
+  köksö: kitchen_island
+
+rooms:
+  living:
+    outlets: {tv_place: 3, per_free_wall: 1, confidence: confirmed_tv_place_verify_rest}
+    ceiling_points: {count: 1, extra_above_m2: 25}
+    data: {tv_place: 2, other: 1}
+    window_outlets: true
+  bedroom:
+    outlets: {bed_sides: 2, extra: 1, confidence: verify}
+    ceiling_points: {count: 1}
+    data: {count: 2}
+    window_outlets: true
+  kitchen:
+    outlets: {worktop_per_m: 1.0, worktop_min: 3, island: 1, confidence: verify}
+    ceiling_points: {count: 1}
+    under_cabinet_lighting: true
+    data: {count: 1}
+    window_outlets: true
+    appliances: [hob, oven, dishwasher, fridge, freezer, fridge_freezer, microwave, hood]
+  dining:
+    outlets: {per_free_wall: 1, min: 2, confidence: verify}
+    ceiling_points: {count: 1, above: table}
+    data: {count: 1}
+    window_outlets: true
+  hall:
+    outlets: {per_free_wall: 1, confidence: practice}
+    ceiling_points: {per_m_length: 4}
+    data: {access_point: true}
+    switches: two_way_at_ends
+  entrance:
+    outlets: {count: 3, confidence: confirmed}
+    ceiling_points: {count: 1}
+    outdoor: {light: true, outlet: true}
+    window_outlet_master_switch: true
+  wc:
+    outlets: {mirror: 1, confidence: practice}
+    ceiling_points: {count: 1}
+    fan_if_no_window: true
+  bathroom:
+    outlets: {mirror: 1, outside_zones: [0, 1, 2], confidence: confirmed_zones}
+    ceiling_points: {count: 1, ip: IP44}
+    fan: true
+  bathroom_laundry:
+    inherits: [bathroom, laundry]
+  laundry:
+    outlets: {general: 1}
+    appliances: [washing_machine, tumble_dryer, water_heater]
+    ceiling_points: {count: 1}
+  office:
+    outlets: {desk: 2, per_free_wall: 1}
+    ceiling_points: {count: 1}
+    data: {desk: 2}
+  storage:
+    outlets: {count: 1}
+    ceiling_points: {count: 1}
+  garage:
+    outlets: {min: 2, per_m_wall: 4, cee_3phase_16a: optional}
+    ceiling_points: {ip: IP44, per_m2: 15}
+    data: {count: 1}
+    sub_panel: true
+  outdoor:
+    outlets: {per_entrance: 1, ip: IP44}
+    lights: {per_exterior_door: 1}

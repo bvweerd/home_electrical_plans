@@ -1,0 +1,80 @@
+# Suggestion rules (defaults)
+
+The defaults the suggestion engine uses. The machine-readable version lives in [`rules/`](../rules/); this page
+explains it. Confidence marks: ✅ confirmed · 🟡 Swedish practice · ❓ verify against SS 437 01 02
+(see [swedish-standards.md](swedish-standards.md)). Every value can be changed per project and per object.
+
+## 1. Per room type
+
+"Outlet" = one earthed double outlet (*jordat 2-vägsuttag*) unless stated otherwise. Data = RJ45 outlets (one
+cable each).
+
+| Room (Swedish) | Outlets | Lighting | Data | Special | Conf. |
+|---|---|---|---|---|---|
+| Living room (*vardagsrum*) | 6 at the TV place (3 doubles) + 1 per other furnishable wall | 1 ceiling point (2 if > 25 m²) | 2 at TV + 1 | Window outlets | ✅ TV place / ❓ rest |
+| Bedroom (*sovrum*, *rum*) | 1 each side of the bed + 1 at desk/dresser | 1 ceiling point | 2 | Window outlets | ❓ |
+| Kitchen (*kök*) | Worktop: 1 per started 1.0 m of free worktop, min. 3; island: 1 | Ceiling + under-cabinet lighting | 1 | Hob 5G2.5 3×16 A; dishwasher, fridge/freezer, oven, microwave, hood: own point; window outlets | ❓ counts / 🟡 appliances |
+| Dining (*matsal*) | 1 per furnishable wall, min. 2 | 1 ceiling point above the table | 1 | Window outlets | ❓ |
+| Hall (*hall*) | 1 per furnishable wall | 1 ceiling point per 4 m of hall length | 1 (AP in ceiling) | Two-way switches at the ends | 🟡 |
+| Entrance (*entré*, *groventré*) | **3** (charging place) | 1 ceiling point | – | Exterior light + outdoor outlet, switch for all window outlets | ✅ 3 outlets |
+| WC | 1 beside the mirror, outside zones | 1 ceiling or mirror light | – | Fan if no window | 🟡 |
+| Bathroom / shower (*bad*, *dusch*) | 1 beside the mirror, outside zones 0–2 | Ceiling IP44 + mirror light | – | Zones, floor heating thermostat, fan | ✅ zones / 🟡 rest |
+| Laundry (*tvätt*, *tvättstuga*) | Washing machine, dryer (own circuits), 1 general at worktop | 1 ceiling point | – | Water heater (VVB) fixed connection | 🟡 |
+| Office (*kontor*, *arbetsrum*) | 2 at the desk + 1 per other wall | 1 ceiling point | 2 at the desk | | 🟡 |
+| Storage (*förråd*, *klädkammare*) | 1 | 1 ceiling point | – | | 🟡 |
+| Stairs (*trappa*) | – | Light at each level | – | Two-way switch top and bottom | 🟡 |
+| Garage / outbuilding | 2 + 1 per 4 m of wall, 1 three-phase outlet (16 A CEE) optional | Ceiling lights IP44 | 1 | Sub-panel, EV charger, outdoor light | 🟡 |
+| Outdoors | 1 IP44 outlet at each entrance and terrace | Wall light at each exterior door | AP/camera optional | Switch inside the door | 🟡 |
+
+## 2. Heights (centre of the box from the finished floor)
+
+| Point | Default | Range | Conf. |
+|---|---|---|---|
+| Switch | 1000 mm | 800–1100 | 🟡 |
+| Wall outlet | 250 mm | 200–400 | 🟡 |
+| Worktop outlet | 1150 mm | 1050–1250 | 🟡 |
+| Window outlet | sill − 100 mm | | 🟡 |
+| Data outlet | as wall outlet | | 🟡 |
+| Bedside outlet | 250 mm (700 mm optional, above the bedside table) | | 🟡 |
+| TV place | 250 mm + 1 at 1100–1300 mm for wall-mounted TV | | 🟡 |
+| Mirror outlet (bathroom) | 1100 mm, beside the mirror | | 🟡 |
+| Hob connection | 500 mm behind the base cabinet | | 🟡 |
+| Washing machine | 1100–1300 mm, outside zone 2 | | 🟡 |
+| Outdoor outlet | 1000 mm | | 🟡 |
+
+## 3. Placement on walls
+
+- Not behind an opening door leaf; not in the swing of a door; ≥ 100 mm from inside corners; ≥ 150 mm from
+  door and window frames (switches 150–200 mm from the door frame on the latch side).
+- Prefer inner walls over outer walls (fewer penetrations of the vapour barrier, *plastfolie/ångspärr*); on outer
+  walls use airtight boxes.
+- Spread evenly: minimum distance between suggested outlets 0.6 m; at least one outlet on every wall section
+  ≥ 1.2 m between openings in living spaces (🟡).
+- Window outlets: beside the window on the side away from the door swing, all on one control (switch near the
+  entrance, timer, or smart relay) 🟡.
+- Data next to a power outlet (same double box or the box beside it).
+
+## 4. Circuits
+
+| Rule | Default | Conf. |
+|---|---|---|
+| General circuits | 10 A, 1.5 mm² (förtrådat rör 3G1.5), lighting + outlets per room/zone | 🟡 |
+| Max points per general circuit | 12 boxes / est. 2.3 kW | 🟡 (engine setting) |
+| Worktop outlets | 2 circuits of 10 A (or 16 A, 2.5 mm²) | 🟡 |
+| Own circuit | hob (3×16 A), oven, dishwasher, fridge/freezer, washing machine, dryer, water heater, heat pump, EV charger, each outbuilding, outdoor | 🟡 |
+| RCD | everything behind 30 mA; ≥ 2 RCDs for general circuits; RCBO for EV, outdoors, outbuildings | ✅ (≤ 32 A outlets) / 🟡 split |
+| EV | type B RCD or type A + 6 mA DC detection (often in the charger) | ✅ |
+| Phase balance | assign circuits so phase loads differ ≤ 20 % | 🟡 |
+| Spare | ≥ 30 % spare modules in the panel, 2 spare circuits | 🟡 |
+| Voltage drop | ≤ 4 % | 🟡 verify |
+| SPD | type 2 surge protection in the main panel | 🟡 |
+
+## 5. Runs
+
+- Power: from the panel up into the ceiling/attic, along the ceiling to a ceiling box per room, down in the wall
+  to the points. Max 3 × 90° bends between draw points 🟡; a junction box where branches meet.
+- Prefer förtrådat rör 16 mm 3G1.5 (5G1.5 where a two-way switch or window outlets need an extra switched
+  conductor) 🟡.
+- Data: separate 20 mm conduit per outlet (or 25 mm for 2 cables) straight to the media cabinet; keep ≥ 50 mm from
+  power runs where parallel (verify against SS-EN 50174-2).
+- Length = route + drops + 0.3 m per box + 10 % waste, rounded up to rolls (25/50/100 m).
