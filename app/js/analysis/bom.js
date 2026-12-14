@@ -1,0 +1,164 @@
+// Shopping list (BOM): counts from points, panels and runs → catalogue items → packs/rolls and prices per
+// store. Only catalogue items: an unknown item is reported, never guessed.
+import { CONSTRUCTION } from '../core/model.js';
+
+const CABLE_ITEM = {
+  conduit: { '3G1.5': 'pre_wired_conduit_16_3g15', '5G1.5': 'pre_wired_conduit_16_5g15', '3G2.5': 'pre_wired_conduit_16_3g25', '5G2.5': 'pre_wired_conduit_20_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16' },
+  surface: { '3G1.5': 'cable_ekk_3g15', '5G1.5': 'cable_ekk_5g15', '3G2.5': 'cable_ekk_3g25', '5G2.5': 'cable_ekk_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16' },
+};
+const GROUND_ITEM = { 'N1XE-U 5G10': 'cable_ground_n1xe_5g10', 'N1XE-U 5G6': 'cable_ground_n1xe_5g6' };
+
+/** Count what is needed: { itemId: { qty, unit:'pcs'|'m', why: Set } }. */
+export function countMaterials(project, plan, runs) {
+  const s = project.settings;
+  const cons = CONSTRUCTION[s.construction] ?? CONSTRUCTION.timber;
+  const need = {};
+  const add = (id, qty, why) => {
+    if (!id || !qty) return;
+    need[id] ??= { qty: 0, why: new Set() };
+    need[id].qty += qty;
+    if (why) need[id].why.add(why);
+  };
+  for (const b of project.buildings) for (const f of b.floors) {
+    for (const p of f.points) {
+      const ext = isOnExteriorWall(f, p);
+      const wallBox = p.island ? 'box_flush' : (ext && cons.outerBox) || cons.box;
+      switch (p.type) {
+        case 'outlet': case 'worktop_outlet': case 'window_outlet': {
+          const sk = p.sockets ?? 2;
+          if (sk >= 4) { add(wallBox, Math.ceil(sk / 2), 'TV place'); add('outlet_double_earthed', Math.ceil(sk / 2)); add('frame_3gang', 1); }
+          else { add(wallBox, 1, 'outlets'); add(sk === 1 ? 'outlet_single_earthed' : 'outlet_double_earthed', 1); }
+          break;
+        }
+        case 'appliance': add(wallBox, 1, 'appliances'); add('outlet_single_earthed', 1); break;
+        case 'outdoor_outlet': add('outlet_outdoor_ip44', 1); break;
+        case 'fixed': case 'hob': add(wallBox, 1, 'fixed connections'); add('connection_box', 1); break;
+        case 'cee': add('cee_outlet_16a', 1); break;
+        case 'ev_charger': add('ev_charger', 1); break;
+        case 'ceiling': add('box_ceiling', 1, 'ceiling points'); add('dcl_outlet', 1); break;
+        case 'wall_light': case 'under_cabinet': add(wallBox, 1, 'light points'); break;
+        case 'outdoor_light': add('box_surface', 1, 'outdoor lights'); break;
+        case 'switch': add(wallBox, 1, 'switches'); add('switch_1way', 1); break;
+        case 'switch2': add(wallBox, 1, 'switches'); add('switch_2way', 1); break;
+        case 'dimmer': add(wallBox, 1, 'switches'); add('dimmer', 1); break;
+        case 'data': add(wallBox, 1, 'data'); add('data_outlet_2rj45', 1); break;
+        case 'tv': add(wallBox, 1, 'data'); add('tv_outlet', 1); break;
+        case 'ap': add('box_ceiling', 1, 'access points'); break;
+        case 'smoke': add((p.wired ?? s.smokeWired) ? 'smoke_alarm_230' : 'smoke_alarm', 1); if (p.wired ?? s.smokeWired) add('box_ceiling', 1); break;
+        default:
+      }
+    }
+  }
+  // boxes → connectors (≈ 3 per box)
+  const boxes = Object.entries(need).filter(([k]) => k.startsWith('box_')).reduce((t, [, v]) => t + v.qty, 0);
+  add('connectors', Math.ceil((boxes * 3) / 50), 'about 3 per box');
+  // junction boxes
+  let jb = 0;
+  for (const r of runs.circuits.values()) jb += r.junctionBoxes;
+  add('box_junction', jb, 'junction boxes per room');
+  // cables and conduit
+  const map = cons.conduit ? CABLE_ITEM.conduit : CABLE_ITEM.surface;
+  const cables = {};
+  for (const r of runs.circuits.values()) cables[r.cable] = (cables[r.cable] || 0) + r.length;
+  for (const x of runs.extraCables) cables[x.cable] = (cables[x.cable] || 0) + x.length;
+  for (const [cable, L] of Object.entries(cables)) {
+    // the EV cable and the main feed are cables, not pre-wired conduit
+    const id = map[cable] ?? CABLE_ITEM.surface[cable];
+    add(id, Math.ceil(L), `${cable}`);
+  }
+  if (!cons.conduit) add('cable_channel', Math.ceil(Object.values(cables).reduce((t, L) => t + L, 0) * 0.6), 'surface runs');
+  // feeds to outbuildings
+  for (const f of runs.feeds) {
+    add(GROUND_ITEM[f.ground] ?? 'cable_ground_n1xe_5g10', Math.ceil(f.length), 'feed to outbuilding');
+    add('ground_conduit_50', Math.ceil(f.trench * (s.data ? 2 : 1)), s.data ? 'power + data in the trench' : 'trench');
+    add('warning_tape', Math.ceil(f.trench), 'trench');
+  }
+  // data
+  if (runs.data.length) {
+    add('conduit_empty_20', Math.ceil(runs.data.reduce((t, d) => t + d.length, 0)), 'one conduit per data box');
+    add('cable_cat6', Math.ceil(runs.data.reduce((t, d) => t + d.length * d.ports, 0)), 'one cable per port');
+    const ports = runs.data.reduce((t, d) => t + d.ports, 0);
+    add('patch_panel', Math.ceil(ports / 12));
+    if (runs.data.some((d) => d.type === 'ap')) add('poe_switch', 1);
+  }
+  // panels
+  for (const board of plan.boards) {
+    add(board.panel.kind === 'main' ? 'consumer_unit' : 'consumer_unit_small', 1, `${board.size} modules`);
+    add('rcd_4p_40a_30ma', board.rcds.length, 'RCDs');
+    if (board.panel.kind === 'main' && board.layout.some((l) => l.what === 'spd')) add('spd_type2', 1);
+    for (const c of board.circuits) {
+      if (c.rcd === 'RCBO') {
+        if (c.poles === 3) { add(c.kind === 'ev' ? 'rcd_4p_40a_30ma_b' : 'rcd_4p_40a_30ma', 1, c.kind === 'ev' ? 'EV: type B, or type A if the charger has 6 mA DC detection' : 'RCD for a 3-phase circuit'); add(`mcb_3p_c${c.prot}`, 1); }
+        else add(`rcbo_1pn_${c.prot}a`, 1);
+      } else add(c.poles === 3 ? `mcb_3p_c${c.prot}` : `mcb_1p_c${c.prot}`, 1);
+    }
+    if (board.layout.some((l) => l.what === 'timer')) { add('timer_din', 1); add('contactor_din', 1); }
+  }
+  for (const b of project.buildings) for (const f of b.floors) if (f.panels.some((p) => p.kind === 'media')) add('media_cabinet', 1);
+  return need;
+}
+
+function isOnExteriorWall(floor, p) {
+  if (!p.wallId) return false;
+  return !!floor.walls.find((w) => w.id === p.wallId)?.exterior;
+}
+
+/** Cheapest combination of pack lengths covering L (small brute force). */
+function packsFor(L, sizes, prices) {
+  let best = null;
+  const max = sizes.map((s) => Math.ceil(L / s) + 1);
+  const rec = (i, counts) => {
+    if (i === sizes.length) {
+      const len = counts.reduce((t, c, k) => t + c * sizes[k], 0);
+      if (len < L) return;
+      const cost = counts.reduce((t, c, k) => t + c * (prices[k] ?? 1e6), 0);
+      if (!best || cost < best.cost || (cost === best.cost && len < best.len)) best = { counts: counts.slice(), cost, len };
+      return;
+    }
+    for (let c = 0; c <= Math.min(max[i], 40); c++) { counts[i] = c; rec(i + 1, counts); }
+  };
+  rec(0, []);
+  return best;
+}
+
+/** Price the counts per store. Returns { lines, totals: {store: {sum, missing}}, unknown: [ids] }. */
+export function priceMaterials(need, catalog, stores) {
+  const lines = [];
+  const unknown = [];
+  const totals = Object.fromEntries(stores.map((st) => [st, { sum: 0, missing: 0 }]));
+  for (const [id, n] of Object.entries(need)) {
+    const item = catalog.items[id];
+    if (!item) { unknown.push(id); continue; }
+    const line = { id, name: item.name, name_sv: item.name_sv, group: item.group ?? 'other', unit: item.unit, qty: n.qty, size: n.size, why: [...n.why], per: {} };
+    for (const st of stores) {
+      const offers = (item.offers ?? []).filter((o) => o.store === st);
+      if (!offers.length) { line.per[st] = null; continue; }
+      const priced = offers.filter((o) => o.price != null);
+      let res = null;
+      if (item.unit === 'roll' && offers.some((o) => o.pack_m)) {
+        const ok = priced.filter((o) => o.pack_m);
+        if (ok.length) {
+          const unitPrice = (o) => o.ord ?? o.price;
+          const b = packsFor(n.qty, ok.map((o) => o.pack_m), ok.map(unitPrice));
+          res = { text: ok.map((o, k) => (b.counts[k] ? `${b.counts[k]} × ${o.pack_m} m` : '')).filter(Boolean).join(' + '), price: b.cost, offers: ok };
+        } else {
+          const sz = offers[0].pack_m;
+          res = { text: `${Math.ceil(n.qty / sz)} × ${sz} m`, price: null, offers };
+        }
+      } else if (item.unit === 'pack') {
+        const o = priced[0] ?? offers[0];
+        res = { text: `${n.qty} × ${item.pack_qty}`, price: o.price != null ? n.qty * (o.ord ?? o.price) : null, offers };
+      } else {
+        const o = priced.slice().sort((a, b) => (a.ord ?? a.price) - (b.ord ?? b.price))[0] ?? offers[0];
+        res = { text: `${n.qty}${item.unit === 'm' ? ' m' : ''}`, price: o.price != null ? n.qty * (o.ord ?? o.price) : null, offers: [o] };
+      }
+      line.per[st] = res;
+      if (res.price != null) totals[st].sum += res.price; else totals[st].missing++;
+    }
+    lines.push(line);
+  }
+  const order = ['panel', 'cable', 'boxes', 'devices', 'data', 'safety', 'outdoor', 'other'];
+  lines.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.name.localeCompare(b.name));
+  for (const t of Object.values(totals)) t.sum = Math.round(t.sum);
+  return { lines, totals, unknown };
+}

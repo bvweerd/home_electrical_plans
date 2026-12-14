@@ -1,0 +1,254 @@
+// Suggestion engine: furnish rooms, place points, consumer unit, media cabinet, meter, smoke alarms, access
+// points and outdoor points. Pinned and user-made objects are kept; a new run replaces only unpinned
+// suggestions ("origin: rule:…").
+import { area, centroid, dist, manhattan, pointInPoly, add, mul } from '../core/geom.js';
+import { uid, floorsOf } from '../core/model.js';
+import { WET_ROOMS } from '../core/types.js';
+import { furnishRoom } from './furnish.js';
+import { roomEdges, posOn, facing, freeSpans, hingeSide } from './roomgeo.js';
+import { RoomPlanner, lights, switches, exteriorDoors, windowOutlets, fixturePoints, kitchen, wetRoom, fillOutlets, dataPoints, wallPoint, ceilingPoint } from './points.js';
+
+const isSuggestion = (o) => !o.pinned && typeof o.origin === 'string' && o.origin.startsWith('rule:');
+
+/** Guess a room type from its size when none is set. */
+export function guessRoomType(room) {
+  const A = area(room.poly);
+  if (A < 2.2) return 'storage';
+  return 'bedroom';
+}
+
+/** Remove the unpinned suggestions of a floor (or all floors). */
+export function clearSuggestions(project, floorFilter = null) {
+  for (const { floor } of floorsOf(project)) {
+    if (floorFilter && floor !== floorFilter) continue;
+    for (const k of ['fixtures', 'points', 'panels']) floor[k] = floor[k].filter((o) => !isSuggestion(o));
+    const ids = new Set(floor.points.map((p) => p.id));
+    for (const p of floor.points) if (p.controls) p.controls = p.controls.filter((c) => ids.has(c));
+  }
+}
+
+function mainEntranceRoom(floor) {
+  const withExt = floor.rooms.filter((r) => roomEdges(floor, r).some((e) => e.exterior && e.openings.some((o) => o.o.kind === 'door')));
+  return withExt.find((r) => r.type === 'entrance') ?? withExt.find((r) => r.type === 'hall') ?? withExt[0] ?? null;
+}
+
+/** Suggest everything for one floor. */
+export function suggestFloor(project, building, floor, rules) {
+  for (const r of floor.rooms) r.type ??= guessRoomType(r);
+  // 1. furniture and appliances
+  for (const room of floor.rooms) {
+    const added = furnishRoom(floor, room, rules, floor.fixtures);
+    floor.fixtures.push(...added);
+  }
+  // 2. points per room
+  const entrance = mainEntranceRoom(floor);
+  for (const room of floor.rooms) {
+    const pl = new RoomPlanner({ project, floor, room, rules, fixtures: floor.fixtures, points: floor.points });
+    if (room.type === 'outdoor') continue;
+    kitchen(pl);
+    fixturePoints(pl);
+    wetRoom(pl);
+    windowOutlets(pl);
+    const lp = lights(pl);
+    const also = pl.mine(['wall_light']).filter((p) => p.origin === 'rule:light.mirror');
+    switches(pl, [...lp, ...also]);
+    exteriorDoors(pl, entrance?.id);
+    fillOutlets(pl);
+    dataPoints(pl);
+  }
+  // 3. floor-level points
+  smokeAlarms(project, floor, rules);
+  accessPoints(project, floor, rules);
+}
+
+/** Window outlets: one switch (or timer/smart relay) for all of them, at the main entrance. */
+function windowControl(project, building, rules) {
+  if (project.settings.windowControl !== 'switch') return;
+  const wo = building.floors.flatMap((f) => f.points.filter((p) => p.type === 'window_outlet'));
+  if (!wo.length) return;
+  const ground = building.floors.find((f) => f.level === 0) ?? building.floors[0];
+  if (ground.points.some((p) => p.origin === 'rule:switch.window_outlets' || (p.pinned && p.label === 'Window outlets'))) return;
+  const room = mainEntranceRoom(ground);
+  if (!room) return;
+  const pl = new RoomPlanner({ project, floor: ground, room, rules, fixtures: ground.fixtures, points: ground.points });
+  const d = pl.doors().find((x) => x.e.exterior) ?? pl.doors()[0];
+  if (!d) return;
+  const { e, op } = d;
+  const off = rules.placement.clearances.switch_from_door_frame + 0.04 + 0.18;
+  const hinge = hingeSide(e, op);
+  for (const s of hinge === 'start' ? [op.s1 + off, op.s0 - off] : [op.s0 - off, op.s1 + off]) {
+    if (s < 0.1 || s > e.len - 0.1) continue;
+    ground.points.push(wallPoint('switch', e, s, rules.placement.heights.switch.default, room, { controls: wo.map((p) => p.id), rule: 'switch.window_outlets', label: 'Window outlets' }));
+    return;
+  }
+}
+
+function smokeAlarms(project, floor, rules) {
+  if (floor.points.some((p) => p.type === 'smoke' && p.pinned)) return;
+  const fromWall = rules.placement.clearances.smoke_from_wall;
+  const total = floor.rooms.reduce((s, r) => s + area(r.poly), 0);
+  const placed = [];
+  const put = (room, why) => {
+    const c = centroid(room.poly);
+    const p = { ...c };
+    if (!pointInPoly(p, room.poly)) return;
+    if (placed.some((q) => dist(q, p) < 3)) return;
+    placed.push(floor.points.push(ceilingPoint('smoke', p, room, { rule: `smoke.${why}`, wired: project.settings.smokeWired })) && p);
+  };
+  // outside the bedrooms: the circulation rooms
+  for (const r of floor.rooms.filter((x) => ['hall', 'entrance', 'stairs'].includes(x.type) && area(x.poly) > 1.5)) put(r, 'circulation');
+  const hasBed = floor.rooms.some((r) => r.type === 'bedroom');
+  if (!placed.length && (hasBed || total > 10)) {
+    const r = floor.rooms.filter((x) => !WET_ROOMS.has(x.type) && x.type !== 'kitchen').sort((a, b) => area(b.poly) - area(a.poly))[0];
+    if (r) put(r, 'living');
+  }
+  // coverage ≈ 60 m² per alarm
+  const need = Math.ceil(total / rules.placement.counts.smoke_m2);
+  for (const r of floor.rooms.filter((x) => ['living', 'dining', 'kitchen', 'bedroom'].includes(x.type)).sort((a, b) => area(b.poly) - area(a.poly))) {
+    if (placed.length >= need) break;
+    put(r, 'coverage');
+  }
+  void fromWall;
+}
+
+function accessPoints(project, floor, rules) {
+  const s = project.settings;
+  if (!s.data || !s.accessPoints) return;
+  if (floor.points.some((p) => p.type === 'ap' && p.pinned)) return;
+  const total = floor.rooms.reduce((t, r) => t + area(r.poly), 0);
+  if (total < 8) return;
+  const n = Math.max(1, Math.ceil(total / rules.placement.counts.ap_m2));
+  const pref = ['hall', 'living', 'dining', 'kitchen', 'entrance', 'garage', 'outbuilding', 'office', 'bedroom'];
+  const rooms = floor.rooms.filter((r) => pref.includes(r.type)).sort((a, b) => (pref.indexOf(a.type) - pref.indexOf(b.type)) || (area(b.poly) - area(a.poly)));
+  const placed = [];
+  for (const r of rooms) {
+    if (placed.length >= n) break;
+    const c = centroid(r.poly);
+    let p = { x: c.x + 0.6, y: c.y };
+    if (!pointInPoly(p, r.poly)) p = c;
+    if (placed.some((q) => dist(q, p) < 5)) continue;
+    floor.points.push(ceilingPoint('ap', p, r, { rule: 'data.access_point', ports: 1 }));
+    placed.push(p);
+  }
+}
+
+/**
+ * Consumer unit position: on a wall of a hall, entrance, laundry, technical room or storage (dry, reachable),
+ * minimising the total distance to all points; not in bedrooms, wet zones or behind doors.
+ */
+export function choosePanelPosition(project, building, floor, rules, kind = 'main') {
+  const pts = building.floors.flatMap((f) => f.points.filter((p) => !p.outdoor || p.type !== 'meter'));
+  const okTypes = kind === 'main'
+    ? ['technical', 'hall', 'entrance', 'laundry', 'storage', 'garage']
+    : ['garage', 'outbuilding', 'technical', 'storage', 'hall', 'entrance', 'laundry'];
+  const pref = { technical: -3, laundry: -1, hall: 0, entrance: 0, storage: 0.5, garage: 0, outbuilding: 0 };
+  let best = null;
+  const water = floor.fixtures.find((f) => f.type === 'water_heater');
+  for (const room of floor.rooms.filter((r) => okTypes.includes(r.type))) {
+    const E = roomEdges(floor, room);
+    for (const e of E) {
+      const busy = floor.points.filter((p) => p.roomId === room.id && p.edge === e.i).map((p) => [p.s - 0.35, p.s + 0.35]);
+      for (const [a, b] of freeSpans(e, room, rules, busy)) {
+        if (b - a < 0.6) continue;
+        for (let s = a + 0.3; s <= b - 0.3 + 1e-9; s += 0.2) {
+          const p = posOn(e, s);
+          let sc = pts.reduce((t, q) => t + manhattan(p, q), 0) / Math.max(1, pts.length);
+          sc += (e.exterior ? 1.5 : 0) + (pref[room.type] ?? 0);
+          if (water) sc += 0.1 * dist(p, water);
+          if (!best || sc < best.sc) best = { sc, e, s, room };
+        }
+      }
+    }
+  }
+  if (!best) return null;
+  const p = posOn(best.e, best.s);
+  return { id: uid('c'), kind, name: kind === 'main' ? 'Consumer unit' : `Sub-panel ${building.name}`, x: p.x, y: p.y, angle: facing(best.e), roomId: best.room.id, edge: best.e.i, s: best.s, h: rules.placement.heights.panel.default, origin: `rule:panel.${kind}` };
+}
+
+function placePanels(project, building, rules) {
+  const ground = building.floors.find((f) => f.level === 0) ?? building.floors[0];
+  const all = building.floors.flatMap((f) => f.panels);
+  const kind = building.kind === 'main' ? 'main' : 'sub';
+  const hasPower = building.floors.some((f) => f.points.some((p) => !['data', 'ap', 'tv', 'smoke'].includes(p.type)));
+  if (!all.some((p) => p.kind === kind) && (kind === 'main' || hasPower)) {
+    const pos = choosePanelPosition(project, building, ground, rules, kind);
+    if (pos) ground.panels.push(pos);
+  }
+  const panel = building.floors.flatMap((f) => f.panels).find((p) => p.kind === kind);
+  // media cabinet beside the consumer unit in the main building
+  if (kind === 'main' && project.settings.data && panel && !all.some((p) => p.kind === 'media')) {
+    const room = ground.rooms.find((r) => r.id === panel.roomId);
+    const E = room ? roomEdges(ground, room) : [];
+    const e = E[panel.edge];
+    // same wall first, then the other walls of the room; 0.6 m beside the panel, clear of doors and points
+    const tries = e ? [{ e, from: panel.s }] : [];
+    for (const x of E) if (x !== e && !x.exterior) tries.push({ e: x, from: null });
+    let done = false;
+    for (const { e: ed, from } of tries) {
+      const cands = [];
+      for (let s = 0.3; s <= ed.len - 0.3; s += 0.05) cands.push(s);
+      cands.sort((a, b) => (from == null ? Math.abs(a - ed.len / 2) - Math.abs(b - ed.len / 2) : Math.abs(Math.abs(a - from) - 0.6) - Math.abs(Math.abs(b - from) - 0.6)));
+      for (const s of cands) {
+        if (from != null && Math.abs(s - from) < 0.55) continue;
+        if (ed.openings.some((o) => s > o.s0 - 0.3 && s < o.s1 + 0.3)) continue;
+        const p = posOn(ed, s);
+        if (ground.points.some((q) => q.roomId === room.id && q.h != null && dist(q, p) < 0.25)) continue;
+        ground.panels.push({ id: uid('c'), kind: 'media', name: 'Media cabinet', x: p.x, y: p.y, angle: facing(ed), roomId: room.id, edge: ed.i, s, h: 0.4, origin: 'rule:panel.media' });
+        done = true;
+        break;
+      }
+      if (done) break;
+    }
+  }
+  // meter cabinet on the façade near the main entrance (main building)
+  if (kind === 'main' && !ground.points.some((p) => p.type === 'meter')) {
+    const room = mainEntranceRoom(ground);
+    if (room) {
+      const E = roomEdges(ground, room);
+      const e = E.find((x) => x.exterior && x.openings.some((o) => o.o.kind === 'door')) ?? E.find((x) => x.exterior);
+      if (e) {
+        const op = e.openings.find((o) => o.o.kind === 'door');
+        const t = e.wall?.thickness ?? 0.3;
+        const s = op ? (op.s0 > 1.2 ? op.s0 - 0.9 : op.s1 + 0.9) : e.len / 2;
+        const p = add(posOn(e, Math.max(0.3, Math.min(e.len - 0.3, s))), mul(e.normal, -t));
+        ground.points.push({ id: uid('p'), type: 'meter', x: p.x, y: p.y, angle: facing(e) + 180, h: 1.5, roomId: room.id, outdoor: true, origin: 'rule:meter' });
+      }
+    }
+  }
+}
+
+/** EV charger: on the garage/outbuilding façade if there is one, otherwise beside the main entrance. */
+function evCharger(project, rules) {
+  if (!project.settings.ev) return;
+  if (project.buildings.some((b) => b.floors.some((f) => f.points.some((p) => p.type === 'ev_charger' && !isSuggestion(p))))) return;
+  const host = project.buildings.find((b) => b.kind === 'garage') ?? project.buildings.find((b) => b.kind === 'main');
+  const floor = host.floors[0];
+  const rooms = host.kind === 'garage' ? floor.rooms : [mainEntranceRoom(floor)].filter(Boolean);
+  for (const room of rooms) {
+    const E = roomEdges(floor, room);
+    for (const e of E.filter((x) => x.exterior)) {
+      const busy = e.openings.map((o) => [o.s0 - 0.6, o.s1 + 1.2]);
+      const sp = freeSpans(e, room, rules, busy).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
+      if (!sp || sp[1] - sp[0] < 0.6) continue;
+      const t = e.wall?.thickness ?? 0.3;
+      const p = add(posOn(e, (sp[0] + sp[1]) / 2), mul(e.normal, -t));
+      floor.points.push({ id: uid('p'), type: 'ev_charger', x: p.x, y: p.y, angle: facing(e) + 180, h: rules.placement.heights.ev_charger.default, roomId: room.id, outdoor: true, appliance: 'ev', origin: 'rule:ev' });
+      return;
+    }
+  }
+}
+
+/** Run all suggestions (keeps pinned/user objects). */
+export function suggestProject(project, rules, { only } = {}) {
+  clearSuggestions(project, only?.floor ?? null);
+  for (const b of project.buildings) {
+    for (const f of b.floors) {
+      if (only?.floor && f !== only.floor) continue;
+      suggestFloor(project, b, f, rules);
+    }
+    windowControl(project, b, rules);
+  }
+  evCharger(project, rules);
+  for (const b of project.buildings) placePanels(project, b, rules);
+  return project;
+}

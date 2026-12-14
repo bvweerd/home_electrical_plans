@@ -1,0 +1,19 @@
+{
+  "name": "home-electrical-plans",
+  "private": true,
+  "type": "module",
+  "description": "Plan Swedish home electrical installations from a floor plan",
+  "scripts": {
+    "check": "node tools/check.mjs && node tools/layers.mjs",
+    "layers": "node tools/layers.mjs",
+    "snapshot": "node tools/snapshot.mjs",
+    "example": "node tools/import-example.mjs",
+    "i18n": "node tools/i18n.mjs",
+    "ui": "node tools/ui.mjs"
+  },
+  "devDependencies": {
+    "js-yaml": "4.1.0",
+    "pngjs": "7.0.0"
+  },
+  "license": "UNLICENSED"
+}

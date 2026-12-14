@@ -46,7 +46,8 @@ fixture_labels:    # abbreviations on plans → fixtures
   ugn: oven
   mikro: microwave
   vedspis: wood_stove
-  köksö: kitchen_island
+  köksö: island
+  ö: island
 
 rooms:
   living:

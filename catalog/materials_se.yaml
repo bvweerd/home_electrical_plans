@@ -1,7 +1,8 @@
 # Materials catalogue (Sweden). Prices in SEK incl. moms, indicative.
-# Every price has a store, a source URL and the date it was seen. price: null = still to look up.
-# Sale prices are recorded with the ordinary price (ord) next to them; the BOM uses ord when known.
-# SOURCES seen 2026-12-14 (search snippets; check the live page before buying).
+# Every price has a store, the date it was seen and the source URL; price: null = still to look up.
+# Sale prices are recorded with the ordinary price (ord); the shopping list uses ord when known.
+# SOURCES seen 2026-12-14 (search result snippets; check the live page before buying).
+# unit: pcs | m | roll (pack_m) | pack (pack_qty)
 
 stores:
   bauhaus:  {name: Bauhaus,  url: https://www.bauhaus.se}
@@ -9,152 +10,393 @@ stores:
   hornbach: {name: Hornbach, url: https://www.hornbach.se}
   jula:     {name: Jula,     url: https://www.jula.se}
   kjell:    {name: Kjell & Company, url: https://www.kjell.com/se}
-  biltema:  {name: Biltema,  url: https://www.biltema.se}
+  clas:     {name: Clas Ohlson, url: https://www.clasohlson.com/se}
 
 items:
-  # --- Conduit and cable -------------------------------------------------------------------------------------
+  # --- Conduit and cable ---------------------------------------------------------------------------------
   pre_wired_conduit_16_3g15:
     name: Pre-wired flexible conduit 16 mm, FQ 3G1.5
     name_sv: Förtrådat flexrör 16 mm FQ 3G1,5
+    group: cable
     unit: roll
     offers:
-      - {store: hornbach, product: "Flexrör Profiflex 16/FQ 3G1,5", pack_m: 25, price: 569.00, seen: 2026-12-14,
-         url: https://www.hornbach.se/p/flexror-profiflex-16-fq-3g1-5-25m/12597663/}
-      - {store: hornbach, product: "Flexrör Pmflex FQ 3G1,5 16 mm", pack_m: 100, price: 1295.00, seen: 2026-12-14,
-         url: https://www.hornbach.se/p/flexror-pmflex-fq-3g1-5-16mm-50m/12597653/, verify: true}
+      - {store: hornbach, product: "Flexrör Profiflex 16/FQ 3G1,5 25 m", pack_m: 25, price: 569.00, seen: 2026-12-14, url: https://www.hornbach.se/p/flexror-profiflex-16-fq-3g1-5-25m/12597663/}
+      - {store: hornbach, product: "Flexrör Pmflex FQ 3G1,5 16 mm 100 m", pack_m: 100, price: 1295.00, seen: 2026-12-14, url: https://www.hornbach.se/p/flexror-pmflex-fq-3g1-5-16mm-50m/12597653/}
   pre_wired_conduit_16_5g15:
     name: Pre-wired flexible conduit 16 mm, FQ 5G1.5
     name_sv: Förtrådat flexrör 16 mm FQ 5G1,5
+    group: cable
     unit: roll
-    offers: [{store: hornbach, pack_m: 50, price: null}]
+    offers: [{store: hornbach, pack_m: 50, price: null}, {store: bauhaus, pack_m: 50, price: null}]
+  pre_wired_conduit_16_3g25:
+    name: Pre-wired flexible conduit 16 mm, FQ 3G2.5
+    name_sv: Förtrådat flexrör 16 mm FQ 3G2,5
+    group: cable
+    unit: roll
+    offers: [{store: hornbach, pack_m: 50, price: null}, {store: bauhaus, pack_m: 50, price: null}]
   pre_wired_conduit_20_5g25:
     name: Pre-wired flexible conduit 20 mm, FQ 5G2.5
     name_sv: Förtrådat flexrör 20 mm FQ 5G2,5
+    group: cable
     unit: roll
-    offers: [{store: hornbach, pack_m: 50, price: null}]
-  conduit_empty_20:
-    name: Empty flexible conduit 20 mm (data, spare)
-    name_sv: VP-rör / flexrör 20 mm (tomrör)
-    unit: roll
-    offers: [{store: bauhaus, pack_m: 25, price: null}, {store: jula, pack_m: 25, price: null}]
+    offers: [{store: hornbach, pack_m: 50, price: null}, {store: bauhaus, pack_m: 50, price: null}]
   cable_ekk_3g15:
     name: Installation cable EKK-light 3G1.5
     name_sv: Installationskabel EKK-light 3G1,5
+    group: cable
     unit: roll
-    offers: [{store: bauhaus, pack_m: 50, price: null}]
+    offers: [{store: bauhaus, pack_m: 50, price: null}, {store: hornbach, pack_m: 50, price: null}]
+  cable_ekk_5g15:
+    name: Installation cable EKK-light 5G1.5
+    name_sv: Installationskabel EKK-light 5G1,5
+    group: cable
+    unit: m
+    offers: [{store: bauhaus, price: null}]
+  cable_ekk_3g25:
+    name: Installation cable EKK-light 3G2.5
+    name_sv: Installationskabel EKK-light 3G2,5
+    group: cable
+    unit: m
+    offers: [{store: bauhaus, price: null}]
+  cable_ekk_5g25:
+    name: Installation cable EKK-light 5G2.5
+    name_sv: Installationskabel EKK-light 5G2,5
+    group: cable
+    unit: m
+    offers: [{store: bauhaus, price: null}]
+  cable_ekk_5g6:
+    name: Cable EKKJ 5G6 (EV charger)
+    name_sv: Kabel EKKJ 5G6
+    group: cable
+    unit: m
+    offers: [{store: bauhaus, price: null}]
+  cable_ekk_5g10:
+    name: Cable EKKJ 5G10 (main feed)
+    name_sv: Kabel EKKJ 5G10 (servis/matning)
+    group: cable
+    unit: m
+    offers: [{store: bauhaus, price: null}]
+  cable_ekk_5g16:
+    name: Cable EKKJ 5G16 (main feed)
+    name_sv: Kabel EKKJ 5G16
+    group: cable
+    unit: m
+    offers: [{store: bauhaus, price: null}]
   cable_ground_n1xe_5g10:
     name: Ground cable N1XE-U 5G10 (feed to outbuilding)
     name_sv: Markkabel N1XE-U 5G10
+    group: outdoor
     unit: m
-    offers: [{store: bauhaus, price: null}]
+    offers:
+      - {store: hornbach, product: "N1XV-R 5G10 0,6/1 kV (similar ground cable)", price: 134.00, seen: 2026-12-14, url: https://www.hornbach.se/p/n1xv-r-5g10-0-6-1kv-t500/12249441/, verify: true}
+  cable_ground_n1xe_5g6:
+    name: Ground cable N1XE-U 5G6
+    name_sv: Markkabel N1XE-U 5G6
+    group: outdoor
+    unit: m
+    offers: [{store: hornbach, price: null}]
   ground_conduit_50:
     name: Ground conduit 50 mm
     name_sv: Markslang / kabelskyddsrör 50 mm
+    group: outdoor
     unit: roll
-    offers: [{store: byggmax, pack_m: 25, price: null}]
+    offers: [{store: byggmax, pack_m: 25, price: null}, {store: bauhaus, pack_m: 25, price: null}]
+  warning_tape:
+    name: Cable warning tape / cable protection plank
+    name_sv: Varningsnät / kabelskydd
+    group: outdoor
+    unit: roll
+    offers: [{store: bauhaus, pack_m: 50, price: null}]
+  conduit_empty_20:
+    name: Empty flexible conduit 20 mm with draw wire (data)
+    name_sv: Flexrör 20 mm med dragtråd (tomrör)
+    group: data
+    unit: roll
+    offers: [{store: bauhaus, pack_m: 25, price: null}, {store: jula, pack_m: 25, price: null}]
+  cable_channel:
+    name: Cable channel (surface mounting)
+    name_sv: Kabelkanal
+    group: cable
+    unit: m
+    offers: [{store: bauhaus, price: null}]
   cable_cat6:
-    name: Cat6 U/UTP solid installation cable
-    name_sv: Installationskabel Cat6 U/UTP solid
+    name: Cat6 U/UTP solid installation cable (copper)
+    name_sv: Installationskabel Cat6 U/UTP solid (koppar)
+    group: data
     unit: roll
     offers:
-      - {store: kjell, product: "Solid UTP-nätverkskabel Cat 6, 100 m", pack_m: 100, price: 699.00, seen: 2026-12-14,
-         url: https://www.kjell.com/se/sortiment/dator-natverk/natverk/installationsmateriel/natverkskablar/installationskablar/solid-utp-natverkskabel-cat-6-gra-100-m-p61679,
-         note: "check copper vs CCA; use pure copper (Cu) for PoE"}
-      - {store: hornbach, product: "Nätverkskitt för hemnätverk (100 m UTP + crimp tool + RJ45)", pack_m: 100, price: 649.00,
-         seen: 2026-12-14, url: https://www.hornbach.se/p/natverkskitt-for-hemnatverk/6270207/}
+      - {store: kjell, product: "Solid UTP-nätverkskabel Cat 6, 100 m", pack_m: 100, price: 699.00, seen: 2026-12-14, url: https://www.kjell.com/se/sortiment/dator-natverk/natverk/installationsmateriel/natverkskablar/installationskablar/solid-utp-natverkskabel-cat-6-gra-100-m-p61679, note: "check Cu vs CCA; use pure copper for PoE"}
+      - {store: hornbach, product: "Nätverkskitt för hemnätverk (100 m UTP + crimp tool + RJ45)", pack_m: 100, price: 649.00, seen: 2026-12-14, url: https://www.hornbach.se/p/natverkskitt-for-hemnatverk/6270207/}
 
-  # --- Boxes, outlets, switches -------------------------------------------------------------------------------
-  box_flush_1:
-    name: Flush wall box, 1-gang
-    name_sv: Apparatdosa 1-fack
+  # --- Boxes ---------------------------------------------------------------------------------------------
+  box_hollow_wall:
+    name: Hollow-wall box (plasterboard)
+    name_sv: Apparatdosa för gips (håldosa)
+    group: boxes
+    unit: pcs
+    offers:
+      - {store: bauhaus, product: "Apparatdosa Schneider Electric enkel/dubbel gips 13–26 mm", price: 64.95, seen: 2026-12-14, url: https://www.bauhaus.se/apparatdosa-schneider-electric-enkel-dubbel-gips-13-26mm-4, verify: true}
+      - {store: bauhaus, product: "Apparatdosa Gelia E/D låsfjäder enkel/dubbel gips", price: 39.95, seen: 2026-12-14, url: https://www.bauhaus.se/apparatdosa-gelia-e-d-lasfjader-enkel-dubbelgips}
+  box_airtight:
+    name: Airtight wall box (outer wall, vapour barrier)
+    name_sv: Tät apparatdosa (ångspärr, yttervägg)
+    group: boxes
+    unit: pcs
+    offers: [{store: bauhaus, price: null}, {store: hornbach, price: null}]
+  box_flush:
+    name: Flush wall box (masonry, chased)
+    name_sv: Apparatdosa infälld
+    group: boxes
+    unit: pcs
+    offers: [{store: bauhaus, product: "Apparatdosa ELKO Plus infälld 1", price: null, url: https://www.bauhaus.se/apparatdosa-elko-plus-infalld-1-rod}, {store: jula, price: null, url: https://www.jula.se/catalog/el-och-belysning/elinstallation/installationsmateriel/apparatdosor/apparatdosa-412011/}]
+  box_cast_in:
+    name: Cast-in box (concrete)
+    name_sv: Ingjutningsdosa
+    group: boxes
     unit: pcs
     offers: [{store: bauhaus, price: null}]
-  box_hollow_wall_1:
-    name: Hollow-wall box, 1-gang (plasterboard)
-    name_sv: Håldosa / gipsdosa 1-fack
+  box_surface:
+    name: Surface-mounted box
+    name_sv: Utanpåliggande dosa
+    group: boxes
     unit: pcs
     offers: [{store: bauhaus, price: null}]
-  box_ceiling_dcl:
-    name: Ceiling box with ceiling socket (takuttag) or DCL
-    name_sv: Takdosa med takuttag / DCL
+  box_ceiling:
+    name: Ceiling box
+    name_sv: Takdosa
+    group: boxes
     unit: pcs
-    offers: [{store: bauhaus, price: null}]
+    offers:
+      - {store: bauhaus, product: "Takdosa Nesign enkel/dubbelgips", price: 79.95, seen: 2026-12-14, url: https://www.bauhaus.se/takdosa-nesign-enkel-dubbelgips}
+      - {store: bauhaus, product: "Takdosa ELKO 14 kg 40 mm", price: 25.00, ord: 109.00, seen: 2026-12-14, url: https://www.bauhaus.se/takdosa-elko-14kg-40mm}
   box_junction:
     name: Junction box
     name_sv: Kopplingsdosa
+    group: boxes
     unit: pcs
-    offers: [{store: bauhaus, price: null}]
+    offers: [{store: bauhaus, price: null}, {store: jula, price: null}]
+  connectors:
+    name: Lever connectors (pack of 50)
+    name_sv: Kopplingsklämmor (50-pack)
+    group: boxes
+    unit: pack
+    pack_qty: 50
+    offers: [{store: bauhaus, price: null}, {store: hornbach, price: null}]
+
+  # --- Devices -------------------------------------------------------------------------------------------
   outlet_double_earthed:
     name: Earthed double outlet, flush, 16 A (Schneider Exxact Primo)
-    name_sv: Vägguttag 2-vägs jordat infällt, Exxact Primo
+    name_sv: Vägguttag 2-vägs jordat infällt (Exxact Primo)
+    group: devices
     unit: pcs
     offers:
-      - {store: bauhaus, product: "Vägguttag Schneider Electric WDE008285 Exxact Primo", price: 75.00, ord: 149.00,
-         seen: 2026-12-14, url: https://www.bauhaus.se/vagguttag-schneider-electric-wde008285-exxact-primo}
+      - {store: bauhaus, product: "Vägguttag Schneider Electric WDE008285 Exxact Primo", price: 75.00, ord: 149.00, seen: 2026-12-14, url: https://www.bauhaus.se/vagguttag-schneider-electric-wde008285-exxact-primo}
+  outlet_single_earthed:
+    name: Earthed single outlet, flush
+    name_sv: Vägguttag 1-vägs jordat infällt
+    group: devices
+    unit: pcs
+    offers: [{store: bauhaus, price: null}]
+  frame_3gang:
+    name: Frame, 3-gang
+    name_sv: Ram 3-fack
+    group: devices
+    unit: pcs
+    offers: [{store: bauhaus, price: null}]
   outlet_outdoor_ip44:
-    name: Earthed outlet with lid, IP44, surface-mounted
+    name: Earthed outlet with lid IP44, surface-mounted
     name_sv: Vägguttag jordat med lock IP44, utanpåliggande
+    group: devices
+    unit: pcs
+    offers: [{store: bauhaus, product: "Exxact Primo 2-väg jordad med lock utanpåliggande", price: null, url: https://www.bauhaus.se/vagguttag-schneider-electric-exxact-primo-2-vag-jordad-med-lock-utanpaliggande}]
+  switch_1way:
+    name: Switch (Exxact)
+    name_sv: Strömbrytare trapp 1-pol (Exxact)
+    group: devices
     unit: pcs
     offers:
-      - {store: bauhaus, product: "Exxact Primo 2-väg jordad med lock utanpåliggande", price: null,
-         url: https://www.bauhaus.se/vagguttag-schneider-electric-exxact-primo-2-vag-jordad-med-lock-utanpaliggande}
-  switch_1way:
-    name: Switch, one-way (Exxact)
-    name_sv: Strömbrytare 1-pol (trappkoppling-ready) Exxact
-    unit: pcs
-    offers: [{store: bauhaus, price: null}]
+      - {store: bauhaus, product: "Strömbrytare Schneider Electric WDE008222 Exxact trapp vit", price: 75.00, ord: 99.00, seen: 2026-12-14, url: https://www.bauhaus.se/strombrytare-schneider-electric-wde008222-exxact-trapp-vit}
   switch_2way:
-    name: Two-way switch (Exxact)
-    name_sv: Trappomkopplare Exxact
+    name: Two-way switch (Exxact, trapp)
+    name_sv: Trappomkopplare (Exxact)
+    group: devices
+    unit: pcs
+    offers:
+      - {store: bauhaus, product: "Strömbrytare Schneider Electric WDE008222 Exxact trapp vit", price: 75.00, ord: 99.00, seen: 2026-12-14, url: https://www.bauhaus.se/strombrytare-schneider-electric-wde008222-exxact-trapp-vit, note: "Exxact 'trapp' works as one-way and two-way"}
+  switch_double:
+    name: Double switch (Exxact, dubbel trapp)
+    name_sv: Strömbrytare dubbel trapp (Exxact)
+    group: devices
+    unit: pcs
+    offers:
+      - {store: bauhaus, product: "Strömbrytare Schneider Electric WDE002126 Exxact dubbel trapp vit", price: 155.00, seen: 2026-12-14, url: https://www.bauhaus.se/strombrytare-schneider-electric-wde002126-exxact-dubbel-trapp-vit}
+      - {store: clas, product: "Schneider Exxact strömbrytare dubbeltrapp", price: 199.90, seen: 2026-12-14, url: https://www.clasohlson.com/se/-Schneider-Exxact-strombrytare-dubbeltrapp/p/36-4727}
+  dimmer:
+    name: Dimmer (Exxact)
+    name_sv: Dimmer (Exxact)
+    group: devices
+    unit: pcs
+    offers: [{store: bauhaus, product: "Tryckdimmer Schneider Electric Wiser Exxact 0–130 W", price: null, url: https://www.bauhaus.se/tryckdimmer-schneider-electric-wiser-exxact-vit-0-130w}]
+  dcl_outlet:
+    name: Ceiling socket DCL (lamputtag)
+    name_sv: Lamputtag DCL
+    group: devices
+    unit: pcs
+    offers:
+      - {store: hornbach, product: "Lamputtag DCL Malmbergs vägg för apparatdosa", price: 79.00, seen: 2026-12-14, url: https://www.hornbach.se/p/lamputtag-dcl-malmbergs-vagg-for-apparatdosa-1893327/12166845/}
+  connection_box:
+    name: Connection box for fixed appliances
+    name_sv: Anslutningsdosa
+    group: devices
     unit: pcs
     offers: [{store: bauhaus, price: null}]
+  cee_outlet_16a:
+    name: Three-phase outlet 16 A (CEE, 5-pin) IP44
+    name_sv: Industriuttag CEE 16 A 5-pol
+    group: devices
+    unit: pcs
+    offers: [{store: bauhaus, price: null}, {store: jula, price: null}]
   data_outlet_2rj45:
     name: Data outlet 2×RJ45 Cat6, flush
     name_sv: Datauttag 2×RJ45 kat 6 infällt
+    group: data
     unit: pcs
     offers: [{store: bauhaus, price: null}, {store: kjell, price: null}]
+  tv_outlet:
+    name: TV / antenna outlet
+    name_sv: Antennuttag
+    group: data
+    unit: pcs
+    offers: [{store: kjell, price: null}]
+  smoke_alarm:
+    name: Smoke alarm, optical (battery)
+    name_sv: Brandvarnare optisk
+    group: safety
+    unit: pcs
+    offers:
+      - {store: hornbach, product: "NEXA KD-134A/10Y optisk", price: 149.00, seen: 2026-12-14, url: https://www.hornbach.se/c/el-belysning/hemsakerhet-belysningsstyrning/brandvarnare-lackagelarm/S17659}
+      - {store: bauhaus, product: "NEXA KD-134A optisk 2-pack (per alarm)", price: 49.50, seen: 2026-12-14, url: https://www.bauhaus.se/verktyg-arbetsklader/jarnvaror/sakerhet/brandvarnare}
+      - {store: clas, product: "Brandvarnare optisk 2-pack (per alarm)", price: 74.95, seen: 2026-12-14, url: https://www.clasohlson.com/se/Brandvarnare%2C-2-pack/p/Pr366213000}
+  smoke_alarm_230:
+    name: Smoke alarm 230 V, interconnectable
+    name_sv: Brandvarnare 230 V, seriekopplingsbar
+    group: safety
+    unit: pcs
+    offers: [{store: bauhaus, price: null}, {store: hornbach, price: null}]
+  ev_charger:
+    name: EV charger 11 kW (type 2, with 6 mA DC detection)
+    name_sv: Laddbox 11 kW (typ 2, med 6 mA DC-skydd)
+    group: outdoor
+    unit: pcs
+    offers: [{store: bauhaus, price: null}, {store: hornbach, price: null}]
 
-  # --- Panels and protection ----------------------------------------------------------------------------------
-  consumer_unit_pre_wired:
-    name: Consumer unit, pre-wired with main switch + RCDs (e.g. Hager Quick C)
+  # --- Panels and protection -----------------------------------------------------------------------------
+  consumer_unit:
+    name: Consumer unit, pre-wired with main switch + RCDs
     name_sv: Normcentral färdigmonterad (huvudbrytare + jordfelsbrytare)
+    group: panel
     unit: pcs
+    sizes: [12, 18, 24, 36, 48, 54, 72]
     offers:
-      - {store: hornbach, product: "Normcentral Hager Quick C färdigmonterad 1 rad", price: null,
-         url: https://www.hornbach.se/p/normcentral-hager-quick-c-fardigmonterad-1-rad/6487977/}
-  rcd_2p_25a_30ma:
-    name: RCD 2-pole 25 A 30 mA type A
-    name_sv: Jordfelsbrytare 2-polig 25 A 30 mA
+      - {store: hornbach, product: "Normcentral Hager Quick C färdigmonterad", price: null, url: https://www.hornbach.se/p/normcentral-hager-quick-c-fardigmonterad-1-rad/6487977/}
+      - {store: bauhaus, price: null}
+  consumer_unit_small:
+    name: Small consumer unit (sub-panel) with main switch
+    name_sv: Normcentral liten (undercentral) med huvudbrytare
+    group: panel
     unit: pcs
-    offers:
-      - {store: hornbach, product: "Hager CDA225R", price: 639.00, seen: 2026-12-14,
-         url: https://www.hornbach.se/p/jordfelsbrytare-hager-cda225r-25a-30ma-2-polig/10462577/}
+    offers: [{store: hornbach, price: null}, {store: bauhaus, price: null}]
   rcd_4p_40a_30ma:
     name: RCD 4-pole 40 A 30 mA type A
-    name_sv: Jordfelsbrytare 4-polig 40 A 30 mA
+    name_sv: Jordfelsbrytare 4-polig 40 A 30 mA typ A
+    group: panel
     unit: pcs
     offers:
-      - {store: hornbach, product: "Hager CDA440R", price: 1014.00, seen: 2026-12-14,
-         url: https://www.hornbach.se/p/jordfelsbrytare-hager-cda440r-40a-30ma-4-polig/6487981/}
-  rcbo_16a:
-    name: RCBO 1-pole+N 16 A 30 mA
-    name_sv: Personskyddsautomat 16 A
+      - {store: hornbach, product: "Hager CDA440R", price: 1014.00, seen: 2026-12-14, url: https://www.hornbach.se/p/jordfelsbrytare-hager-cda440r-40a-30ma-4-polig/6487981/}
+  rcd_4p_40a_30ma_b:
+    name: RCD 4-pole 40 A 30 mA type B (EV, if the charger has no DC detection)
+    name_sv: Jordfelsbrytare 4-polig 40 A 30 mA typ B
+    group: panel
+    unit: pcs
+    offers: [{store: hornbach, price: null}]
+  rcbo_1pn_10a:
+    name: RCBO 1P+N C10 30 mA
+    name_sv: Personskyddsautomat 1P+N C10 30 mA
+    group: panel
     unit: pcs
     offers:
-      - {store: hornbach, product: "Personskyddsautomat Hager FI/LS 16A", price: null,
-         url: https://www.hornbach.se/p/personskyddsautomat-hager-fi-ls-16a/8597098/}
+      - {store: bauhaus, product: "Personskyddsbrytare ABB DS202C C10 10 A 30 mA 2-polig", price: null, url: https://www.bauhaus.se/personskyddsbrytare-abb-ds202c-c10-10a-30ma-2-polig}
+  rcbo_1pn_16a:
+    name: RCBO 1P+N C16 30 mA
+    name_sv: Personskyddsautomat 1P+N C16 30 mA
+    group: panel
+    unit: pcs
+    offers: [{store: hornbach, product: "Personskyddsautomat Hager FI/LS 16A", price: null, url: https://www.hornbach.se/p/personskyddsautomat-hager-fi-ls-16a/8597098/}]
   mcb_1p_c10:
     name: MCB 1-pole C10
     name_sv: Dvärgbrytare 1-polig C10
+    group: panel
     unit: pcs
-    offers: [{store: hornbach, product: "Hager 1-polig C10", price: 59.00, seen: 2026-12-14, verify: true}]
+    offers:
+      - {store: hornbach, product: "Dvärgbrytare Hager 10 A 1P C Quick Connect", price: 59.00, seen: 2026-12-14, url: https://www.hornbach.se/p/dvargbrytare-hager-10a-1p-c-quick-connect/5842164/}
+      - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C10", price: 69.95, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-abb-10a-sh201-c10}
+  mcb_1p_c16:
+    name: MCB 1-pole C16
+    name_sv: Dvärgbrytare 1-polig C16
+    group: panel
+    unit: pcs
+    offers: [{store: bauhaus, product: "Dvärgbrytare ABB SH201-C16", price: null, url: https://www.bauhaus.se/dvargbrytare-16a-sh201-c16-1-polig-c}]
+  mcb_3p_c10:
+    name: MCB 3-pole C10
+    name_sv: Dvärgbrytare 3-polig C10
+    group: panel
+    unit: pcs
+    offers: [{store: bauhaus, product: "Dvärgbrytare ABB SH203-C10", price: null, url: https://www.bauhaus.se/dvargbrytare-10a-sh203-c10-3-polig-c}]
   mcb_3p_c16:
     name: MCB 3-pole C16
     name_sv: Dvärgbrytare 3-polig C16
+    group: panel
     unit: pcs
-    offers: [{store: hornbach, price: null}]
+    offers: [{store: bauhaus, price: null}, {store: hornbach, price: null}]
+  mcb_3p_c20:
+    name: MCB 3-pole C20
+    name_sv: Dvärgbrytare 3-polig C20
+    group: panel
+    unit: pcs
+    offers: [{store: bauhaus, price: null}]
   spd_type2:
-    name: Surge protection device type 2, 3-phase
+    name: Surge protection device type 2, 3-phase + N
     name_sv: Överspänningsskydd typ 2
+    group: panel
     unit: pcs
-    offers: [{store: hornbach, price: null}]
+    offers: [{store: hornbach, price: null}, {store: bauhaus, price: null}]
+  timer_din:
+    name: Time switch / twilight relay for DIN rail (window outlets)
+    name_sv: Kopplingsur / skymningsrelä för DIN-skena
+    group: panel
+    unit: pcs
+    offers: [{store: bauhaus, price: null}]
+  contactor_din:
+    name: Contactor 2-pole for DIN rail
+    name_sv: Kontaktor 2-polig DIN
+    group: panel
+    unit: pcs
+    offers: [{store: bauhaus, price: null}]
+  media_cabinet:
+    name: Media cabinet (flush, with DIN rail and power)
+    name_sv: Mediacentral / medieskåp
+    group: data
+    unit: pcs
+    offers: [{store: kjell, price: null}, {store: bauhaus, price: null}]
+  patch_panel:
+    name: Patch panel 12 ports Cat6
+    name_sv: Patchpanel 12 portar Cat6
+    group: data
+    unit: pcs
+    offers: [{store: kjell, price: null}]
+  poe_switch:
+    name: Network switch with PoE (for access points)
+    name_sv: Nätverksswitch med PoE
+    group: data
+    unit: pcs
+    offers: [{store: kjell, price: null}]

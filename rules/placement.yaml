@@ -1,68 +1,85 @@
-# Placement and circuit defaults. See docs/suggestion-rules.md for the explanation.
-# Heights: centre of the box above the finished floor, in mm.
-# verify: true = not yet checked against the standard text.
+# Placement and circuit defaults used by the suggestion engine (app/js/suggest/, app/js/analysis/).
+# See docs/suggestion-rules.md for the explanation and sources.
+# confidence: confirmed | practice | verify. Heights: centre of the box above the finished floor, in metres.
 
 heights:
-  switch:          {default: 1000, min: 800,  max: 1100, confidence: practice, verify: true}
-  outlet:          {default: 250,  min: 200,  max: 400,  confidence: practice}
-  worktop_outlet:  {default: 1150, min: 1050, max: 1250, confidence: practice}
-  window_outlet:   {relative_to: sill, offset: -100, confidence: practice}
-  data:            {same_as: outlet}
-  bedside:         {default: 250, option: 700}
-  tv_high:         {default: 1200, min: 1100, max: 1300}
-  mirror_outlet:   {default: 1100}
-  hob_connection:  {default: 500}
-  washing_machine: {default: 1200, outside_zone: 2}
-  outdoor_outlet:  {default: 1000}
+  switch:          {default: 1.0,  min: 0.9, max: 1.1, confidence: practice}   # SS 437 01 46 (old): 1000 mm at the door; Voltimum kök
+  outlet:          {default: 0.25, min: 0.2, max: 0.4, confidence: practice}
+  worktop_outlet:  {default: 1.15, min: 1.05, max: 1.25, confidence: practice}
+  window_outlet:   {relative_to_sill: -0.1, default: 0.8, confidence: practice}
+  data:            {default: 0.25}
+  tv_high:         {default: 1.2}
+  bedside:         {default: 0.7, confidence: practice}   # above the bedside table: reachable without crawling behind the bed (0.25 also common)
+  mirror_outlet:   {default: 1.1}
+  hob:             {default: 0.3, confidence: practice}     # Voltimum kök: spis 300 mm, beside/behind the plinth, not behind the hob
+  fridge:          {default: 2.2, confidence: practice}     # Voltimum kök: 2200 mm in or behind the upper cabinet
+  dishwasher:      {default: 0.3, confidence: practice}     # in the adjacent cabinet, min 300 mm
+  hood:            {default: 2.2, confidence: practice}
+  washing_machine: {default: 1.2}
+  water_heater:    {default: 1.5}
+  fan:             {default: 2.1}
+  under_cabinet:   {default: 1.45}
+  outdoor_light:   {default: 2.0}
+  outdoor_outlet:  {default: 1.0}
+  ev_charger:      {default: 1.2}
+  panel:           {default: 1.5}
 
 clearances:
-  from_inside_corner: 100
-  from_frame: 150
-  switch_from_door_frame: {min: 150, max: 200, side: latch}
-  min_outlet_spacing: 600
-  free_wall_min_length: 1200
-  prefer_inner_walls: true
+  from_inside_corner: 0.25       # Voltimum kök: about 250 mm from inner corners when possible
+  from_frame: 0.15
+  switch_from_door_frame: 0.10   # Voltimum kök: 100 mm from the frame, lock side
+  min_outlet_spacing: 0.6
+  furnishable_wall_min: 1.2      # a wall section this long gets at least one outlet
+  window_outlet_from_frame: 0.2
+  hob_sink_keepout: 0.35         # no worktop outlet within this distance of the hob/sink centre
+  smoke_from_wall: 0.5           # Boverket / räddningstjänst: ceiling, ≥ 0.5 m from walls
 
-bathroom_zones:             # SS 436 40 00 § 701; confirmed values, zone 2 width to verify for walk-in showers
-  zone0_radius_no_tray: 1200
-  zone1_height: 2250
-  zone2_width: 600
+counts:
+  wall_length_per_outlet: 3.75   # Voltimum kök (SS 437 01 46 tradition): number of outlets = L / 3.75, L = wall length incl. openings
+  worktop_spacing_max: 1.0       # Voltimum kök: worktop outlets at most 1 m apart
+  ceiling_per_hall_length: 4.0
+  living_second_ceiling_m2: 25
+  smoke_m2: 60                   # Boverket: one alarm covers about 60 m²
+  ap_m2: 70
+
+outlet_below_switch:             # Voltimum kök: a single outlet immediately below the switch at the entrance door
+  rooms: [kitchen, hall, entrance]
+  height: 0.25
+
+bathroom_zones:                  # SS 436 40 00 § 701 (confirmed values; zone 2 width for walk-in showers: verify)
+  zone1_radius: 1.2
+  zone2_extra: 0.6
+  zone_height: 2.25
   ip: {zone0: IPX7, zone1: IPX4, zone2: IPX4, water_jets: IPX5}
-  no_outlets_in: [0, 1, 2]
 
 circuits:
-  general:        {protection_a: 10, curve: C, cable: "3G1.5", max_boxes: 12, max_load_w: 2300}
-  worktop:        {protection_a: 10, cable: "3G1.5", count: 2, alt: {protection_a: 16, cable: "3G2.5"}}
-  hob:            {protection_a: 16, poles: 3, cable: "5G2.5"}
-  oven:           {protection_a: 10, cable: "3G1.5"}
-  dishwasher:     {protection_a: 10, cable: "3G1.5"}
-  fridge_freezer: {protection_a: 10, cable: "3G1.5"}
-  washing_machine: {protection_a: 10, cable: "3G1.5"}
-  tumble_dryer:   {protection_a: 10, cable: "3G1.5"}
-  water_heater:   {protection_a: 10, poles: 3, cable: "5G1.5", note: "depends on the heater (1×16 A 3G2.5 also common)"}
-  heat_pump:      {protection_a: 16, poles: 3, cable: "5G2.5", note: "per manufacturer"}
-  ev_charger:     {protection_a: 16, poles: 3, cable: "5G6", rcd: "RCBO type A + 6 mA DC (in charger) or type B", confidence: confirmed_rcd}
-  sub_panel:      {protection_a: 20, poles: 3, cable: "5G10", note: "size by load and voltage drop"}
-  outdoor:        {protection_a: 10, cable: "3G1.5", rcd: RCBO}
+  general:   {prot: 10, curve: C, cable: "3G1.5", max_boxes: 12, max_load_w: 2300}
+  worktop:   {prot: 10, curve: C, cable: "3G1.5", count: 2}
+  window:    {prot: 10, curve: C, cable: "3G1.5"}
+  outdoor:   {prot: 10, curve: C, cable: "3G1.5", rcbo: true}
+  lighting_two_way_cable: "5G1.5"   # extra switched conductors between two-way switches
+  sub_panel: {prot: 20, curve: C, cable: "5G10", ground_cable: "N1XE-U 5G10"}
 
 rcd:
   max_ma: 30
-  min_rcds_general: 2
-  rcbo_for: [ev_charger, outdoor, sub_panel]
+  rcd_rating_a: 40
+  rcbo_for: [ev, outdoor, sub_panel]
 
 panel:
-  spare_modules: 0.30
+  spare_share: 0.3
   spare_circuits: 2
-  spd: type2
+  spd: true
+  modules_per_row: 12
 
 limits:
-  voltage_drop_pct: 4          # verify: SS 437 01 02 § 9 / SS 436 40 00 § 525
-  phase_imbalance_pct: 20
+  voltage_drop_pct: 4            # verify: SS 437 01 02 § 9 / SS 436 40 00 § 525
+  phase_imbalance_pct: 25
+  simultaneity: 0.7              # verify: practice factor on the summed group demand (the electrician uses SS 437 01 02 § 8)
   data_link_m: 90
 
 runs:
   box_reserve_m: 0.3
-  waste_pct: 10
-  max_bends_between_boxes: 3
-  data_power_separation_mm: 50   # verify: SS-EN 50174-2
-  roll_lengths_m: [25, 50, 100]
+  waste: 0.10
+  data_separation_m: 0.05        # verify: SS-EN 50174-2
+  ground_depth_m: 0.35           # practice on private land; utilities often 0.6
+  outbuilding_entry_m: 1.5       # extra cable per building entry (up from the ground, to the panel)
