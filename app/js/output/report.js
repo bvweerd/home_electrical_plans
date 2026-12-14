@@ -1,0 +1,70 @@
+// The complete printable report as one HTML document: drawings per floor, checks, group schedule, door
+// label, consumer unit layout, single-line diagram, cable list and the shopping list.
+import { renderSheet } from './drawing.js';
+import { scheduleRows, scheduleHTML, doorLabelHTML, cableRows, cableHTML } from './schedule.js';
+import { panelLayoutSVG, singleLineSVG } from './panel.js';
+import { bomHTML } from './bomview.js';
+import { CONSTRUCTION, WIRING } from '../core/model.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const ident = (s) => s;
+
+/** Message text with its {params} filled in (and translated). */
+export function messageText(m, t = ident) {
+  return t(m.text).replace(/\{(\w+)\}/g, (_, k) => (m.params?.[k] != null ? t(String(m.params[k])) : `{${k}}`));
+}
+
+export const REPORT_CSS = `
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#202124;margin:0;padding:16px;font-size:12px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px;border-bottom:1px solid #dadce0;padding-bottom:4px}
+.disclaimer{background:#fef7e0;border:1px solid #f9ab00;padding:8px 12px;border-radius:6px;margin:8px 0}
+table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #dadce0;padding:3px 5px;text-align:left;vertical-align:top}
+th{background:#f1f3f4}td.num{text-align:right;white-space:nowrap}tr.group th{background:#e8f0fe}
+.verify{color:#b06000;font-size:11px}.na{color:#bbb}.note{color:#5f6368}
+.msg.error{color:#c5221f}.msg.warn{color:#b06000}.msg.info{color:#1a73e8}
+.sheet svg{width:100%;height:auto;border:1px solid #dadce0;page-break-inside:avoid}
+.doorlabel{display:inline-block;vertical-align:top;margin:0 24px 8px 0}.doorlabel ol{padding-left:0;list-style:none;margin:0}
+.settings td:first-child{width:35%}
+@media print{body{padding:0}h2{page-break-before:auto}.sheet{page-break-after:always}.noprint{display:none}}
+@page{size:A4;margin:12mm}
+`;
+
+export function reportHTML(project, analysis, rules, { t = ident, date = null } = {}) {
+  const d = date ?? new Date().toISOString().slice(0, 10);
+  const s = project.settings;
+  const rows = scheduleRows(project, analysis, t);
+  const parts = [];
+  parts.push(`<h1>${esc(project.name)}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>`);
+  parts.push(`<div class="disclaimer">${esc(t('Planning basis. Fixed electrical installation work in Sweden must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). This plan was checked against the rules listed below; it does not claim compliance. The electrician decides.'))}</div>`);
+  // settings
+  const set = [
+    [t('Construction'), t(CONSTRUCTION[s.construction]?.label ?? s.construction)],
+    [t('Wiring method'), t(WIRING[s.wiring] ?? s.wiring)],
+    [t('Supply'), `${s.phases === 1 ? '1' : '3'}~, ${t('main fuse')} ${s.mainFuse} A, ${s.earthing}`],
+    [t('RCD strategy'), t(s.rcdStrategy === 'rcbo' ? 'RCBO per group' : 'Grouped RCDs (at least 2)')],
+    [t('Window outlets'), t({ switch: 'Switch at the entrance', timer: 'Timer in the consumer unit', smart: 'Smart relay', none: 'Not switched' }[s.windowControl] ?? s.windowControl)],
+    [t('Load estimate'), analysis.load ? `${analysis.load.worst} A ${t('on the busiest phase')} (${['L1', 'L2', 'L3'].map((k) => `${k} ${analysis.load.amps[k]} A`).join(', ')})` : '—'],
+  ];
+  parts.push(`<table class="settings">${set.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`);
+  // checks
+  const order = { error: 0, warn: 1, info: 2 };
+  const msgs = analysis.checks.slice().sort((a, b) => order[a.level] - order[b.level]);
+  parts.push(`<h2>${esc(t('Checks'))}</h2><ul>${msgs.map((m) => `<li class="msg ${m.level}"><b>${esc(t(m.level))}</b>: ${esc(messageText(m, t))}${m.source ? ` <span class="note">(${esc(m.source)})</span>` : ''}</li>`).join('')}</ul>`);
+  // drawings
+  parts.push(`<h2>${esc(t('Installation drawings'))}</h2>`);
+  for (const b of project.buildings) for (const f of b.floors) {
+    if (!f.rooms.length && !f.points.length) continue;
+    parts.push(`<div class="sheet">${renderSheet(project, b, f, { analysis, t, date: d })}</div>`);
+  }
+  // schedule
+  parts.push(`<h2>${esc(t('Group schedule'))} (${esc(t('gruppförteckning'))})</h2>${scheduleHTML(rows, t)}`);
+  parts.push(`<h2>${esc(t('Label for the consumer unit door'))}</h2>${doorLabelHTML(rows, t)}`);
+  for (const board of analysis.plan.boards) {
+    parts.push(`<h2>${esc(board.panel.name ?? t('Consumer unit'))}: ${esc(t('layout'))}</h2>${panelLayoutSVG(analysis.plan, board, t)}`);
+    parts.push(`<h2>${esc(board.panel.name ?? t('Consumer unit'))}: ${esc(t('single-line diagram'))}</h2>${singleLineSVG(project, analysis.plan, board, t)}`);
+  }
+  parts.push(`<h2>${esc(t('Cable list'))}</h2>${cableHTML(cableRows(analysis, t), t)}`);
+  parts.push(`<h2>${esc(t('Shopping list'))}</h2>${bomHTML(analysis.bom, rules.catalog, t)}`);
+  parts.push(`<p class="note">© ${new Date().getFullYear()} bvweerd. ${esc(t('All rights reserved.'))}</p>`);
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(project.name)}</title><style>${REPORT_CSS}</style></head><body>${parts.join('\n')}</body></html>`;
+}

@@ -313,7 +313,7 @@ function smoothRegion(label, gw, gh, id, r) {
 }
 
 /** Outer boundary of a labelled region on the grid as an orthogonal polygon (grid coordinates). */
-function traceRegion(label, gw, gh, id) {
+export function traceRegion(label, gw, gh, id) {
   const inR = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh && label[y * gw + x] === id;
   // boundary edges as directed unit edges with the region on the right (y down: clockwise)
   const next = new Map();

@@ -1,0 +1,253 @@
+// Installation drawing (installationsritning): walls, openings, rooms, fixtures, points with circuit numbers,
+// conduit runs and panels as SVG markup. The editor shows the same markup (objects carry data-id), the print
+// view puts it on an A3 sheet with legend and title block. Coordinates are metres, y down.
+import { centroid, area, bbox } from '../core/geom.js';
+import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES } from '../core/types.js';
+import { pointSymbol, LEGEND, SYMBOLS } from './symbols.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const f3 = (v) => (Math.round(v * 1000) / 1000).toString();
+const ident = (s) => s;
+
+// colours for circuit runs (repeating); readable in print and colour-blind safe enough with dash patterns
+const RUN_COLOURS = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00', '#56b4e9', '#7f3c8d', '#3a7d44', '#b8860b', '#a23b72'];
+export const runColour = (n) => RUN_COLOURS[(n - 1 + RUN_COLOURS.length) % RUN_COLOURS.length];
+
+/** Bounds of a floor in metres (walls, rooms and points), with a margin. */
+export function floorBounds(floor, margin = 1, { background = true } = {}) {
+  const pts = [
+    ...floor.walls.flatMap((w) => [w.a, w.b]),
+    ...floor.rooms.flatMap((r) => r.poly),
+    ...floor.points.map((p) => ({ x: p.x, y: p.y })),
+    ...floor.panels.map((p) => ({ x: p.x, y: p.y })),
+  ];
+  if (background && floor.background) pts.push({ x: 0, y: 0 }, { x: floor.background.w / floor.background.scale, y: floor.background.h / floor.background.scale });
+  if (!pts.length) return { x: -margin, y: -margin, w: 10 + 2 * margin, h: 8 + 2 * margin };
+  const b = bbox(pts);
+  return { x: b.x0 - margin, y: b.y0 - margin, w: b.w + 2 * margin, h: b.h + 2 * margin };
+}
+
+function wallDir(w) {
+  const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, L = Math.hypot(dx, dy) || 1;
+  return { dx: dx / L, dy: dy / L, L };
+}
+
+function openingSvg(floor, o, sel) {
+  const w = floor.walls.find((x) => x.id === o.wallId);
+  if (!w) return '';
+  const { dx, dy } = wallDir(w);
+  const nx = -dy, ny = dx;
+  const c = { x: w.a.x + dx * o.t, y: w.a.y + dy * o.t };
+  const h = o.width / 2;
+  const a = { x: c.x - dx * h, y: c.y - dy * h }, b = { x: c.x + dx * h, y: c.y + dy * h };
+  const T = w.thickness;
+  let s = `<line class="gap" x1="${f3(a.x)}" y1="${f3(a.y)}" x2="${f3(b.x)}" y2="${f3(b.y)}" stroke-width="${f3(T + 0.01)}"/>`;
+  if (o.kind === 'window') {
+    for (const k of [-0.25, 0, 0.25]) {
+      const ox = nx * T * k, oy = ny * T * k;
+      s += `<line class="win" x1="${f3(a.x + ox)}" y1="${f3(a.y + oy)}" x2="${f3(b.x + ox)}" y2="${f3(b.y + oy)}"/>`;
+    }
+  } else {
+    // door leaf and swing (swing: { hinge: 'a'|'b', side: 1|-1 }, default hinge a, side +1)
+    const hinge = o.swing?.hinge === 'b' ? b : a, other = hinge === a ? b : a;
+    const side = o.swing?.side ?? 1;
+    const off = { x: nx * side * (T / 2), y: ny * side * (T / 2) };
+    const H = { x: hinge.x + off.x, y: hinge.y + off.y };
+    const leaf = { x: H.x + nx * side * o.width, y: H.y + ny * side * o.width };
+    const O = { x: other.x + off.x, y: other.y + off.y };
+    const sweep = (hinge === a ? 1 : 0) ^ (side === 1 ? 0 : 1);
+    s += `<line class="leaf" x1="${f3(H.x)}" y1="${f3(H.y)}" x2="${f3(leaf.x)}" y2="${f3(leaf.y)}"/>`;
+    s += `<path class="swing" d="M ${f3(leaf.x)} ${f3(leaf.y)} A ${f3(o.width)} ${f3(o.width)} 0 0 ${sweep} ${f3(O.x)} ${f3(O.y)}"/>`;
+  }
+  return `<g class="opening ${o.kind}${sel ? ' selected' : ''}" data-id="${o.id}">${s}</g>`;
+}
+
+function fixtureSvg(x, t, sel) {
+  const ft = FIXTURE_TYPES[x.type] ?? { w: 0.6, d: 0.6, label: x.type };
+  const w = x.w ?? ft.w, d = x.d ?? ft.d;
+  const rot = (x.rot ?? 90) - 90;
+  let inner = `<rect x="${f3(-w / 2)}" y="${f3(-d / 2)}" width="${f3(w)}" height="${f3(d)}"/>`;
+  if (x.type === 'hob') inner += [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="0.09"/>`).join('');
+  if (x.type === 'sink') inner += `<rect x="${f3(-w / 2 + 0.08)}" y="${f3(-d / 2 + 0.08)}" width="${f3(w * 0.55)}" height="${f3(d - 0.16)}" rx="0.05"/>`;
+  if (x.type === 'shower') inner += `<line x1="${f3(-w / 2)}" y1="${f3(-d / 2)}" x2="${f3(w / 2)}" y2="${f3(d / 2)}"/><line x1="${f3(w / 2)}" y1="${f3(-d / 2)}" x2="${f3(-w / 2)}" y2="${f3(d / 2)}"/>`;
+  if (x.type === 'stairs') for (let k = 1; k < 10; k++) inner += `<line x1="${f3(-w / 2)}" y1="${f3(-d / 2 + (d * k) / 10)}" x2="${f3(w / 2)}" y2="${f3(-d / 2 + (d * k) / 10)}"/>`;
+  const big = w * d > 0.6;
+  const label = big ? `<text x="0" y="0" font-size="0.16" text-anchor="middle" dominant-baseline="central" transform="rotate(${-rot})">${esc(t(ft.label))}</text>` : '';
+  return `<g class="fixture${sel ? ' selected' : ''}" data-id="${x.id}" transform="translate(${f3(x.x)} ${f3(x.y)}) rotate(${rot})">${inner}${label}</g>`;
+}
+
+const SHORT = { washing_machine: 'TM', tumble_dryer: 'TT', dishwasher: 'DM', fridge: 'K', freezer: 'F', fridge_freezer: 'KF', oven: 'U', microwave: 'MV', hood: 'FL', water_heater: 'VVB', heat_pump: 'VP', fan: 'FL', floor_heating: 'GV', sauna: 'B', media: 'IT' };
+
+/**
+ * One floor as an SVG <g>. ctx: { analysis, layers: Set of 'background','rooms','fixtures','points','runs','data',
+ * 'labels', selected: Set of ids, t: translate function }.
+ */
+export function renderFloor(project, building, floor, ctx = {}) {
+  const t = ctx.t ?? ident;
+  const L = ctx.layers ?? new Set(['rooms', 'fixtures', 'points', 'runs', 'labels', 'background']);
+  const sel = ctx.selected ?? new Set();
+  const an = ctx.analysis;
+  const ox = building.offset?.x ?? 0, oy = building.offset?.y ?? 0;
+  const out = [];
+  if (L.has('background') && floor.background?.src) {
+    const bg = floor.background;
+    out.push(`<image class="bg" href="${esc(bg.src)}" x="${f3(bg.x ?? 0)}" y="${f3(bg.y ?? 0)}" width="${f3(bg.w / bg.scale)}" height="${f3(bg.h / bg.scale)}" opacity="${bg.opacity ?? 0.35}" preserveAspectRatio="none"/>`);
+  }
+  if (L.has('rooms')) {
+    for (const r of floor.rooms) {
+      out.push(`<polygon class="room${sel.has(r.id) ? ' selected' : ''}" data-id="${r.id}" points="${r.poly.map((p) => `${f3(p.x)},${f3(p.y)}`).join(' ')}"/>`);
+    }
+  }
+  out.push('<g class="walls">');
+  for (const w of floor.walls) {
+    out.push(`<line class="wall${w.exterior ? ' ext' : ''}${sel.has(w.id) ? ' selected' : ''}" data-id="${w.id}" x1="${f3(w.a.x)}" y1="${f3(w.a.y)}" x2="${f3(w.b.x)}" y2="${f3(w.b.y)}" stroke-width="${f3(w.thickness)}"/>`);
+  }
+  out.push('</g>');
+  for (const o of floor.openings) out.push(openingSvg(floor, o, sel.has(o.id)));
+  if (L.has('fixtures')) for (const x of floor.fixtures) out.push(fixtureSvg(x, t, sel.has(x.id)));
+  if (L.has('labels')) {
+    for (const r of floor.rooms) {
+      const c = centroid(r.poly);
+      const name = r.name ?? t(ROOM_TYPES[r.type] ?? r.type ?? '');
+      out.push(`<text class="roomlabel" x="${f3(c.x)}" y="${f3(c.y - 0.15)}" font-size="0.24" text-anchor="middle">${esc(name)}</text>`);
+      out.push(`<text class="roomarea" x="${f3(c.x)}" y="${f3(c.y + 0.2)}" font-size="0.17" text-anchor="middle">${area(r.poly).toFixed(1)} m²</text>`);
+    }
+  }
+  // runs
+  if (an && L.has('runs')) {
+    out.push('<g class="runs">');
+    for (const board of an.plan.boards) for (const c of board.circuits) {
+      const r = an.runs.circuits.get(c.key);
+      if (!r) continue;
+      const col = runColour(c.number);
+      const d = r.segments.filter((s) => s.floorId === floor.id).map((s) => 'M ' + s.path.map((p) => `${f3(p.x - ox)} ${f3(p.y - oy)}`).join(' L ')).join(' ');
+      if (d) out.push(`<path class="run" data-circuit="${esc(c.key)}" d="${d}" stroke="${col}"/>`);
+    }
+    if (L.has('data')) {
+      const d = an.runs.data.filter((x) => x.floorId === floor.id).map((x) => 'M ' + x.path.map((p) => `${f3(p.x - ox)} ${f3(p.y - oy)}`).join(' L ')).join(' ');
+      if (d) out.push(`<path class="run data" d="${d}"/>`);
+    }
+    out.push('</g>');
+  }
+  // group numbers of sub-panels get the panel's short name: "U1:3"
+  const prefix = new Map();
+  if (an) for (const bd of an.plan.boards) if (bd.panel.kind !== 'main') for (const c of bd.circuits) prefix.set(c, `${boardShort(an.plan, bd)}:`);
+  if (L.has('points')) {
+    for (const p of floor.panels) {
+      const sym = p.kind === 'media' ? 'panel_media' : p.kind === 'sub' ? 'panel_sub' : 'panel_main';
+      out.push(pointSymbol({ ...p, h: p.h ?? 1.5 }, sym, { cls: `panel${sel.has(p.id) ? ' selected' : ''}`, attrs: `data-id="${p.id}"`, label: p.kind === 'media' ? '' : esc(p.name ?? '') }));
+    }
+    for (const p of floor.points) {
+      const pt = POINT_TYPES[p.type];
+      if (!pt) continue;
+      const c = an?.plan.byPoint.get(p.id);
+      const label = c ? `${prefix.get(c) ?? ''}${c.numberLabel}` : '';
+      const q = { ...p, applianceShort: SHORT[p.appliance] ?? '' };
+      out.push(pointSymbol(q, pt.sym, {
+        label: L.has('labels') ? esc(label) : '',
+        cls: `${p.pinned ? 'pinned ' : ''}${p.origin?.startsWith('rule:') ? 'suggested ' : ''}${sel.has(p.id) ? 'selected' : ''} t-${p.type}`,
+        attrs: `data-id="${p.id}"${c ? ` style="color:${runColour(c.number)}"` : ''}`,
+      }));
+    }
+  }
+  return out.join('\n');
+}
+
+/** Short name of a board: C for the main consumer unit, U1, U2… for sub-panels. */
+export function boardShort(plan, board) {
+  if (board.panel.kind === 'main') return 'C';
+  return `U${plan.boards.filter((b) => b.panel.kind !== 'main').indexOf(board) + 1}`;
+}
+
+/** CSS for the drawing (used inline in the print sheet and by the editor). */
+export const DRAWING_CSS = `
+.room{fill:#f6f7f9;stroke:none}
+.room.selected{fill:#dbe9ff}
+.wall{stroke:#222;stroke-linecap:square}
+.wall.ext{stroke:#111}
+.wall.selected{stroke:#1a73e8}
+.gap{stroke:#fff;stroke-linecap:butt}
+.win{stroke:#222;stroke-width:0.015}
+.leaf,.swing{stroke:#555;stroke-width:0.015;fill:none}
+.opening.selected .leaf,.opening.selected .win{stroke:#1a73e8}
+.fixture rect,.fixture circle,.fixture line{fill:none;stroke:#9aa0a6;stroke-width:0.015}
+.fixture text{fill:#9aa0a6;stroke:none}
+.fixture.selected rect{stroke:#1a73e8}
+.roomlabel{fill:#333;font-weight:600}
+.roomarea{fill:#777}
+.run{fill:none;stroke-width:0.03;stroke-dasharray:0.12 0.06;opacity:0.85}
+.run.data{stroke:#5f6368;stroke-dasharray:0.04 0.06;stroke-width:0.02}
+.sym{color:#202124}
+.sym .lab{fill:currentColor;font-weight:600}
+.sym.selected{color:#1a73e8 !important}
+.sym.selected>g{stroke-width:0.04}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+`;
+
+/** Legend as SVG rows (width ~ 5 m in drawing units). */
+export function legendSvg(t = ident, x = 0, y = 0, used = null) {
+  const rows = LEGEND.filter(([k]) => !used || used.has(k));
+  return rows.map(([k, label, props], i) => {
+    const yy = y + i * 0.55;
+    return `<g transform="translate(${x} ${yy})">${pointSymbol({ x: 0.3, y: -0.2, h: k.startsWith('panel') || ['ceiling', 'ap', 'smoke'].includes(k) ? (['ceiling', 'ap', 'smoke'].includes(k) ? null : 1) : 1, angle: 90, ...props }, k)}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}</text></g>`;
+  }).join('');
+}
+
+/** Symbol keys used on a floor (for a compact legend). */
+export function usedSymbols(floors) {
+  const s = new Set();
+  for (const f of floors) {
+    for (const p of f.points) {
+      const k = POINT_TYPES[p.type]?.sym;
+      if (k) s.add(k);
+    }
+    for (const p of f.panels) s.add(p.kind === 'media' ? 'panel_media' : p.kind === 'sub' ? 'panel_sub' : 'panel_main');
+  }
+  return s;
+}
+
+/**
+ * A printable sheet (A3 landscape) for one floor: drawing scaled to fit, legend, title block, disclaimer.
+ * Returns a complete <svg> document string.
+ */
+export function renderSheet(project, building, floor, ctx = {}) {
+  const t = ctx.t ?? ident;
+  const PW = 420, PH = 297; // mm
+  const M = 10, legendW = 80, titleH = 38;
+  const areaW = PW - 2 * M - legendW - 5, areaH = PH - 2 * M - 5;
+  const b = floorBounds(floor, 0.8, { background: false });
+  const scales = [20, 25, 50, 75, 100, 150, 200, 250];
+  const mmPerM = 1000;
+  const scale = scales.find((s) => (b.w * mmPerM) / s <= areaW && (b.h * mmPerM) / s <= areaH) ?? 250;
+  const k = mmPerM / scale; // mm per metre on paper
+  const layers = new Set(ctx.layers ?? ['rooms', 'fixtures', 'points', 'labels']);
+  layers.delete('background');
+  const g = renderFloor(project, building, floor, { ...ctx, layers, selected: new Set() });
+  const used = usedSymbols([floor]);
+  const lx = PW - M - legendW;
+  const date = ctx.date ?? new Date().toISOString().slice(0, 10);
+  const title = `${esc(project.name)} · ${esc(building.name)} · ${esc(floor.name)}`;
+  const legendRows = LEGEND.filter(([key]) => used.has(key));
+  const legendScale = Math.min(10, (PH - 2 * M - titleH - 20) / Math.max(1, legendRows.length * 0.55));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}">
+<style>${DRAWING_CSS}
+.frame{fill:none;stroke:#000;stroke-width:0.5}.tb text{font-size:2.9px}.tb .big{font-size:4.2px;font-weight:700}.tb .small{font-size:2.2px;fill:#444}</style>
+<rect class="frame" x="${M}" y="${M}" width="${PW - 2 * M}" height="${PH - 2 * M}"/>
+<g transform="translate(${M + 2} ${M + 2}) scale(${k}) translate(${f3(-b.x)} ${f3(-b.y)})">${g}</g>
+<line x1="${lx - 2}" y1="${M}" x2="${lx - 2}" y2="${PH - M}" stroke="#000" stroke-width="0.3"/>
+<text x="${lx + 2}" y="${M + 7}" font-size="4.2" font-weight="700">${esc(t('Legend'))}</text>
+<g transform="translate(${lx + 2} ${M + 14}) scale(${f3(legendScale)})">${legendSvg(t, 0, 0, used)}</g>
+<g class="tb" transform="translate(${lx - 2} ${PH - M - titleH})">
+<rect x="0" y="0" width="${legendW + 2}" height="${titleH}" fill="#fff" stroke="#000" stroke-width="0.4"/>
+<text x="3" y="7" class="big" ${title.length > 34 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${title}</text>
+<text x="3" y="13">${esc(t('Installation drawing'))} (${esc(t('installationsritning'))}) · 1:${scale} (A3)</text>
+<text x="3" y="18">${esc(t('Date'))}: ${date}</text>
+<text x="3" y="23">${esc(t('Numbers at the points: group numbers.'))}</text>
+<text x="3" y="29" class="small">${esc(t('Planning basis, not a drawing for execution.'))}</text>
+<text x="3" y="32.5" class="small">${esc(t('The registered electrical installer decides.'))}</text>
+</g>
+<g transform="translate(${M + 4} ${PH - M - 6})"><rect x="0" y="0" width="${k}" height="1.5" fill="#000"/><rect x="${k}" y="0" width="${k}" height="1.5" fill="#fff" stroke="#000" stroke-width="0.2"/><text x="0" y="-1" font-size="2.6">0</text><text x="${2 * k}" y="-1" font-size="2.6" text-anchor="middle">2 m</text></g>
+</svg>`;
+}
+
+export { SYMBOLS, APPLIANCES };
