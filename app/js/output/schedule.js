@@ -88,7 +88,7 @@ export function cableRows(analysis, t = ident) {
     const r = analysis.runs.circuits.get(c.key);
     if (r) rows.push({ what: `${boardShort(analysis.plan, board)} ${c.numberLabel} ${t(c.label ?? '')}`, cable: r.cable, length: r.length, boxes: r.boxes, junctionBoxes: r.junctionBoxes });
   }
-  for (const x of analysis.runs.extraCables) rows.push({ what: t(x.kind === 'main_feed' ? 'Meter → consumer unit' : 'Two-way switch conductors'), cable: x.cable, length: x.length });
+  for (const x of analysis.runs.extraCables) rows.push({ what: t(x.kind === 'main_feed' ? 'Meter → consumer unit' : x.kind === 'switch_leg' ? 'Switch wiring' : 'Two-way switch conductors'), cable: x.cable, length: x.length });
   for (const f of analysis.runs.feeds) rows.push({ what: `${t('Ground cable to sub-panel')} (${t('trench')} ${f.trench} m, ${f.depth} m ${t('deep')})`, cable: f.ground, length: f.length });
   for (const d of analysis.runs.data) rows.push({ what: `${t('Data')} ${d.type === 'ap' ? 'AP' : d.type.toUpperCase()}${d.outbuilding ? ` (${t('outbuilding')})` : ''}`, cable: `Cat6 × ${d.ports}`, length: d.length });
   return rows;
@@ -116,6 +116,8 @@ const ROUTE = { wall: 'in the wall', ceiling: 'via the ceiling', floor: 'to anot
  * Pull list: per group every stretch of conduit from box to box, how it runs and how long it is,
  * in the order the conduit is pulled from the panel.
  */
+const SWITCH_KIND = { switch: 'Switch', switched: 'Switched line', two_way: 'Two-way' };
+
 export function pullRows(project, analysis, t = ident) {
   const names = new Map();
   for (const b of project.buildings) for (const f of b.floors) {
@@ -135,6 +137,13 @@ export function pullRows(project, analysis, t = ident) {
         from: names.get(sg.from) ?? t('Junction box'), to: names.get(sg.to) ?? '', route: t(ROUTE[sg.kind] ?? sg.kind),
         up: sg.kind === 'wall' ? '' : [sg.fromUp ? t('up at the start') : '', sg.toUp ? t('down at the end') : ''].filter(Boolean).join(', '),
         length: sg.length, cable: r.cable,
+      }));
+      // switch wiring of the group's lights
+      (r.switchSegs ?? []).forEach((sg) => rows.push({
+        key: c.key, group: `${short} ${c.numberLabel}`, label: t(c.label ?? ''), step: t(SWITCH_KIND[sg.kind]),
+        from: names.get(sg.from) ?? '', to: names.get(sg.to) ?? '', route: t('via the ceiling'),
+        up: [sg.fromUp ? t('up at the start') : '', sg.toUp ? t('down at the end') : ''].filter(Boolean).join(', '),
+        length: sg.length, cable: sg.cable,
       }));
     }
   }

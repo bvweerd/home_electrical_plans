@@ -60,7 +60,8 @@ function openingSvg(floor, o, sel) {
     const H = { x: hinge.x + off.x, y: hinge.y + off.y };
     const leaf = { x: H.x + nx * side * o.width, y: H.y + ny * side * o.width };
     const O = { x: other.x + off.x, y: other.y + off.y };
-    const sweep = (hinge === a ? 1 : 0) ^ (side === 1 ? 0 : 1);
+    // the arc is centred on the hinge: convex, the path of the door edge
+    const sweep = (hinge === a ? 0 : 1) ^ (side === 1 ? 0 : 1);
     s += `<line class="leaf" x1="${f3(H.x)}" y1="${f3(H.y)}" x2="${f3(leaf.x)}" y2="${f3(leaf.y)}"/>`;
     s += `<path class="swing" d="M ${f3(leaf.x)} ${f3(leaf.y)} A ${f3(o.width)} ${f3(o.width)} 0 0 ${sweep} ${f3(O.x)} ${f3(O.y)}"/>`;
   }
@@ -182,7 +183,8 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     const on = !ctx.focus || ctx.focus === c.key;
     if (ctx.focus && !on && ctx.print) continue;
     const segs = r.segments.filter((x) => x.floorId === floor.id);
-    if (!segs.length) continue;
+    const sws = (r.switchSegs ?? []).filter((x) => x.floorId === floor.id);
+    if (!segs.length && !sws.length) continue;
     const col = runColour(c.number);
     const k = (c.number % 5) - 2; // spread parallel arcs of different groups
     let g = '';
@@ -213,6 +215,18 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
         const mid = sg.path[Math.floor(sg.path.length / 2)];
         g += `<text class="runlen" x="${f3(mid.x - ox)}" y="${f3(mid.y - oy - 0.18)}" font-size="0.15" text-anchor="middle">${sg.length.toFixed(1)} m</text>`;
       }
+    }
+    // switch wiring: light box → switch, light → light on one switch, between the two switches of a two-way
+    // pair. Thinner, dash-dot, bent the other way than the circuit run
+    for (const sg of sws) {
+      const a = { x: sg.a.x - ox, y: sg.a.y - oy }, b = { x: sg.b.x - ox, y: sg.b.y - oy };
+      const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+      const bend = -(Math.min(0.5, 0.15 * L) + 0.05);
+      const m = { x: (a.x + b.x) / 2 - (dy / L) * bend, y: (a.y + b.y) / 2 + (dx / L) * bend };
+      g += `<path class="run sw ${sg.kind}" d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
+      if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
+      if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
+      if (ctx.focus === c.key) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.14" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m · ${esc(sg.cable)}</text>`;
     }
     // ▲: the conduit goes up from the box into the ceiling (installation layer or attic)
     for (const u of ups.values()) g += `<path class="up" d="M ${f3(u.x - 0.08)} ${f3(u.y + 0.05)} L ${f3(u.x + 0.08)} ${f3(u.y + 0.05)} L ${f3(u.x)} ${f3(u.y - 0.1)} Z"/>`;
@@ -255,6 +269,8 @@ export const DRAWING_CSS = `
 .run.inwall{stroke-linejoin:round}
 .run.ceil{stroke-dasharray:0.14 0.07}
 .run.storey{stroke-dasharray:0.04 0.06}
+.run.sw{stroke-width:0.022;stroke-dasharray:0.12 0.04 0.02 0.04}
+.run.sw.two_way{stroke-width:0.03;stroke-dasharray:0.02 0.04}
 .run.data{stroke:#5f6368;stroke-dasharray:0.04 0.06;stroke-width:0.02}
 .runs .up{stroke:none}
 .runs .jbox{stroke:none}
@@ -285,6 +301,8 @@ export function routeLegend(t = ident, x = 0, y = 0) {
     ['<path class="up" d="M 0.22 0.05 L 0.38 0.05 L 0.3 -0.1 Z" fill="#0072b2"/>', 'Up from the box into the ceiling'],
     ['<circle class="jbox" cx="0.3" cy="0" r="0.09" fill="#0072b2"/>', 'Junction box (kopplingsdosa)'],
     ['<path class="run ceil storey" d="M 0 0 L 0.6 0" stroke="#0072b2"/>', 'To another floor'],
+    ['<path class="run sw switch" d="M 0 0 Q 0.3 0.15 0.6 0" stroke="#0072b2"/>', 'Switch wiring: light → switch (3G1.5)'],
+    ['<path class="run sw two_way" d="M 0 0 Q 0.3 0.15 0.6 0" stroke="#0072b2"/>', 'Two-way switch travellers (5G1.5)'],
   ];
   return `<g class="runs">${rows.map(([sym, label], i) => `<g transform="translate(${x} ${y + i * 0.5})">${sym}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}</text></g>`).join('')}</g>`;
 }
@@ -332,7 +350,7 @@ export function renderSheet(project, building, floor, ctx = {}) {
   const date = ctx.date ?? new Date().toISOString().slice(0, 10);
   const title = `${esc(project.name)} · ${esc(building.name)} · ${esc(floor.name)}`;
   const legendRows = LEGEND.filter(([key]) => used.has(key));
-  const legendScale = Math.min(10, (PH - 2 * M - titleH - 20) / Math.max(1, legendRows.length * 0.55 + (trace ? 2.9 : 0.6)));
+  const legendScale = Math.min(10, (PH - 2 * M - titleH - 20) / Math.max(1, legendRows.length * 0.55 + (trace ? 3.9 : 0.6)));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}">
 <style>${DRAWING_CSS}
 .frame{fill:none;stroke:#000;stroke-width:0.5}.tb text{font-size:2.9px}.tb .big{font-size:4.2px;font-weight:700}.tb .small{font-size:2.2px;fill:#444}</style>

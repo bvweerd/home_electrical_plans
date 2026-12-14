@@ -58,7 +58,8 @@ circuits:
   worktop:   {prot: 10, curve: C, cable: "3G1.5", count: 2}
   window:    {prot: 10, curve: C, cable: "3G1.5"}
   outdoor:   {prot: 10, curve: C, cable: "3G1.5", rcbo: true}
-  lighting_two_way_cable: "5G1.5"   # extra switched conductors between two-way switches
+  switch_leg_cable: "3G1.5"         # light box → switch (phase, switched phase, PE); also light → light on one switch
+  lighting_two_way_cable: "5G1.5"   # travellers between the two switches of a two-way pair (trappkoppling)
   sub_panel: {prot: 20, curve: C, cable: "5G10", ground_cable: "N1XE-U 5G10"}
 
 rcd:

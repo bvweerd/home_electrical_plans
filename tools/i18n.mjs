@@ -35,7 +35,7 @@ for (const m of fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8').match
 for (const map of [POINT_TYPES, FIXTURE_TYPES, APPLIANCES, CONSTRUCTION]) for (const v of Object.values(map)) add(v.label);
 for (const v of [...Object.values(ROOM_TYPES), ...Object.values(WIRING)]) add(v);
 for (const [, l] of LEGEND) add(l);
-for (const s of ['error', 'warn', 'info', 'Lighting and outlets', 'Wet rooms', 'Window outlets', 'Outdoor', 'Worktop 1', 'Worktop 2', 'Media cabinet', 'Consumer unit', 'Ground floor', 'Upper floor', 'House', 'Garage', 'Outbuilding', 'Window outlets', 'Worktop light', 'Island', 'In the wall at box height', 'Via the ceiling (installation layer or attic)', 'Up from the box into the ceiling', 'Junction box (kopplingsdosa)', 'To another floor', 'in the wall', 'via the ceiling', 'to another floor', 'None', 'To']) add(s);
+for (const s of ['error', 'warn', 'info', 'Lighting and outlets', 'Wet rooms', 'Window outlets', 'Outdoor', 'Worktop 1', 'Worktop 2', 'Media cabinet', 'Consumer unit', 'Ground floor', 'Upper floor', 'House', 'Garage', 'Outbuilding', 'Window outlets', 'Worktop light', 'Island', 'In the wall at box height', 'Via the ceiling (installation layer or attic)', 'Up from the box into the ceiling', 'Junction box (kopplingsdosa)', 'To another floor', 'in the wall', 'via the ceiling', 'to another floor', 'None', 'To', 'Switched line', 'Switch wiring', 'Switch wiring: light → switch (3G1.5)', 'Two-way switch travellers (5G1.5)']) add(s);
 
 // explanations of the suggestion rules
 for (const e of Object.values(readYaml('rules/why.yaml'))) add(e.text);

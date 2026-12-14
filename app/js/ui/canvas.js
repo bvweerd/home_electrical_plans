@@ -14,7 +14,7 @@ export class Canvas {
   constructor(svg, store, app) {
     Object.assign(this, { svg, store, app });
     this.view = { x: 0, y: 0, k: 60 }; // screen px = (world − x) × k
-    this.layers = new Set(['background', 'rooms', 'fixtures', 'points', 'labels', 'links', 'runs']);
+    this.layers = new Set(['background', 'rooms', 'fixtures', 'points', 'labels', 'runs']);
     this.tool = 'select';
     this.toolArg = null;
     this.draft = null;     // wall polyline / calibration points
@@ -113,30 +113,34 @@ export class Canvas {
     if (el?.dataset.handle) return { handle: el.dataset.handle, wallId: el.dataset.wall };
     // symbols are thin lines: a point or panel near the cursor wins over what lies under it (room, wall),
     // so you do not have to hit the line exactly
-    const near = this.nearestPoint(e);
-    const hitId = el?.dataset.id;
-    const hitKind = hitId ? this.store.find(hitId)?.kind : null;
-    const id = (hitKind === 'points' || hitKind === 'panels') ? hitId : near ?? hitId;
+    const id = this.nearestPoint(e) ?? el?.dataset.id;
     if (!id) return null;
     const found = this.store.find(id);
     return found ? { id, ...found } : null;
   }
 
   /** The point or panel of this floor closest to the pointer, within ~14 screen px (at least 0.2 m). */
-  nearestPoint(e) {
+  nearestPoint(e) { return this.pointsNear(e)[0] ?? null; }
+
+  /** Ids of the points and panels near the pointer, nearest first (boxes above each other share a spot). */
+  pointsNear(e) {
     const f = this.store.floor;
-    if (!f || !this.layers.has('points')) return null;
+    if (!f || !this.layers.has('points')) return [];
     const p = this.toWorld(e);
     const r = Math.max(14 / this.view.k, 0.2);
-    let best = null, bd = r;
+    const hits = [];
     for (const o of [...f.points, ...f.panels]) {
       // wall symbols are drawn a little into the room from the box position: test both
       const a = (o.angle ?? 0) * Math.PI / 180;
       const c = { x: o.x + Math.cos(a) * 0.15, y: o.y + Math.sin(a) * 0.15 };
       const d = Math.min(dist(p, o), dist(p, c));
-      if (d < bd) { bd = d; best = o.id; }
+      if (d < r) hits.push({ d, id: o.id, sw: isSwitch(o.type) });
     }
-    return best;
+    hits.sort((u, v) => u.d - v.d);
+    // boxes on (almost) the same spot, like a switch above an outlet: the switch first
+    const k = hits.findIndex((h) => h.sw && h.d <= hits[0].d + 0.12);
+    if (k > 0) hits.unshift(hits.splice(k, 1)[0]);
+    return hits.map((h) => h.id);
   }
 
   down(e) {
@@ -168,12 +172,15 @@ export class Canvas {
       // Ctrl/⌘ + click: link or unlink a switch and a light (one of them selected, the other clicked)
       if ((e.ctrlKey || e.metaKey) && tg.kind === 'points' && st.selected.size === 1 && this.toggleLink([...st.selected][0], tg.id)) return;
       // rooms and walls are selected but only moved with Alt (they are the reference for everything else)
+      // a second click on a selected point picks the next symbol on the same spot (switch above an outlet)
+      const here = tg.kind === 'points' || tg.kind === 'panels' ? this.pointsNear(e) : [];
+      const cycle = !e.shiftKey && st.selected.size === 1 && st.selected.has(tg.id) && here.length > 1 && here.includes(tg.id);
       if (!st.selected.has(tg.id)) st.select(tg.id, e.shiftKey);
       else if (e.shiftKey) { st.selected.delete(tg.id); st.emit('select'); return; }
       const movable = (k) => ['points', 'panels', 'fixtures', 'openings'].includes(k) || e.altKey;
       if (movable(tg.kind)) {
         st.beginGesture();
-        this.drag = { move: true, last: p, start: p, primary: tg.id, moved: false };
+        this.drag = { move: true, last: p, start: p, primary: tg.id, moved: false, cycle: cycle ? here[(here.indexOf(tg.id) + 1) % here.length] : null };
         this.svg.setPointerCapture(e.pointerId);
       }
       return;
@@ -282,7 +289,9 @@ export class Canvas {
   card(e) {
     this.cardEl ??= Object.assign(document.body.appendChild(document.createElement('div')), { className: 'hovercard', hidden: true });
     const el = this.cardEl;
-    const id = e && this.tool === 'select' && !this.drag ? this.nearestPoint(e) : null;
+    const near = e && this.tool === 'select' && !this.drag ? this.pointsNear(e) : [];
+    const id = near[0] ?? null;
+    this.svg.classList.toggle('over-point', !!id);
     if (!id) { el.hidden = true; return; }
     const fd = this.store.find(id), o = fd.obj, f = fd.floor;
     const room = f.rooms.find((r) => r.id === o.roomId);
@@ -296,7 +305,7 @@ export class Canvas {
       isSwitch(o.type) ? `${t('Controls')}: ${(o.controls ?? []).length}` : '',
     ].filter(Boolean);
     const h = (s) => String(s).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
-    el.innerHTML = `<b>${h(label)}</b><div class="muted">${lines.map(h).join(' · ')}</div>${why ? `<div>${h(t(why.text))}</div>` : ''}`;
+    el.innerHTML = `<b>${h(label)}</b><div class="muted">${lines.map(h).join(' · ')}</div>${why ? `<div>${h(t(why.text))}</div>` : ''}${near.length > 1 ? `<div class="muted">${h(t('More symbols here: click again to select the next.'))}</div>` : ''}`;
     el.hidden = false;
     const x = Math.min(e.clientX + 16, innerWidth - el.offsetWidth - 8), y = Math.min(e.clientY + 16, innerHeight - el.offsetHeight - 8);
     el.style.left = `${x}px`; el.style.top = `${y}px`;
@@ -352,6 +361,7 @@ export class Canvas {
     const st = this.store;
     if (this.drag?.pan) this.svg.classList.remove('panning');
     if (this.drag?.move || this.drag?.handle) st.endGesture();
+    if (this.drag?.move && !this.drag.moved && this.drag.cycle) st.select(this.drag.cycle);
     if (this.draft?.rect) {
       const { a, c } = this.draft.rect;
       this.draft = null;

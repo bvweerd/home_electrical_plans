@@ -547,5 +547,10 @@
  "Wi-Fi access point in the ceiling, powered over the network cable (PoE).": "Wi-Fi-accesspunkt i taket, strömmatad via nätverkskabeln (PoE).",
  "Window outlet: a switched outlet beside the window for a window lamp; all of them on one control.": "Fönsteruttag: ett styrt uttag bredvid fönstret för en fönsterlampa; alla på samma styrning.",
  "Linked: the switch controls this light.": "Kopplad: strömbrytaren styr den här lampan.",
- "Unlinked.": "Bortkopplad."
+ "Unlinked.": "Bortkopplad.",
+ "Switch wiring": "Brytarledning",
+ "Switch wiring: light → switch (3G1.5)": "Brytarledning: lampa → strömbrytare (3G1,5)",
+ "Switched line": "Styrd fas",
+ "Two-way switch travellers (5G1.5)": "Trappkoppling mellan brytarna (5G1,5)",
+ "More symbols here: click again to select the next.": "Fler symboler här: klicka igen för att markera nästa."
 }

@@ -152,15 +152,9 @@ export function computeRuns(project, plan, rules) {
       const junctions = s.wiring === 'junction' ? segs.filter((x) => x.fromJunction).map((x) => ({ id: x.from, x: x.a.x, y: x.a.y, floorId: x.floorId })).filter((j, i, all) => all.findIndex((k) => k.id === j.id) === i) : [];
       circuits.set(c.key, { key: c.key, cable: c.cable, length: Math.ceil(total * 10) / 10, boxes, junctionBoxes: jb, segments: segs, junctions, rawLength: length, farthest });
       c.length = circuits.get(c.key).length;
-      // two-way switches: extra switched conductors between the pair
-      for (const it of items.filter((x) => x.o.type === 'switch2' && x.o.partner && x.o.id < x.o.partner)) {
-        const q = where.get(it.o.partner);
-        if (!q) continue;
-        const L = routeLength(it.P, pos(project, q.b, q.f, q.o)) * (1 + R.waste);
-        extraCables.push({ kind: 'two_way', cable: rules.placement.circuits.lighting_two_way_cable, length: Math.ceil(L * 10) / 10, circuit: c.key });
-      }
     }
   }
+  switchWiring(project, plan, rules, where, circuits, extraCables);
   // feeds to sub-panels: ground cable + trench
   const feeds = [];
   for (const board of plan.boards.filter((b) => b.fedBy)) {
@@ -204,6 +198,69 @@ export function computeRuns(project, plan, rules) {
   for (const r of circuits.values()) addT(r.cable, r.length);
   for (const x of extraCables) addT(x.cable, x.length);
   return { circuits, extraCables, feeds, data, totals };
+}
+
+/**
+ * Switch wiring (switch legs). Swedish practice with pre-wired conduit: the circuit reaches the light's ceiling
+ * box; from there a conduit goes down to the switch (switch_leg_cable: phase, switched phase, PE). Other lights
+ * on the same switch get the switched phase from the first light ('switched'). A two-way pair (trappkoppling):
+ * the leg goes to the nearer switch, the travellers run between the two switches (lighting_two_way_cable).
+ * Two-way switches are a pair when one names the other as partner, or when both control the same light.
+ * Adds r.switchSegs to the run of the light's circuit, and the lengths to extraCables.
+ */
+function switchWiring(project, plan, rules, where, circuits, extraCables) {
+  const R = rules.placement.runs, C = rules.placement.circuits;
+  const legCable = C.switch_leg_cable ?? '3G1.5', twoWayCable = C.lighting_two_way_cable ?? '5G1.5';
+  const P = (x) => pos(project, x.b, x.f, x.o);
+  const switches = [...where.values()].filter((x) => ['switch', 'switch2', 'dimmer'].includes(x.o.type) && x.o.controls?.length);
+  const done = new Set();
+  const add = (key, kind, a, b, x, cable) => {
+    const run = circuits.get(key);
+    if (!run) return;
+    const A = P(a), B = P(b);
+    const d = routeLength(A, B);
+    const sg = {
+      kind, cable, length: Math.round(d * 100) / 100, from: a.o.id, to: b.o.id,
+      fromUp: !A.ceiling, toUp: !B.ceiling, a: { x: A.x, y: A.y }, b: { x: B.x, y: B.y },
+      path: lpath(A, B), floorId: x.f.id, buildingId: x.b.id,
+    };
+    (run.switchSegs ??= []).push(sg);
+    extraCables.push({ kind: kind === 'two_way' ? 'two_way' : 'switch_leg', cable, length: Math.ceil((d + 2 * R.box_reserve_m) * (1 + R.waste) * 10) / 10, circuit: key });
+  };
+  for (const sw of switches) {
+    if (done.has(sw.o.id)) continue;
+    done.add(sw.o.id);
+    const targets = sw.o.controls.map((id) => where.get(id)).filter((x) => x && plan.byPoint.get(x.o.id));
+    if (!targets.length) continue;
+    // the partner of a two-way switch
+    let mate = null;
+    if (sw.o.type === 'switch2') {
+      mate = where.get(sw.o.partner) ?? switches.find((y) => y !== sw && y.o.type === 'switch2' && !done.has(y.o.id) && y.o.controls.some((id) => sw.o.controls.includes(id))) ?? null;
+      if (mate) done.add(mate.o.id);
+    }
+    // the light nearest to the (nearer) switch takes the leg
+    const S = P(sw);
+    targets.sort((u, v) => routeLength(S, P(u)) - routeLength(S, P(v)));
+    let first = targets[0];
+    let near = sw, far = mate;
+    if (mate && routeLength(P(mate), P(first)) < routeLength(S, P(first))) [near, far] = [mate, sw];
+    const key = plan.byPoint.get(first.o.id).key;
+    add(key, 'switch', first, near, first, legCable);
+    if (far) add(key, 'two_way', near, far, near, twoWayCable);
+    // the other lights: switched phase from light to light, nearest first. A group that is switched as a
+    // whole (window outlets) carries the switched phase in its own conduit: no extra line between its boxes.
+    const ids = new Set(sw.o.controls);
+    const whole = (c) => c.points.every((id) => ids.has(id));
+    let cur = first;
+    const left = targets.slice(1).filter((x) => !(whole(plan.byPoint.get(x.o.id)) && plan.byPoint.get(x.o.id) === plan.byPoint.get(first.o.id)));
+    while (left.length) {
+      const C0 = P(cur);
+      left.sort((u, v) => routeLength(C0, P(u)) - routeLength(C0, P(v)));
+      const nx = left.shift();
+      add(plan.byPoint.get(nx.o.id).key, 'switched', cur, nx, cur, legCable);
+      cur = nx;
+    }
+  }
 }
 
 /**

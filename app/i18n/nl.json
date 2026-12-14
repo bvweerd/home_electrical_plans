@@ -547,5 +547,10 @@
  "Wi-Fi access point in the ceiling, powered over the network cable (PoE).": "Wifi-accesspoint in het plafond, gevoed via de netwerkkabel (PoE).",
  "Window outlet: a switched outlet beside the window for a window lamp; all of them on one control.": "Raamcontactdoos: een geschakelde contactdoos naast het raam voor een vensterbanklamp; allemaal op één bediening.",
  "Linked: the switch controls this light.": "Gekoppeld: de schakelaar schakelt deze lamp.",
- "Unlinked.": "Losgekoppeld."
+ "Unlinked.": "Losgekoppeld.",
+ "Switch wiring": "Schakeldraad",
+ "Switch wiring: light → switch (3G1.5)": "Schakeldraad: lamp → schakelaar (3G1,5)",
+ "Switched line": "Geschakelde fase",
+ "Two-way switch travellers (5G1.5)": "Hotelschakeling tussen de schakelaars (5G1,5)",
+ "More symbols here: click again to select the next.": "Meer symbolen hier: klik nogmaals om de volgende te selecteren."
 }
