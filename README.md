@@ -12,8 +12,11 @@ From the result it produces:
 - a shopping list (BOM) priced at Swedish DIY stores (Bauhaus, Byggmax, Hornbach, Jula, Kjell),
 - a checklist for the registered electrician (*elinstallationsföretag*).
 
-> **Status:** planning phase. Nothing is implemented yet; this repository holds the plan, the research on Swedish
-> standards and the starting catalogue.
+**Open the app:** <https://bvweerd.github.io/home_electrical_plans/app/> (runs in your browser; your project stays
+in your browser unless you save or share it).
+
+> **Status:** all phases of [the plan](docs/plan.md#9-phases) are built. Prices are indicative and values marked
+> `verify: true` still need checking against the paid standards.
 
 > **Legal note:** in Sweden, fixed electrical installation work must be done by a registered electrical
 > installation company (Elsäkerhetslagen 2016:732). This app is a *planning* tool: it helps you prepare a plan, a
@@ -23,7 +26,8 @@ From the result it produces:
 ## Documentation
 
 - [CLAUDE.md](CLAUDE.md): working agreements for this repo
-- [docs/plan.md](docs/plan.md): what the app does, architecture, data model, phases
+- [docs/plan.md](docs/plan.md): what the app does, data model, phases
+- [docs/architecture.md](docs/architecture.md): layers, data flow and the test tools
 - [docs/swedish-standards.md](docs/swedish-standards.md): summary of the Swedish rules and standards, with sources
 - [docs/suggestion-rules.md](docs/suggestion-rules.md): the default rules the suggestion engine uses
 - [docs/example-floorplan.md](docs/example-floorplan.md): a worked example on a real floor plan
@@ -31,8 +35,26 @@ From the result it produces:
 - [catalog/](catalog/): starting catalogue of materials with Swedish store prices (indicative)
 - [rules/](rules/): room types, placement heights and circuit defaults used by the suggestion engine
 
-## Running locally (once the app exists)
+## Running locally
 
 ```bash
-python3 -m http.server 8000     # in the repo root, then open http://localhost:8000/app/
+python3 -m http.server 8000
 ```
+
+Run it in the repo root, then open <http://localhost:8000/app/>.
+
+## Checks
+
+```bash
+npm install
+```
+
+```bash
+npm run check && npm run snapshot && npm run detect && npm run i18n && npm run ui
+```
+
+See [docs/architecture.md](docs/architecture.md#tools) for what each one checks.
+
+## License
+
+All rights reserved; see [LICENSE](LICENSE).

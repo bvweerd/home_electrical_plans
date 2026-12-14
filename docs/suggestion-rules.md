@@ -78,3 +78,35 @@ cable each).
 - Data: separate 20 mm conduit per outlet (or 25 mm for 2 cables) straight to the media cabinet; keep ≥ 50 mm from
   power runs where parallel (verify against SS-EN 50174-2).
 - Length = route + drops + 0.3 m per box + 10 % waste, rounded up to rolls (25/50/100 m).
+
+## 6. How the engine handles awkward rooms
+
+Found while running the engine over hundreds of generated houses (`npm run check`); all 🟡 engine choices.
+
+- **Worktop outlets** go on the worktop wall; when window, sink, hob and fridge leave no free stretch, the engine
+  puts them on the side wall at the worktop corner (`outlet.worktop_side`).
+- **Switches** sit on the latch side of the door; when the door is tight in a corner, the engine uses the wall
+  around the corner. For wet rooms the switch may go outside the door, but only when no place inside is free.
+- **Room edges** are split where walls meet, so every edge has one wall and one neighbour (needed to find the door
+  side of each room).
+- **Bathroom zones** only count showers and baths in the same room; a zone does not reach through a wall.
+- **Voltage drop** uses the distance to the farthest point of the circuit at the circuit's rated current, halved
+  when the load is spread over several points.
+- **Load estimate** multiplies the summed group demand by a simultaneity factor of 0.7 (verify; the electrician
+  calculates the real demand per SS 437 01 02 § 8).
+
+## 7. Construction and wiring method
+
+Set per project (Settings); they change the boxes and cables in the shopping list, not the points.
+
+| Construction | Boxes | Cables |
+|---|---|---|
+| Timber frame (*regelstomme*) | hollow-wall boxes; airtight boxes in exterior walls (vapour barrier) | förtrådat rör |
+| Masonry / aerated concrete | flush boxes, chased | förtrådat rör in chases |
+| Concrete | cast-in boxes | förtrådat rör cast in |
+| Surface-mounted (renovation) | surface boxes | EKK cable in cable channel |
+
+| Wiring | What it means | Effect |
+|---|---|---|
+| Loop (*genomgående*) | the cable runs box to box; connections in the device boxes | deeper boxes, connectors per box |
+| Junction box (*kopplingsdosa*) | one junction box per room in the ceiling, a drop to every point | one junction box per room, more cable |

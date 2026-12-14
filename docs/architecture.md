@@ -1,0 +1,56 @@
+# Architecture
+
+Plain ES modules, no build step, no framework. The app is served as static files (GitHub Pages) from `app/`;
+libraries come in through an import map (`app/vendor/js-yaml.mjs` vendored; pdf.js and Tesseract.js lazy-loaded
+from jsDelivr only when a PDF or OCR is needed).
+
+## Layers
+
+```
+core  →  import ┐
+      →  suggest ┴→  analysis  →  output  →  ui
+```
+
+| Layer | Folder | Does | May import |
+|---|---|---|---|
+| core | `app/js/core/` | geometry (`geom.js`), the project model and settings (`model.js`), bathroom zones (`zones.js`), JSDoc types (`types.js`) | – |
+| import | `app/js/import/` | floor plan image → walls, openings, rooms, scale (`detect.js`); click-to-room (`rooms.js`); detection + labels → floor (`plan.js`); generated houses for tests and templates (`generate.js`) | core |
+| suggest | `app/js/suggest/` | rooms → furniture guesses (`furnish.js`), room edges with walls and neighbours (`roomgeo.js`), points, switches, window outlets (`points.js`), panel position and the whole run (`index.js`) | core |
+| analysis | `app/js/analysis/` | circuits and the consumer unit (`circuits.js`), conduit and data runs (`runs.js`), load and main fuse (`load.js`), rule checks (`checks.js`), material count and pricing (`bom.js`); `index.js` runs them in order | core, import, suggest |
+| output | `app/js/output/` | SVG symbols, drawings and A3 sheets, group schedule and CSV, panel layout and single-line, shopping list, printable report — all as strings | all lower layers |
+| ui | `app/js/ui/` | the editor: store (undo, autosave, share links), canvas, tools, side panels, dialogs, file import, i18n | everything |
+
+`import` and `suggest` are siblings and must not import each other. Everything below `ui` runs without the DOM, so
+Node can run the whole pipeline (`tools/check.mjs`). `npm run layers` enforces the table and rejects cycles.
+
+## Data flow
+
+```
+project JSON ──suggestProject(project, rules)──▶ project with points and panels (pinned objects kept)
+            ──analyse(project, rules)──▶ { plan, runs, load, checks, bom }
+                                           │
+                     output/*  ◀───────────┘  drawings, schedule, panel, BOM, report
+```
+
+- `rules = { rooms, placement, catalog }`, loaded from `rules/*.yaml` and `catalog/*.yaml`.
+- Every suggested object has `origin: 'rule:<id>'`; a user edit sets `pinned: true` and survives a new run.
+- Checks never change the project; they return messages with a rule id and a source.
+- Outputs get a translation function `t` injected; they never touch the DOM.
+
+## Data
+
+- `rules/room_types.yaml`: per room type what it needs (counts, lighting, data, special points).
+- `rules/placement.yaml`: heights, distances, bathroom zones, circuit limits, voltage drop, simultaneity.
+- `catalog/materials_se.yaml`: items with packs and prices per store, each with a source and a date; unverified
+  values carry `verify: true`.
+
+## Tools
+
+| Script | What it checks |
+|---|---|
+| `npm run check` | 300 generated houses with random settings plus the example: no exceptions, no rule errors with default settings, every point on a circuit, only catalogue items, pinned edits kept, stable re-runs; then the layers |
+| `npm run snapshot` | summaries of the example and six houses against `tools/snapshots/` (`-- --update` to accept a change) |
+| `npm run detect` | generated houses drawn as images in varied styles (scale, wall thickness, windows, door arcs, furniture, dimension lines, text); the detection must find the rooms back |
+| `npm run example` | re-imports `docs/img/example-floorplan.png` (`-- --write` updates `app/examples/example.json`) |
+| `npm run i18n` | every UI text has a Swedish and a Dutch translation |
+| `npm run ui` | Playwright smoke test of the editor in English, Swedish and Dutch; fails on console errors |

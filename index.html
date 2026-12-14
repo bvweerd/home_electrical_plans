@@ -26,16 +26,19 @@
   ul.docs li { padding: 10px 0; border-bottom: 1px solid var(--line); }
   a { color: var(--accent); }
   .note { border-left: 4px solid var(--accent); background: #fff; padding: 12px 16px; border-radius: 0 8px 8px 0; color: var(--muted); }
+  a.open { display: inline-block; background: var(--accent); color: #fff; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; margin-bottom: 24px; }
   footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
 </style>
 </head>
 <body>
 <main>
-  <span class="status">Planning phase – the app is not built yet</span>
+  <span class="status">Planning basis – check everything with your electrician</span>
   <h1>Home Electrical Plans</h1>
   <p class="lead">Plan the electrical installation of a Swedish house from a floor plan. Upload a drawing, let the app
     suggest outlets, switches, window outlets, ceiling points, Ethernet, the consumer unit and conduit runs the Swedish
     way, adjust everything, and get drawings, a group schedule and a priced shopping list from Swedish DIY stores.</p>
+
+  <p><a class="open" href="app/">Open the app →</a></p>
 
   <div class="grid">
     <div class="card"><h3>Suggest</h3><p>Room-by-room rules from SS 437 01 02 and Swedish practice: window outlets, 3 outlets in the entrance, worktop outlets, bathroom zones.</p></div>
@@ -44,7 +47,7 @@
     <div class="card"><h3>Shopping list</h3><p>Förtrådat rör, boxes, outlets, Cat6 and breakers, rounded to rolls and packs, priced at Bauhaus, Byggmax, Hornbach, Jula and Kjell.</p></div>
   </div>
 
-  <h2>How it will work</h2>
+  <h2>How it works</h2>
   <ol class="flow">
     <li>Upload a floor plan (image or PDF, with or without dimensions), or draw one.</li>
     <li>Calibrate the scale on a known dimension, such as a door.</li>
@@ -62,7 +65,8 @@
 
   <h2>Documentation</h2>
   <ul class="docs">
-    <li><a href="https://github.com/bvweerd/home_electrical_plans/blob/main/docs/plan.md">Plan</a> – features, architecture, data model, phases</li>
+    <li><a href="https://github.com/bvweerd/home_electrical_plans/blob/main/docs/plan.md">Plan</a> – features, data model, phases</li>
+    <li><a href="https://github.com/bvweerd/home_electrical_plans/blob/main/docs/architecture.md">Architecture</a> – layers, data flow, test tools</li>
     <li><a href="https://github.com/bvweerd/home_electrical_plans/blob/main/docs/swedish-standards.md">Swedish standards</a> – SS 436 40 00, SS 437 01 02, bathroom zones, EV charging, Ethernet, with sources</li>
     <li><a href="https://github.com/bvweerd/home_electrical_plans/blob/main/docs/suggestion-rules.md">Suggestion rules</a> – default counts, heights, circuits and runs</li>
     <li><a href="https://github.com/bvweerd/home_electrical_plans/blob/main/docs/glossary.md">Glossary</a> – English, Swedish and Dutch terms</li>
@@ -73,7 +77,7 @@
     (Elsäkerhetslagen 2016:732). This app produces a planning basis to discuss with your electrician and to prepare your
     own allowed work. Check what you may do yourself with Elsäkerhetsverket's <a href="https://www.elsakerhetsverket.se">Koppla säkert</a> tool.</p>
 
-  <footer>© 2026 bvweerd · <a href="https://github.com/bvweerd/home_electrical_plans">Source on GitHub</a></footer>
+  <footer>© 2026 bvweerd · All rights reserved · <a href="https://github.com/bvweerd/home_electrical_plans">Source on GitHub</a></footer>
 </main>
 </body>
 </html>

@@ -151,29 +151,32 @@ home_electrical_plans/
 │   └── js/
 │       ├── core/            ← geometry, units, model (project JSON, ids, pinning), catalogue + rules loader
 │       ├── import/          ← image/PDF background, calibration, wall detection, OCR
-│       ├── suggest/         ← rooms → requirements → points, switches, window outlets, panel, circuits, runs
-│       ├── analysis/        ← checks, load calculation, voltage drop, lengths, BOM
+│       ├── suggest/         ← rooms → requirements → points, switches, window outlets, panel position
+│       ├── analysis/        ← circuits, runs, checks, load calculation, voltage drop, lengths, BOM
 │       ├── output/          ← symbols (IEC 60617), installation drawing, single-line, group schedule, panel, BOM
 │       └── ui/              ← editor, tools, panels, i18n
 ├── catalog/                 ← materials_se.yaml (items, packs, prices, sources per store)
 ├── rules/                   ← room_types.yaml, placement.yaml, circuits.yaml (defaults with source + confidence)
 ├── docs/                    ← plan, standards, suggestion rules, example, glossary
-└── tools/                   ← check, snapshot, review (Node)
+└── tools/                   ← check, layers, snapshot, detect, i18n, ui (Node); see architecture.md
 ```
 
 ## 9. Phases
 
 | Phase | Content | Done when |
 |---|---|---|
-| **0 Research and plan** | This document, standards summary, rules, example, starting catalogue, Pages | ✅ this commit |
-| **1 Editor + model** | Project JSON, background image + calibration, draw walls/openings/rooms, place points by hand, save/load | The example plan can be traced and points placed by hand |
-| **2 Suggestions** | Room requirements, point placement, window outlets, switches, wet zones, kitchen, panel position | One click gives a sensible plan for the example; all rules from `rules/` |
-| **3 Circuits and runs** | Circuits, RCD/phase split, routing, lengths, checks | Group schedule and cable list for the example |
-| **4 Outputs** | Installation drawing with symbols, single-line, panel layout, BOM per store, PDF | A plan set you can hand to an electrician |
-| **5 Import automation** | Wall detection, door/window detection, OCR of room names and appliances | The example plan imports with ≤ 5 manual corrections |
-| **6 Site** | Outbuildings, sub-panels, ground cables, EV charger, outdoor lighting, load calculation and main fuse | Garage with sub-panel and charger in the plan |
-| **7 Ethernet and smart home** | Data outlets, APs, media cabinet, patch panel; optional KNX/smart relays for window outlets | Data drawing + BOM |
-| **8 Translations** | Swedish and Dutch UI | `?lang=sv`, `?lang=nl` |
+| **0 Research and plan** | This document, standards summary, rules, example, starting catalogue, Pages | ✅ |
+| **1 Editor + model** | Project JSON, background image + calibration, draw walls/openings/rooms, place points by hand, save/load | ✅ undo/redo, autosave, share link, templates |
+| **2 Suggestions** | Room requirements, point placement, window outlets, switches, wet zones, kitchen, panel position | ✅ checked on 300 generated houses (`npm run check`) |
+| **3 Circuits and runs** | Circuits, RCD/phase split, routing, lengths, checks | ✅ group schedule, cable list, voltage drop, load and main fuse |
+| **4 Outputs** | Installation drawing with symbols, single-line, panel layout, BOM per store, PDF | ✅ A3 sheets and a report via the browser's print to PDF; CSV exports |
+| **5 Import automation** | Wall detection, door/window detection, OCR of room names and appliances | ✅ the example imports with 13 walls, 7 rooms, 6 of 7 named; 39 of 40 synthetic plans (`npm run detect`) |
+| **6 Site** | Outbuildings, sub-panels, ground cables, EV charger, outdoor lighting, load calculation and main fuse | ✅ |
+| **7 Ethernet and smart home** | Data outlets, APs, media cabinet, patch panel; optional KNX/smart relays for window outlets | ✅ data runs and BOM; window outlets by switch, timer or smart relay (no KNX) |
+| **8 Translations** | Swedish and Dutch UI | ✅ `?lang=sv`, `?lang=nl` (`npm run i18n`) |
+
+Still open: JSDoc type checking with `tsc` (`npm run types`), CI on GitHub Actions, direct PDF export (jsPDF), and
+verifying the values marked `verify: true` against the paid standards.
 
 ## 10. Risks
 

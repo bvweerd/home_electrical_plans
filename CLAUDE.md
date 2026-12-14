@@ -36,6 +36,8 @@ and `docs/`: `plan.md` (architecture, phases), `swedish-standards.md` (rules and
 
 ## Before every commit
 
-Once the code exists: `npm run check` (generated plans × random settings: no exceptions, no rule errors on the
-defaults), `npm run snapshot` (outputs unchanged unless intended), `npm run types`. A deliberate change of output
-gets its own snapshot commit.
+`npm run check` (generated plans × random settings: no exceptions, no rule errors on the defaults; then the
+layers), `npm run snapshot` (outputs unchanged unless intended). After changes to the import: `npm run detect` and
+`npm run example`. After UI changes: `npm run i18n` and `npm run ui`. `npm run types` (JSDoc + `tsc`) is planned
+but not set up yet. A deliberate change of output gets its own snapshot commit. Layers and tools:
+`docs/architecture.md`.
