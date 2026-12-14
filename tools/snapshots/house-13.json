@@ -1,0 +1,96 @@
+{
+ "rooms": [
+  "House/Ground floor/wc: ceiling×1 fixed×1 outlet×1 switch×1 wall_light×1",
+  "House/Ground floor/laundry: appliance×2 ceiling×1 fixed×1 outlet×1 switch2×2",
+  "House/Ground floor/hall: ap×1 ceiling×1 outlet×3 smoke×1 switch2×2",
+  "House/Ground floor/kitchen: appliance×2 ceiling×1 data×1 fixed×1 hob×1 outlet×3 switch×1 switch2×2 under_cabinet×1 worktop_outlet×4",
+  "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 switch×1 window_outlet×1",
+  "House/Ground floor/entrance: ceiling×1 meter×1 outdoor_light×1 outdoor_outlet×1 outlet×3 smoke×1 switch×2 switch2×2",
+  "House/Ground floor/living: ap×1 ceiling×1 data×1 outdoor_light×1 outdoor_outlet×1 outlet×3 switch×1 switch2×2 window_outlet×1",
+  "House/Upper floor/storage: ceiling×1 outlet×3 switch×1",
+  "House/Upper floor/bathroom: ceiling×1 fixed×1 outlet×1 switch×1 wall_light×1",
+  "House/Upper floor/bedroom: ceiling×1 data×1 outlet×5 switch×1 window_outlet×1",
+  "House/Upper floor/hall: ap×1 ceiling×1 outlet×3 smoke×1 switch2×2 window_outlet×1",
+  "House/Upper floor/bedroom: ceiling×1 data×1 outlet×4 switch×1 window_outlet×2",
+  "House/Upper floor/bedroom: ceiling×1 data×1 outlet×5 smoke×1 switch×1 window_outlet×2"
+ ],
+ "panels": [
+  "House/main@laundry",
+  "House/media@laundry"
+ ],
+ "schedule": [
+  "C 1–3 C16 3P JFB1 L1-L3 5G2.5 10m 1p Hob | kitchen",
+  "C 4 C10 1P JFB2 L1 3G1.5 5.7m 1p Tumble dryer | laundry",
+  "C 5 C10 1P JFB2 L3 3G1.5 10.4m 1p Fridge/freezer | kitchen",
+  "C 6 C10 1P JFB2 L3 3G1.5 47.6m 12p Lighting and outlets | bedroom, storage",
+  "C 7 C10 1P JFB2 L1 3G1.5 30m 9p Lighting and outlets | kitchen",
+  "C 8 C10 1P JFB2 L1 3G1.5 24.4m 8p Lighting and outlets | entrance",
+  "C 9 C10 1P JFB2 L2 3G1.5 25.6m 7p Lighting and outlets | living",
+  "C 10 C10 1P JFB2 L2 3G1.5 30.3m 10p Wet rooms | laundry, wc",
+  "C 11 C10 1P JFB2 L2 3G1.5 62.9m 8p Window outlets | bedroom, living, hall",
+  "C 12 C10 1P JFB2 L2 3G1.5 11m 2p Worktop 1 | kitchen",
+  "C 13 C10 1P JFB3 L2 3G1.5 11m 1p Dishwasher | kitchen",
+  "C 14 C10 1P JFB3 L3 3G1.5 5.1m 1p Washing machine | laundry",
+  "C 15 C10 1P JFB3 L1 3G1.5 4.2m 1p Media cabinet | ",
+  "C 16 C10 1P JFB3 L1 3G1.5 45.9m 12p Lighting and outlets | hall, bedroom",
+  "C 17 C10 1P JFB3 L2 3G1.5 33.3m 7p Lighting and outlets | bedroom",
+  "C 18 C10 1P JFB3 L3 3G1.5 33.1m 6p Lighting and outlets | bedroom",
+  "C 19 C10 1P JFB3 L3 3G1.5 23.9m 6p Lighting and outlets | hall",
+  "C 20 C10 1P JFB3 L3 3G1.5 23.8m 5p Wet rooms | bathroom",
+  "C 21 C10 1P JFB3 L1 3G1.5 11.6m 2p Worktop 2 | kitchen",
+  "C 22 C10 1P RCBO L3 3G1.5 26.5m 4p Outdoor | entrance, living"
+ ],
+ "boards": [
+  "main 72 modules, 3 RCD"
+ ],
+ "load": "11.1 A worst, 2 % imbalance",
+ "checks": [
+  "info legal",
+  "info zone_ip"
+ ],
+ "bom": [
+  "consumer_unit 1",
+  "mcb_1p_c10 18",
+  "mcb_3p_c16 1",
+  "rcbo_1pn_10a 1",
+  "rcd_4p_40a_30ma 3",
+  "spd_type2 1",
+  "cable_ekk_5g10 14",
+  "pre_wired_conduit_16_3g15 467",
+  "pre_wired_conduit_16_5g15 26",
+  "pre_wired_conduit_20_5g25 10",
+  "box_airtight 33",
+  "box_ceiling 16",
+  "box_hollow_wall 61",
+  "connectors 7",
+  "box_surface 2",
+  "dcl_outlet 13",
+  "connection_box 5",
+  "outlet_double_earthed 49",
+  "outlet_outdoor_ip44 2",
+  "outlet_single_earthed 8",
+  "frame_3gang 1",
+  "switch_1way 11",
+  "switch_2way 12",
+  "cable_cat6 188",
+  "data_outlet_2rj45 6",
+  "conduit_empty_20 109",
+  "media_cabinet 1",
+  "poe_switch 1",
+  "patch_panel 2",
+  "smoke_alarm 4"
+ ],
+ "totals": {
+  "bauhaus": "14751 kr + 17 unpriced",
+  "hornbach": "13500 kr + 7 unpriced",
+  "byggmax": "0 kr + 0 unpriced",
+  "jula": "0 kr + 1 unpriced",
+  "kjell": "1398 kr + 4 unpriced"
+ },
+ "cables": {
+  "5G2.5": 10,
+  "3G1.5": 466.3,
+  "5G1.5": 25.9,
+  "5G10": 13.4
+ }
+}

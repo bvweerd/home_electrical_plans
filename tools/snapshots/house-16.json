@@ -1,0 +1,87 @@
+{
+ "rooms": [
+  "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 switch×1 window_outlet×1",
+  "House/Ground floor/living: ceiling×1 data×1 outlet×4 switch×1 window_outlet×2",
+  "House/Ground floor/hall: ap×1 ceiling×1 meter×1 outdoor_light×1 outdoor_outlet×1 outlet×3 smoke×1 switch×1 switch2×2",
+  "House/Ground floor/bathroom: ceiling×1 fixed×1 outlet×1 switch×1 wall_light×1",
+  "House/Ground floor/entrance: ceiling×1 outlet×3 smoke×1 switch2×2",
+  "House/Ground floor/laundry: appliance×2 ceiling×1 fixed×1 outlet×4 switch×1",
+  "House/Ground floor/kitchen: ap×1 appliance×2 ceiling×1 data×1 fixed×1 hob×1 outlet×2 switch×2 under_cabinet×1 window_outlet×1 worktop_outlet×3",
+  "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 switch×1 window_outlet×2"
+ ],
+ "panels": [
+  "House/main@laundry",
+  "House/media@laundry"
+ ],
+ "schedule": [
+  "C 1 C10 1P RCBO L3 3G1.5 4.2m 1p Washing machine | laundry",
+  "C 2 C10 1P RCBO L1 3G1.5 3.5m 1p Tumble dryer | laundry",
+  "C 3 C10 1P RCBO L2 3G1.5 9m 1p Fridge/freezer | kitchen",
+  "C 4 C10 1P RCBO L2 3G1.5 12.6m 1p Dishwasher | kitchen",
+  "C 5–7 C16 3P RCBO L1-L3 5G2.5 13.6m 1p Hob | kitchen",
+  "C 8 C10 1P RCBO L3 3G1.5 55.2m 6p Window outlets | bedroom, living, kitchen",
+  "C 9 C10 1P RCBO L3 3G1.5 11.6m 2p Outdoor | hall",
+  "C 10 C10 1P RCBO L1 3G1.5 13.9m 2p Worktop 1 | kitchen",
+  "C 11 C10 1P RCBO L1 3G1.5 12.8m 1p Worktop 2 | kitchen",
+  "C 12 C10 1P RCBO L3 3G1.5 41.1m 12p Wet rooms | laundry, bathroom",
+  "C 13 C10 1P RCBO L3 3G1.5 19m 6p Lighting and outlets | entrance",
+  "C 14 C10 1P RCBO L2 3G1.5 23.6m 7p Lighting and outlets | hall",
+  "C 15 C10 1P RCBO L2 3G1.5 58.9m 12p Lighting and outlets | bedroom, living",
+  "C 16 C10 1P RCBO L2 3G1.5 24.4m 7p Lighting and outlets | kitchen",
+  "C 17 C10 1P RCBO L1 3G1.5 29.9m 6p Lighting and outlets | bedroom",
+  "C 18 C10 1P RCBO L1 3G1.5 4.6m 1p Media cabinet | "
+ ],
+ "boards": [
+  "main 72 modules, 0 RCD"
+ ],
+ "load": "9.9 A worst, 2 % imbalance",
+ "checks": [
+  "info legal",
+  "info zone_ip"
+ ],
+ "bom": [
+  "consumer_unit 1",
+  "contactor_din 1",
+  "mcb_3p_c16 1",
+  "rcbo_1pn_10a 15",
+  "rcd_4p_40a_30ma 1",
+  "spd_type2 1",
+  "timer_din 1",
+  "cable_channel 216",
+  "cable_ekk_5g10 11",
+  "cable_ekk_3g15 325",
+  "cable_ekk_5g15 12",
+  "cable_ekk_5g25 14",
+  "box_ceiling 10",
+  "connectors 5",
+  "box_surface 63",
+  "dcl_outlet 8",
+  "connection_box 4",
+  "outlet_double_earthed 33",
+  "outlet_outdoor_ip44 1",
+  "outlet_single_earthed 7",
+  "frame_3gang 1",
+  "switch_1way 8",
+  "switch_2way 4",
+  "cable_cat6 103",
+  "data_outlet_2rj45 4",
+  "conduit_empty_20 60",
+  "media_cabinet 1",
+  "poe_switch 1",
+  "patch_panel 1",
+  "smoke_alarm 2"
+ ],
+ "totals": {
+  "bauhaus": "7004 kr + 20 unpriced",
+  "hornbach": "3242 kr + 5 unpriced",
+  "byggmax": "0 kr + 0 unpriced",
+  "jula": "0 kr + 1 unpriced",
+  "kjell": "1398 kr + 4 unpriced"
+ },
+ "cables": {
+  "3G1.5": 324.3,
+  "5G2.5": 13.6,
+  "5G1.5": 11.4,
+  "5G10": 10.3
+ }
+}

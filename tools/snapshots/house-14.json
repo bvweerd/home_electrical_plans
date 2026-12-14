@@ -1,0 +1,102 @@
+{
+ "rooms": [
+  "House/Ground floor/laundry: appliance×2 ceiling×1 fixed×1 outlet×3 switch×1",
+  "House/Ground floor/kitchen: ap×1 appliance×2 ceiling×1 data×1 fixed×1 hob×1 outlet×2 switch×1 switch2×2 under_cabinet×1 window_outlet×1 worktop_outlet×3",
+  "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 switch×1 window_outlet×2",
+  "House/Ground floor/living: ceiling×1 data×1 outdoor_light×1 outdoor_outlet×1 outlet×5 switch×2 window_outlet×2",
+  "House/Ground floor/entrance: ceiling×1 outlet×3 smoke×1 switch2×2",
+  "House/Ground floor/bathroom: ceiling×1 fixed×1 outlet×1 switch×1 wall_light×1",
+  "House/Ground floor/hall: ap×1 ceiling×1 meter×1 outdoor_light×1 outdoor_outlet×1 outlet×3 smoke×1 switch×2 switch2×2",
+  "Garage/Ground floor/garage: ap×1 ceiling×2 data×1 ev_charger×1 outdoor_light×1 outdoor_outlet×1 outlet×7 smoke×1 switch×2"
+ ],
+ "panels": [
+  "House/main@entrance",
+  "House/media@entrance",
+  "Garage/sub@garage"
+ ],
+ "schedule": [
+  "C 1 C10 1P JFB1 L3 3G1.5 25.3m 8p Lighting and outlets | kitchen",
+  "C 2 C10 1P JFB1 L3 3G1.5 22.8m 8p Lighting and outlets | hall",
+  "C 3 C10 1P JFB1 L1 3G1.5 52.8m 11p Wet rooms | bathroom, laundry",
+  "C 4 C10 1P JFB1 L3 3G1.5 41.5m 5p Window outlets | kitchen, bedroom, living",
+  "C 5–7 C16 3P JFB1 L1-L3 5G2.5 8.6m 1p Hob | kitchen",
+  "C 8 C10 1P JFB2 L1 3G1.5 10m 1p Tumble dryer | laundry",
+  "C 9 C10 1P JFB2 L2 3G1.5 6.6m 1p Dishwasher | kitchen",
+  "C 10 C10 1P JFB2 L3 3G1.5 9.4m 1p Washing machine | laundry",
+  "C 11 C10 1P JFB2 L2 3G1.5 3m 1p Fridge/freezer | kitchen",
+  "C 12 C10 1P JFB2 L2 3G1.5 4.2m 1p Media cabinet | ",
+  "C 13 C10 1P JFB2 L2 3G1.5 45.2m 12p Lighting and outlets | entrance, bedroom",
+  "C 14 C10 1P JFB2 L2 3G1.5 30.8m 8p Lighting and outlets | living",
+  "C 15 C10 1P JFB2 L1 3G1.5 6.9m 2p Worktop 1 | kitchen",
+  "C 16 C10 1P JFB2 L1 3G1.5 5.4m 1p Worktop 2 | kitchen",
+  "C 17 C10 1P RCBO L3 3G1.5 25m 4p Outdoor | living, hall",
+  "C 18–20 C20 3P none (RCDs in the sub-panel) L1-L3 N1XE-U 5G10 26.4m 0p Feed to sub-panel | Garage",
+  "U1 1 C10 1P JFB1 L1 3G1.5 41.6m 11p Lighting and outlets | garage",
+  "U1 2–4 C16 3P RCBO L1-L3 5G6 8.8m 1p EV charger 11 kW | garage",
+  "U1 5 C10 1P RCBO L2 3G1.5 9.5m 2p Outdoor | garage"
+ ],
+ "boards": [
+  "main 54 modules, 2 RCD",
+  "sub 36 modules, 1 RCD"
+ ],
+ "load": "10.8 A worst, 10 % imbalance",
+ "checks": [
+  "info ev",
+  "info ev_balancing",
+  "info legal",
+  "info zone_ip"
+ ],
+ "bom": [
+  "consumer_unit 1",
+  "mcb_1p_c10 14",
+  "mcb_3p_c16 2",
+  "mcb_3p_c20 1",
+  "rcbo_1pn_10a 2",
+  "rcd_4p_40a_30ma 3",
+  "rcd_4p_40a_30ma_b 1",
+  "consumer_unit_small 1",
+  "spd_type2 1",
+  "cable_ekk_5g10 11",
+  "cable_ekk_5g6 9",
+  "pre_wired_conduit_16_3g15 340",
+  "pre_wired_conduit_16_5g15 14",
+  "pre_wired_conduit_20_5g25 9",
+  "box_airtight 27",
+  "box_ceiling 12",
+  "box_hollow_wall 39",
+  "connectors 5",
+  "box_surface 3",
+  "dcl_outlet 9",
+  "connection_box 4",
+  "outlet_double_earthed 33",
+  "outlet_outdoor_ip44 3",
+  "outlet_single_earthed 7",
+  "switch_1way 10",
+  "switch_2way 6",
+  "cable_cat6 160",
+  "data_outlet_2rj45 4",
+  "conduit_empty_20 103",
+  "media_cabinet 1",
+  "poe_switch 1",
+  "patch_panel 1",
+  "smoke_alarm 3",
+  "warning_tape 19",
+  "ev_charger 1",
+  "cable_ground_n1xe_5g10 27",
+  "ground_conduit_50 37"
+ ],
+ "totals": {
+  "bauhaus": "10146 kr + 22 unpriced",
+  "hornbach": "14965 kr + 10 unpriced",
+  "byggmax": "0 kr + 1 unpriced",
+  "jula": "0 kr + 1 unpriced",
+  "kjell": "1398 kr + 4 unpriced"
+ },
+ "cables": {
+  "3G1.5": 340,
+  "5G2.5": 8.6,
+  "5G6": 8.8,
+  "5G1.5": 13.2,
+  "5G10": 10.6
+ }
+}
