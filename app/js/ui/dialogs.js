@@ -209,6 +209,14 @@ ${stores.map(([k, v]) => `<label style="margin-right:12px"><input type="checkbox
     return this.open(html, (fd) => parseFloat(fd.get('v')));
   }
 
+  /** The share link to copy by hand, when the browser refuses the clipboard. */
+  showLink(url) {
+    const html = `<h2>${esc(t('Copy this link'))}</h2><p class="muted">${esc(t('The browser did not allow copying. Select the link and copy it (Ctrl/⌘ + C). The background image is not included.'))}</p>
+<div class="field"><input name="link" readonly value="${esc(url)}" style="width:100%"></div>
+<div class="buttons"><button class="btn primary" value="ok">${esc(t('Close'))}</button></div>`;
+    return this.open(html, null, { onOpen: (form) => { const i = form.querySelector('input'); i.focus(); i.select(); } });
+  }
+
   progress(title) {
     this.form.innerHTML = `<h2>${esc(title)}</h2><p id="progText" class="muted"></p><div class="progress"><div id="progBar"></div></div>`;
     if (!this.dlg.open) this.dlg.showModal();

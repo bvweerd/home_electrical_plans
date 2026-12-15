@@ -31,11 +31,11 @@ to find.
 | 5 | Medium | P1 | In Swedish the shopping list showed the English item name next to the Swedish one. | Fixed: in Swedish only the Swedish name. Dutch and English keep both columns |
 | 6 | Medium | P2 | Labels in dialogs were not linked to their fields: a click on a label does nothing, and screen readers do not read the label. | Fixed for all dialogs |
 | 7 | Medium | P3 | On site the wall views are what you need, but in Site mode rooms could not be selected (only through Plan mode). | Fixed: tap a room in Site mode; the hint says so |
-| 8 | Low | P1 | The first Suggest says "your own and changed objects were kept" when there are none yet. | Open |
-| 9 | Low | P2, P3 | File names and the wall-view title use the stored names ("House", "Ground floor") in English, while the screen shows the translated names. | Open |
-| 10 | Low | P1 | Labels of checks in the report ("info") are not translated. | Open |
-| 11 | Low | P3 | On an iPad the drawing is fitted with a lot of empty space above and below; symbols are small to tap (the tap radius is already 26 px). | Open |
-| 12 | Low | P1 | The *Copy link* gives no feedback when the browser refuses the clipboard (only a prompt with the link). | Open (works in normal browsers) |
+| 8 | Low | P1 | The first Suggest says "your own and changed objects were kept" when there are none yet. | Fixed: a first run says how many points and groups were suggested |
+| 9 | Low | P2, P3 | File names and the wall-view title use the stored names ("House", "Ground floor") in English, while the screen shows the translated names. | Fixed: file names, report and wall-view titles use the translated default names |
+| 10 | Low | P1 | Labels of checks in the report ("info") are not translated. | No change: *info* is the word in Swedish and Dutch as well |
+| 11 | Low | P3 | On an iPad the drawing is fitted with a lot of empty space above and below; symbols are small to tap (the tap radius is already 26 px). | Fixed: in portrait the drawing is 55–60 % of the height, so the side panel shows below it |
+| 12 | Low | P1 | The *Copy link* gives no feedback when the browser refuses the clipboard (only a prompt with the link). | Fixed: a dialog with the link selected, ready to copy |
 
 ## What went well
 
@@ -51,3 +51,7 @@ to find.
 After the fixes the failing steps were run again: template with 2 floors (ground and upper floor created), outlet
 in the middle of the dining room (66 → 67 points), cost cards and Swedish-only names, room tap in Site mode
 opens the wall elevations on an iPad.
+
+After the second round the five small items were retested the same way: the first-run message, the file names
+and report headings in Swedish, the link dialog with the clipboard refused, and the portrait layout on an iPad.
+Note: headless Chromium reports a download whose name has å/ä/ö as "download"; desktop browsers keep the name.

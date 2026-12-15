@@ -409,7 +409,7 @@ export class SidePanel {
       if (act === 'suggestRoom' || act === 'suggest') { this.app.suggest(); return; }
       if (act === 'moveGroup') { this.moveGroup(e.target.closest('[data-key]').dataset.key, parseInt(e.target.closest('[data-dir]').dataset.dir, 10)); return; }
       if (act === 'clearFocus') { this.selGroup = null; this.app.showRun(null); return; }
-      if (act === 'csvPull') { this.app.download(`${st.project.name}-pull-list.csv`, '﻿' + pullCSV(pullRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
+      if (act === 'csvPull') { this.app.download(`${this.app.fileName(st.project.name, 'Pull list')}.csv`, '﻿' + pullCSV(pullRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
       if (act === 'showRun') { this.app.showRun(e.target.closest('[data-key]').dataset.key); return; }
       if (act === 'resetPanel') {
         st.commit((p) => {
@@ -421,7 +421,7 @@ export class SidePanel {
       }
       if (act === 'import') { this.app.importFile(); return; }
       if (act === 'new') { this.app.newDialog(); return; }
-      if (act === 'csvSchedule') { this.app.download(`${st.project.name}-group-schedule.csv`, '﻿' + scheduleCSV(scheduleRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
+      if (act === 'csvSchedule') { this.app.download(`${this.app.fileName(st.project.name, 'Group schedule')}.csv`, '﻿' + scheduleCSV(scheduleRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
       if (act === 'elevations') { this.app.elevations(ids[0]); return; }
       if (act === 'resetRoutes') {
         const r = this.app.analysis?.runs.circuits.get(this.app.focusRun);
@@ -430,11 +430,11 @@ export class SidePanel {
       }
       if (act === 'csvDevices') {
         const b = this.app.analysis.plan.boards.find((x) => x.panel.id === e.target.closest('[data-board]').dataset.board);
-        if (b) this.app.download(`${st.project.name}-${b.panel.name ?? 'panel'}-devices.csv`, '\ufeff' + deviceCSV(deviceRows(st.project, this.app.analysis.plan, b, t), t), 'text/csv');
+        if (b) this.app.download(`${this.app.fileName(st.project.name, b.panel.name ?? 'Consumer unit', 'Device list')}.csv`, '\ufeff' + deviceCSV(deviceRows(st.project, this.app.analysis.plan, b, t), t), 'text/csv');
         return;
       }
-      if (act === 'csvWholesale') { this.app.download(`${st.project.name}-wholesale.csv`, '\ufeff' + wholesaleCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
-      if (act === 'csvBom') { this.app.download(`${st.project.name}-shopping-list.csv`, '﻿' + bomCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
+      if (act === 'csvWholesale') { this.app.download(`${this.app.fileName(st.project.name, 'Wholesaler (E-nr)')}.csv`, '\ufeff' + wholesaleCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
+      if (act === 'csvBom') { this.app.download(`${this.app.fileName(st.project.name, 'Shopping list')}.csv`, '﻿' + bomCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
     }
     const sel = e.target.closest('[data-select]');
     if (sel) { st.select(sel.dataset.select); return; }

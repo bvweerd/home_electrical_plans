@@ -11,7 +11,7 @@ import { analyse } from '../analysis/index.js';
 import { reportHTML, REPORT_CSS } from '../output/report.js';
 import { elevationsSvg } from '../output/elevation.js';
 import { pointSymbol } from '../output/symbols.js';
-import { normalise, newProject, uid } from '../core/model.js';
+import { normalise, newProject, uid, floorsOf } from '../core/model.js';
 import { POINT_TYPES } from '../core/types.js';
 import { deleteIds } from './edit.js';
 import { floorDxf } from '../output/dxf.js';
@@ -202,11 +202,11 @@ class App {
       try { this.store.load(JSON.parse(await f.text())); this.canvas.fit(); this.toast(t('Opened.')); } catch { this.toast(t('This file is not a plan.')); }
       e.target.value = '';
     };
-    $('btnSave').onclick = () => this.download(`${this.store.project.name}.json`, JSON.stringify(this.store.project, null, 1), 'application/json');
+    $('btnSave').onclick = () => this.download(`${this.fileName(this.store.project.name)}.json`, JSON.stringify(this.store.project, null, 1), 'application/json');
     $('btnShare').onclick = async () => {
       const s = await encodeShare(this.store.project);
       const url = `${location.origin}${location.pathname}#p=${s}`;
-      try { await navigator.clipboard.writeText(url); this.toast(t('Link copied (without the background image).')); } catch { prompt(t('Copy this link'), url); }
+      try { await navigator.clipboard.writeText(url); this.toast(t('Link copied (without the background image).')); } catch { this.dialogs.showLink(url); }
     };
     $('btnUndo').onclick = () => this.store.undo();
     $('btnRedo').onclick = () => this.store.redo();
@@ -228,7 +228,7 @@ class App {
     $('btnReport').onclick = () => this.report();
     $('btnDxf').onclick = () => {
       const b = this.store.building, f = this.store.floor;
-      this.download(`${this.store.project.name} - ${b.name} - ${f.name}.dxf`, floorDxf(this.store.project, b, f, this.analysis, { t }), 'image/vnd.dxf');
+      this.download(`${this.fileName(this.store.project.name, b.name, f.name)}.dxf`, floorDxf(this.store.project, b, f, this.analysis, { t }), 'image/vnd.dxf');
     };
     $('btnHelp').onclick = () => this.dialogs.help();
     window.addEventListener('keydown', (e) => { if (e.key === '?' && !e.target.closest('input, textarea, select, dialog')) this.dialogs.help(); });
@@ -299,8 +299,18 @@ class App {
   }
 
   suggest({ quiet = false } = {}) {
+    // own work = anything the user placed or changed (pinned); only then is "kept" worth saying
+    const floors = () => [...floorsOf(this.store.project)].map((x) => x.floor);
+    const own = floors().some((f) => [...f.points, ...f.panels].some((o) => o.pinned || o.origin === 'user'));
     this.store.commit((p) => suggestProject(p, this.rules), 'suggest');
-    if (!quiet) this.toast(t('Suggestions updated. Your own and edited objects were kept.'));
+    if (quiet) return;
+    const n = floors().reduce((s, f) => s + f.points.length, 0), g = this.analysis?.plan.boards.reduce((s, b) => s + b.circuits.length, 0) ?? 0;
+    this.toast(own ? t('Suggestions updated. Your own and edited objects were kept.') : t('Suggested: {n} points in {g} groups. Everything can be changed.', { n, g }));
+  }
+
+  /** A file name from names that may be default (translated) names; characters file systems refuse are replaced. */
+  fileName(...parts) {
+    return parts.filter(Boolean).map((p) => t(p)).join(' - ').replace(/[\\/:*?"<>|]+/g, '_').trim();
   }
 
   deleteSelected() {
@@ -380,7 +390,7 @@ class App {
     if (!this.analysis) return;
     const html = reportHTML(this.store.project, this.analysis, this.rules, { t });
     const w = window.open('', '_blank');
-    if (!w) { this.download(`${this.store.project.name}.html`, html, 'text/html'); return; }
+    if (!w) { this.download(`${this.fileName(this.store.project.name)}.html`, html, 'text/html'); return; }
     // backgrounds are not in the report; relative URLs resolve against the app
     w.document.open();
     w.document.write(html.replace('<head>', `<head><base href="${location.href.replace(/[^/]*$/, '')}">`).replace('<body>', `<body><p class="noprint"><button onclick="print()">${t('Print / save as PDF')}</button></p>`));
@@ -391,7 +401,7 @@ class App {
   elevations(roomId) {
     const fd = this.store.find(roomId);
     if (!fd || fd.kind !== 'rooms') return;
-    const title = `${this.store.project.name} · ${fd.floor.name} · ${fd.obj.name ?? t(fd.obj.type ?? '')}`;
+    const title = `${t(this.store.project.name)} · ${t(fd.floor.name)} · ${fd.obj.name ?? t(fd.obj.type ?? '')}`;
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${REPORT_CSS}</style></head><body><p class="noprint"><button onclick="print()">${t('Print / save as PDF')}</button></p><h2>${escapeHtml(t('Wall elevations'))}</h2>${elevationsSvg(this.store.project, fd.floor, fd.obj, this.rules, { t, title })}</body></html>`;
     const w = window.open('', '_blank');
     if (!w) { this.download(`${title}.html`, html, 'text/html'); return; }

@@ -37,7 +37,7 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   const s = project.settings;
   const rows = scheduleRows(project, analysis, t);
   const parts = [];
-  parts.push(`<h1>${esc(project.name)}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>${revisionsHTML(project, t)}`);
+  parts.push(`<h1>${esc(t(project.name))}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>${revisionsHTML(project, t)}`);
   parts.push(`<div class="disclaimer">${esc(t('Planning basis. Fixed electrical installation work in Sweden must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). This plan was checked against the rules listed below; it does not claim compliance. The electrician decides.'))}</div>`);
   // settings
   const set = [
@@ -68,7 +68,7 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   const elev = floorsWith.flatMap(([b, f]) => elevationRooms(f).map((r) => [b, f, r]));
   if (elev.length) {
     parts.push(`<h2 class="pb">${esc(t('Wall elevations'))} (${esc(t('väggvyer'))})</h2>`);
-    for (const [b, f, r] of elev) parts.push(`<div class="elevation">${elevationsSvg(project, f, r, rules, { t, title: `${b.name} · ${f.name} · ${r.name ?? t(r.type ?? '')}` })}</div>`);
+    for (const [b, f, r] of elev) parts.push(`<div class="elevation">${elevationsSvg(project, f, r, rules, { t, title: `${t(b.name)} · ${t(f.name)} · ${r.name ?? t(r.type ?? '')}` })}</div>`);
   }
   const pulls = pullRows(project, analysis, t);
   parts.push(`<h2>${esc(t('Pull list'))}</h2>${pullHTML(pulls, t)}`);
@@ -87,8 +87,8 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   parts.push(`<h2>${esc(t('Group schedule'))} (${esc(t('gruppförteckning'))})</h2>${scheduleHTML(rows, t)}`);
   parts.push(`<h2>${esc(t('Label for the consumer unit door'))}</h2>${doorLabelHTML(rows, t)}`);
   for (const board of analysis.plan.boards) {
-    parts.push(`<h2>${esc(board.panel.name ?? t('Consumer unit'))}: ${esc(t('layout'))}</h2>${panelLayoutSVG(analysis.plan, board, t)}`);
-    parts.push(`<h2>${esc(board.panel.name ?? t('Consumer unit'))}: ${esc(t('single-line diagram'))}</h2>${singleLineSVG(project, analysis.plan, board, t)}`);
+    parts.push(`<h2>${esc(t(board.panel.name ?? 'Consumer unit'))}: ${esc(t('layout'))}</h2>${panelLayoutSVG(analysis.plan, board, t)}`);
+    parts.push(`<h2>${esc(t(board.panel.name ?? 'Consumer unit'))}: ${esc(t('single-line diagram'))}</h2>${singleLineSVG(project, analysis.plan, board, t)}`);
   }
   parts.push(`<h2>${esc(t('Cable list'))}</h2>${cableHTML(cableRows(analysis, t), t)}`);
   parts.push(`<h2>${esc(t('Penetrations and tight boxes'))} (${esc(t('for the other trades'))})</h2>${tradesHTML(analysis.trades, t)}`);
@@ -97,5 +97,5 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   parts.push(`<h2>${esc(t('Shopping list'))}</h2>${bomHTML(analysis.bom, rules.catalog, t)}`);
   if (analysis.labour) parts.push(`<h2>${esc(t('Labour estimate'))}</h2>${labourHTML(analysis.labour, t)}`);
   parts.push(`<p class="note">© ${new Date().getFullYear()} bvweerd. ${esc(t('All rights reserved.'))}</p>`);
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(project.name)}</title><style>${REPORT_CSS}</style></head><body>${parts.join('\n')}</body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(t(project.name))}</title><style>${REPORT_CSS}</style></head><body>${parts.join('\n')}</body></html>`;
 }

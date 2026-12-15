@@ -749,5 +749,7 @@
  "Click a point to mark the next step: box and conduit → cable pulled → connected and tested. Click a room for its wall elevations.": "Klik op een punt om de volgende stap te markeren: doos en buis → kabel getrokken → aangesloten en getest. Klik op een ruimte voor de wandaanzichten.",
  "Material, cheapest store per item": "Materiaal, goedkoopste winkel per artikel",
  "Electrician (estimate, after ROT)": "Elektricien (schatting, na ROT)",
- "if you do the preparation": "als je het voorbereidende werk doet"
+ "if you do the preparation": "als je het voorbereidende werk doet",
+ "Suggested: {n} points in {g} groups. Everything can be changed.": "Voorgesteld: {n} punten in {g} groepen. Alles kan worden aangepast.",
+ "The browser did not allow copying. Select the link and copy it (Ctrl/⌘ + C). The background image is not included.": "De browser stond kopiëren niet toe. Selecteer de link en kopieer hem (Ctrl/⌘ + C). De achtergrondafbeelding zit er niet bij."
 }

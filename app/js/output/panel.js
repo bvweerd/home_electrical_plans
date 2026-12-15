@@ -76,7 +76,7 @@ export function panelLayoutSVG(plan, board, t = ident) {
   const W = perRow * MOD + 40, RH = 110, H = rowsUsed * RH + 50;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" class="panel-layout" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}" font-family="system-ui,sans-serif">`;
   s += `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="6" fill="#f8f9fa" stroke="#5f6368"/>`;
-  s += `<text x="12" y="20" font-size="10" font-weight="700">${esc(board.panel.name ?? 'Consumer unit')} (${boardShort(plan, board)}) · ${board.size} ${esc(t('modules'))} · ${board.modulesUsed} ${esc(t('used'))}</text>`;
+  s += `<text x="12" y="20" font-size="10" font-weight="700">${esc(t(board.panel.name ?? 'Consumer unit'))} (${boardShort(plan, board)}) · ${board.size} ${esc(t('modules'))} · ${board.modulesUsed} ${esc(t('used'))}</text>`;
   for (let r = 0; r < rowsUsed; r++) {
     const y = 35 + r * RH;
     s += `<rect x="20" y="${y + 40}" width="${perRow * MOD}" height="7" fill="#c0c4c8"/>`;

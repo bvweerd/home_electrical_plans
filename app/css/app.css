@@ -211,6 +211,12 @@ table.mini .num { text-align: right; }
   .foot { display: none; }
 }
 
+/* portrait tablets and phones: most plans are wider than tall, so a lower drawing leaves room for the panel below */
+@media (max-width: 900px) and (orientation: portrait) {
+  .layout { grid-template-rows: auto minmax(55vh, 60vh) auto; }
+  .side { max-height: none; }
+}
+
 /* shopping list: the cost in two lines on top */
 .costsum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
 .costsum > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; background: #fff; }
