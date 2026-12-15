@@ -13,6 +13,12 @@ export class Dialogs {
 
   open(html, onSubmit, { onOpen } = {}) {
     this.form.innerHTML = html;
+    // link every field's label to its control (a click on the label focuses it; screen readers read it)
+    let n = 0;
+    for (const fl of this.form.querySelectorAll('.field')) {
+      const lab = fl.querySelector('label:not([for])'), ctl = fl.querySelector('input, select, textarea');
+      if (lab && ctl && !lab.contains(ctl)) { ctl.id ||= `dlg-f${++n}`; lab.htmlFor = ctl.id; }
+    }
     return new Promise((resolve) => {
       const done = (val) => { this.dlg.close(); this.form.onsubmit = null; this.form.onclick = null; resolve(val); };
       this.form.onsubmit = (e) => {
@@ -26,7 +32,9 @@ export class Dialogs {
         const card = e.target.closest('[data-choice]');
         if (card) { e.preventDefault(); done(card.dataset.choice); }
       };
-      this.dlg.onclose = () => resolve(null);
+      // The close event of a previous dialog arrives after this one opened (the start dialog chains into the
+      // template dialog): only a close that leaves the dialog closed ends this one.
+      this.dlg.onclose = () => { if (!this.dlg.open) resolve(null); };
       this.dlg.showModal();
       onOpen?.(this.form);
     });

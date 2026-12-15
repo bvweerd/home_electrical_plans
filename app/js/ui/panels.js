@@ -3,13 +3,13 @@ import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isLight, 
 import { area, dist } from '../core/geom.js';
 import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML, pullCSV } from '../output/schedule.js';
 import { panelLayoutSVG, singleLineSVG, deviceRows, deviceCSV } from '../output/panel.js';
-import { bomHTML, bomCSV, wholesaleCSV, labourHTML } from '../output/bomview.js';
+import { bomHTML, bomCSV, wholesaleCSV, labourHTML, bomSummary } from '../output/bomview.js';
 import { messageText } from '../output/report.js';
 import { boardShort, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
 import { RATINGS, feedSettings } from '../analysis/circuits.js';
 import { pin, setWallLength } from './edit.js';
 import { explain } from '../core/why.js';
-import { t } from './i18n.js';
+import { t, language } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const opts = (map, cur, label = (v) => v.label ?? v) => Object.entries(map).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(t(label(v)))}</option>`).join('');
@@ -170,7 +170,7 @@ export class SidePanel {
       const c = count(list);
       h += `<tr><td>${esc(r.name ?? t(ROOM_TYPES[r.type] ?? ''))}</td>${PROGRESS_ORDER.slice(1).map((k) => `<td class="num">${c[k] || ''}</td>`).join('')}<td class="num">${list.length}</td></tr>`;
     }
-    return h + `</tbody></table><p class="muted">${esc(t('Click a point to mark the next step: box and conduit → cable pulled → connected and tested.'))}</p>`;
+    return h + `</tbody></table><p class="muted">${esc(t('Click a point to mark the next step: box and conduit → cable pulled → connected and tested. Click a room for its wall elevations.'))}</p>`;
   }
 
   floorSummary() {
@@ -299,7 +299,10 @@ export class SidePanel {
   bom() {
     const an = this.app.analysis;
     if (!an) return '';
-    return `<div class="row"><select data-bommode><option value="store"${this.bomMode === 'store' ? ' selected' : ''}>${esc(t('Per store'))}</option><option value="cheapest"${this.bomMode === 'cheapest' ? ' selected' : ''}>${esc(t('Cheapest per item'))}</option></select><button class="btn" data-act="csvBom">CSV</button><button class="btn" data-act="csvWholesale" title="${esc(t('Order list with E-numbers for an electrical wholesaler'))}">${esc(t('Wholesaler (E-nr)'))} CSV</button></div><div class="bomwrap">${bomHTML(an.bom, this.app.rules.catalog, t, { mode: this.bomMode })}</div><h3>${esc(t('Labour estimate'))}</h3><div class="bomwrap">${labourHTML(an.labour, t)}</div>`;
+    const sum = bomSummary(an.bom), kr = (v) => `${Math.round(v).toLocaleString('sv-SE')} kr`;
+    const top = `<div class="costsum"><div><span class="muted">${esc(t('Material, cheapest store per item'))}</span><b>${kr(sum.sum)}</b>${sum.missing ? `<span class="verify">+ ${sum.missing} ${esc(t('without price'))}</span>` : ''}</div>`
+      + (an.labour ? `<div><span class="muted">${esc(t('Electrician (estimate, after ROT)'))}</span><b>${kr(an.labour.all.net)}</b><span class="muted">${esc(t('if you do the preparation'))}: ${kr(an.labour.electrician.net)}</span></div>` : '') + '</div>';
+    return top + `<div class="row"><select data-bommode><option value="store"${this.bomMode === 'store' ? ' selected' : ''}>${esc(t('Per store'))}</option><option value="cheapest"${this.bomMode === 'cheapest' ? ' selected' : ''}>${esc(t('Cheapest per item'))}</option></select><button class="btn" data-act="csvBom">CSV</button><button class="btn" data-act="csvWholesale" title="${esc(t('Order list with E-numbers for an electrical wholesaler'))}">${esc(t('Wholesaler (E-nr)'))} CSV</button></div><div class="bomwrap">${bomHTML(an.bom, this.app.rules.catalog, t, { mode: this.bomMode, swedish: language() === 'sv' })}</div><h3>${esc(t('Labour estimate'))}</h3><div class="bomwrap">${labourHTML(an.labour, t)}</div>`;
   }
 
   // --- events --------------------------------------------------------------------------------------------

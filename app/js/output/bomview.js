@@ -16,23 +16,24 @@ function cheapest(line) {
 
 /**
  * The list. mode: 'store' (one column per store) | 'cheapest' (one store per line, the cheapest priced).
+ * swedish: the reader reads Swedish, so the Swedish name is the item name (no second, English column).
  */
-export function bomHTML(bom, catalog, t = ident, { mode = 'store' } = {}) {
+export function bomHTML(bom, catalog, t = ident, { mode = 'store', swedish = false } = {}) {
   const stores = Object.keys(bom.totals);
   const storeName = (s) => catalog.stores[s]?.name ?? s;
   let html = '';
   if (bom.unknown.length) html += `<p class="error">${esc(t('Not in the catalogue'))}: ${bom.unknown.map(esc).join(', ')}</p>`;
   const groups = {};
   for (const l of bom.lines) (groups[l.group] ??= []).push(l);
-  html += `<table class="bom"><thead><tr><th>${esc(t('Item'))}</th><th>${esc(t('Swedish name'))}</th><th>${esc(t('Need'))}</th>`;
+  html += `<table class="bom"><thead><tr><th>${esc(t('Item'))}</th>${swedish ? '' : `<th>${esc(t('Swedish name'))}</th>`}<th>${esc(t('Need'))}</th>`;
   html += mode === 'store' ? stores.map((s) => `<th>${esc(storeName(s))}</th>`).join('') : `<th>${esc(t('Buy at'))}</th><th>${esc(t('Price'))}</th>`;
   html += '</tr></thead><tbody>';
   let cheapSum = 0, cheapMissing = 0;
   for (const [g, lines] of Object.entries(groups)) {
-    html += `<tr class="group"><th colspan="${mode === 'store' ? 3 + stores.length : 5}">${esc(t(GROUPS[g] ?? g))}</th></tr>`;
+    html += `<tr class="group"><th colspan="${(mode === 'store' ? 3 + stores.length : 5) - (swedish ? 1 : 0)}">${esc(t(GROUPS[g] ?? g))}</th></tr>`;
     for (const l of lines) {
       const need = `${l.qty}${l.unit === 'm' || l.unit === 'roll' ? ' m' : l.unit === 'pack' ? ` × ${catalog.items[l.id]?.pack_qty ?? ''}` : ''}`;
-      html += `<tr data-item="${esc(l.id)}" title="${esc(l.why.join(', '))}"><td>${esc(l.name)}</td><td><i>${esc(l.name_sv ?? '')}</i></td><td class="num">${esc(need)}</td>`;
+      html += `<tr data-item="${esc(l.id)}" title="${esc(l.why.join(', '))}">${swedish ? `<td>${esc(l.name_sv ?? l.name)}</td>` : `<td>${esc(l.name)}</td><td><i>${esc(l.name_sv ?? '')}</i></td>`}<td class="num">${esc(need)}</td>`;
       if (mode === 'store') {
         for (const s of stores) {
           const v = l.per[s];
@@ -52,13 +53,20 @@ export function bomHTML(bom, catalog, t = ident, { mode = 'store' } = {}) {
   }
   html += '</tbody><tfoot>';
   if (mode === 'store') {
-    html += `<tr><th colspan="3">${esc(t('Total (priced items)'))}</th>${stores.map((s) => `<td class="num"><b>${kr(bom.totals[s].sum)}</b>${bom.totals[s].missing ? `<br><span class="verify">+ ${bom.totals[s].missing} ${esc(t('without price'))}</span>` : ''}</td>`).join('')}</tr>`;
+    html += `<tr><th colspan="${swedish ? 2 : 3}">${esc(t('Total (priced items)'))}</th>${stores.map((s) => `<td class="num"><b>${kr(bom.totals[s].sum)}</b>${bom.totals[s].missing ? `<br><span class="verify">+ ${bom.totals[s].missing} ${esc(t('without price'))}</span>` : ''}</td>`).join('')}</tr>`;
   } else {
-    html += `<tr><th colspan="4">${esc(t('Total (priced items)'))}</th><td class="num"><b>${kr(cheapSum)}</b>${cheapMissing ? `<br><span class="verify">+ ${cheapMissing} ${esc(t('without price'))}</span>` : ''}</td></tr>`;
+    html += `<tr><th colspan="${swedish ? 3 : 4}">${esc(t('Total (priced items)'))}</th><td class="num"><b>${kr(cheapSum)}</b>${cheapMissing ? `<br><span class="verify">+ ${cheapMissing} ${esc(t('without price'))}</span>` : ''}</td></tr>`;
   }
   html += '</tfoot></table>';
   html += `<p class="note">${esc(t('Prices are indicative (incl. moms), with the date they were seen; check the store before buying. Lengths include waste and box reserve.'))}</p>`;
   return html;
+}
+
+/** The material cost in one line: the cheapest priced offer per item, and how many items have no price yet. */
+export function bomSummary(bom) {
+  let sum = 0, missing = 0;
+  for (const l of bom.lines) { const c = cheapest(l); if (c) sum += c.price; else missing++; }
+  return { sum, missing, lines: bom.lines.length };
 }
 
 export function bomCSV(bom, catalog, t = ident) {

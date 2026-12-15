@@ -1,7 +1,7 @@
 // The drawing canvas: pan/zoom, rendering of the current floor (output/drawing.js markup) and the tools.
 import { renderFloor, floorBounds, DRAWING_CSS, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, isLight } from '../core/types.js';
-import { dist, centroid, closestOnSegment, sub, dot } from '../core/geom.js';
+import { dist, centroid, closestOnSegment, sub, dot, pointInPoly } from '../core/geom.js';
 import { roomAt } from '../import/rooms.js';
 import { guessRoomType } from '../suggest/index.js';
 import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin, jointAt, moveJoint, moveWall, followWalls, snapFloor, restoreFloor } from './edit.js';
@@ -43,7 +43,7 @@ export class Canvas {
   }
   fit() {
     const f = this.store.floor;
-    const b = floorBounds(f, 1.2);
+    const b = floorBounds(f, 1.2, { background: !f.walls.length }); // the drawn plan, not the margins of the imported image
     const r = this.svg.getBoundingClientRect();
     if (!r.width) return;
     this.view.k = Math.min(r.width / b.w, r.height / b.h);
@@ -311,7 +311,9 @@ export class Canvas {
       }
       if (!tg || this.mode === 'routes' || this.mode === 'site') {
         st.select([], false);
-        this.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: this.view.x, vy: this.view.y };
+        // site: a tap (not a pan) in a room shows that room, with its wall elevations
+        const room = this.mode === 'site' ? f.rooms.find((r) => pointInPoly(p, r.poly)) : null;
+        this.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: this.view.x, vy: this.view.y, room: room?.id };
         this.svg.setPointerCapture(e.pointerId);
         return;
       }
@@ -679,6 +681,7 @@ export class Canvas {
   up(e) {
     const st = this.store;
     if (this.drag?.pan) this.svg.classList.remove('panning');
+    if (this.drag?.pan && this.drag.room && Math.hypot(e.clientX - this.drag.sx, e.clientY - this.drag.sy) < 6) st.select(this.drag.room);
     if (this.drag?.route) { const d = this.drag; this.drag = null; this.routeUp(d); this.render(); return; }
     if (this.drag?.move || this.drag?.joint || this.drag?.wall) st.endGesture();
     if (this.drag?.move && !this.drag.moved && this.drag.cycle) st.select(this.drag.cycle);

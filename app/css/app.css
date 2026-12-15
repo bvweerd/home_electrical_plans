@@ -210,3 +210,9 @@ table.mini .num { text-align: right; }
   .hint { max-width: calc(100% - 90px); font-size: 12px; }
   .foot { display: none; }
 }
+
+/* shopping list: the cost in two lines on top */
+.costsum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+.costsum > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; background: #fff; }
+.costsum b { font-size: 1.25em; }
+.costsum .muted, .costsum .verify { font-size: 0.85em; }

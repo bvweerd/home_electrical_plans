@@ -602,7 +602,6 @@
  "Change": "Ändring",
  "Chasing masonry for conduit (per m)": "Spårning i murverk för rör (per m)",
  "check the E-number": "kontrollera E-numret",
- "Click a point to mark the next step: box and conduit → cable pulled → connected and tested.": "Klicka på en punkt för att markera nästa steg: dosa och rör → kabel dragen → ansluten och provad.",
  "Conduits": "Rör",
  "Connected and tested": "Ansluten och provad",
  "Consumer unit mounted and connected": "Elcentral monterad och ansluten",
@@ -746,5 +745,9 @@
  "Alarm": "Larm",
  "Fibre": "Fiber",
  "Back to the suggested route": "Tillbaka till den föreslagna dragningen",
- "Click a point or a route to see its group and lengths. Drag a route line, a switch wire or (with no group shown) a data cable to move it (a corner point is added); double-click a corner point to remove it. A route to another floor has a riser (⇅) on each floor: drag it to move the riser.": "Klicka på en punkt eller en dragning för att se gruppen och längderna. Dra en dragning, en brytartråd eller (när ingen grupp visas) en datakabel för att flytta den (en hörnpunkt läggs till); dubbelklicka på en hörnpunkt för att ta bort den. En dragning till en annan våning har ett stigrör (⇅) på varje våning: dra i det för att flytta stigröret."
+ "Click a point or a route to see its group and lengths. Drag a route line, a switch wire or (with no group shown) a data cable to move it (a corner point is added); double-click a corner point to remove it. A route to another floor has a riser (⇅) on each floor: drag it to move the riser.": "Klicka på en punkt eller en dragning för att se gruppen och längderna. Dra en dragning, en brytartråd eller (när ingen grupp visas) en datakabel för att flytta den (en hörnpunkt läggs till); dubbelklicka på en hörnpunkt för att ta bort den. En dragning till en annan våning har ett stigrör (⇅) på varje våning: dra i det för att flytta stigröret.",
+ "Click a point to mark the next step: box and conduit → cable pulled → connected and tested. Click a room for its wall elevations.": "Klicka på en punkt för att markera nästa steg: dosa och rör → kabel dragen → ansluten och provad. Klicka på ett rum för dess väggvyer.",
+ "Material, cheapest store per item": "Material, billigaste butik per artikel",
+ "Electrician (estimate, after ROT)": "Elektriker (uppskattning, efter ROT)",
+ "if you do the preparation": "om du gör förarbetet"
 }

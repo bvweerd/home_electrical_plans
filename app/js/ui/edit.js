@@ -9,10 +9,13 @@ export const pin = (o) => { o.pinned = true; return o; };
 
 export const roomAtPoint = (floor, p) => floor.rooms.find((r) => pointInPoly(p, r.poly)) ?? null;
 
-/** Nearest wall face of any room within maxD: { x, y, angle, roomId, wallId, edge, s } or null. */
+/** Nearest wall face of the room around p (any distance), else of any room within maxD: { x, y, angle, roomId, wallId, edge, s } or null. */
 export function snapToWall(floor, p, maxD = 0.6) {
   let best = null;
-  const rooms = roomAtPoint(floor, p) ? [roomAtPoint(floor, p)] : floor.rooms;
+  // inside a room the nearest of its own wall faces wins at any distance (a click in the middle of a room)
+  const inRoom = roomAtPoint(floor, p);
+  const rooms = inRoom ? [inRoom] : floor.rooms;
+  if (inRoom) maxD = Infinity;
   for (const room of rooms) {
     for (const e of roomEdges(floor, room)) {
       const c = closestOnSegment(p, e.a, e.b);

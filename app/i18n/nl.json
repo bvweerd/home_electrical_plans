@@ -602,7 +602,6 @@
  "Change": "Wijziging",
  "Chasing masonry for conduit (per m)": "Sleuven in metselwerk voor buis (per m)",
  "check the E-number": "controleer het E-nummer",
- "Click a point to mark the next step: box and conduit → cable pulled → connected and tested.": "Klik op een punt om de volgende stap te markeren: doos en buis → kabel getrokken → aangesloten en getest.",
  "Conduits": "Buizen",
  "Connected and tested": "Aangesloten en getest",
  "Consumer unit mounted and connected": "Groepenkast gemonteerd en aangesloten",
@@ -746,5 +745,9 @@
  "Alarm": "Alarm",
  "Fibre": "Glasvezel",
  "Back to the suggested route": "Terug naar de voorgestelde route",
- "Click a point or a route to see its group and lengths. Drag a route line, a switch wire or (with no group shown) a data cable to move it (a corner point is added); double-click a corner point to remove it. A route to another floor has a riser (⇅) on each floor: drag it to move the riser.": "Klik op een punt of een route om de groep en de lengtes te zien. Sleep een routelijn, een schakeldraad of (als er geen groep getoond wordt) een datakabel om hem te verplaatsen (er komt een hoekpunt bij); dubbelklik op een hoekpunt om het te verwijderen. Een route naar een andere verdieping heeft op elke verdieping een stijgpunt (⇅): sleep het om de stijgleiding te verplaatsen."
+ "Click a point or a route to see its group and lengths. Drag a route line, a switch wire or (with no group shown) a data cable to move it (a corner point is added); double-click a corner point to remove it. A route to another floor has a riser (⇅) on each floor: drag it to move the riser.": "Klik op een punt of een route om de groep en de lengtes te zien. Sleep een routelijn, een schakeldraad of (als er geen groep getoond wordt) een datakabel om hem te verplaatsen (er komt een hoekpunt bij); dubbelklik op een hoekpunt om het te verwijderen. Een route naar een andere verdieping heeft op elke verdieping een stijgpunt (⇅): sleep het om de stijgleiding te verplaatsen.",
+ "Click a point to mark the next step: box and conduit → cable pulled → connected and tested. Click a room for its wall elevations.": "Klik op een punt om de volgende stap te markeren: doos en buis → kabel getrokken → aangesloten en getest. Klik op een ruimte voor de wandaanzichten.",
+ "Material, cheapest store per item": "Materiaal, goedkoopste winkel per artikel",
+ "Electrician (estimate, after ROT)": "Elektricien (schatting, na ROT)",
+ "if you do the preparation": "als je het voorbereidende werk doet"
 }
