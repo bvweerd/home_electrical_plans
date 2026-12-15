@@ -113,6 +113,11 @@ export class Dialogs {
 <div class="field"><label>${esc(t('Installation method of the cables'))}</label>${sel('installMethod', { auto: 'From the construction', A1: 'A1: conduit in an insulated wall', B1: 'B1: conduit in or on a wall', C: 'C: cable clipped on a wall' }, s.installMethod ?? 'auto')}</div>
 <div class="field"><label>${esc(t('Groups bunched together near the panel'))}</label><input name="bundled" type="number" step="1" min="0" placeholder="${esc(t('0 = estimate'))}" value="${s.bundled || ''}"></div>
 </fieldset>
+<fieldset><legend>${esc(t('Solar PV and battery'))}</legend>
+<div class="field"><label>${esc(t('Solar PV inverter (kW)'))}</label><input name="pvKw" type="number" step="0.1" min="0" placeholder="${esc(t('none'))}" value="${s.pvKw || ''}"></div>
+<div class="field"><label>${esc(t('Home battery capacity (kWh)'))}</label><input name="batteryKwh" type="number" step="0.1" min="0" placeholder="${esc(t('none'))}" value="${s.batteryKwh || ''}"></div>
+<div class="field"><label>${esc(t('Home battery power (kW)'))}</label><input name="batteryKw" type="number" step="0.1" min="0" placeholder="${esc(t('none'))}" value="${s.batteryKw || ''}"></div>
+</fieldset>
 <fieldset><legend>${esc(t('Choices'))}</legend>
 <div class="field"><label>${esc(t('RCD strategy'))}</label>${sel('rcdStrategy', { grouped: 'Grouped RCDs (at least 2)', rcbo: 'RCBO per group' }, s.rcdStrategy)}</div>
 <div class="field"><label>${esc(t('Window outlets'))}</label>${sel('windowControl', { switch: 'Switch at the entrance', timer: 'Timer in the consumer unit', smart: 'Smart relay', none: 'Not switched' }, s.windowControl)}</div>
@@ -139,6 +144,7 @@ ${stores.map(([k, v]) => `<label style="margin-right:12px"><input type="checkbox
       for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch', 'heatPump', 'earthing', 'installMethod']) out[k] = fd.get(k);
       out.zsSupply = parseFloat(fd.get('zsSupply')) > 0 ? parseFloat(fd.get('zsSupply')) : null;
       out.bundled = parseInt(fd.get('bundled'), 10) > 0 ? parseInt(fd.get('bundled'), 10) : 0;
+      for (const k of ['pvKw', 'batteryKwh', 'batteryKw']) out[k] = parseFloat(fd.get(k)) > 0 ? parseFloat(fd.get(k)) : 0;
       for (const k of ['ceilingHeight', 'mainFuse', 'phases']) out[k] = parseFloat(fd.get(k));
       for (const k of ['smokeWired', 'data', 'accessPoints', 'ev', 'evLoadBalancing']) out[k] = fd.get(k) === 'on';
       out.stores = stores.map(([k]) => k).filter((k) => fd.get(`store_${k}`) === 'on');

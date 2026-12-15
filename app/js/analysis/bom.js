@@ -13,6 +13,7 @@ export function countMaterials(project, plan, runs) {
   const s = project.settings;
   const cons = CONSTRUCTION[s.construction] ?? CONSTRUCTION.timber;
   const need = {};
+  let doorbells = 0;
   const add = (id, qty, why) => {
     if (!id || !qty) return;
     need[id] ??= { qty: 0, why: new Set() };
@@ -21,6 +22,7 @@ export function countMaterials(project, plan, runs) {
   };
   for (const b of project.buildings) for (const f of b.floors) {
     for (const p of f.points) {
+      if (p.status === 'existing') continue; // renovation: the box and the device stay
       const ext = isOnExteriorWall(f, p);
       const wallBox = p.island ? 'box_flush' : (ext && cons.outerBox) || cons.box;
       switch (p.type) {
@@ -45,10 +47,22 @@ export function countMaterials(project, plan, runs) {
         case 'data': add(wallBox, 1, 'data'); add('data_outlet_2rj45', 1); break;
         case 'tv': add(wallBox, 1, 'data'); add('tv_outlet', 1); break;
         case 'ap': add('box_ceiling', 1, 'access points'); break;
+        case 'doorbell': add('doorbell_button', 1); doorbells++; break;
+        case 'alarm': case 'fibre': add(wallBox, 1, 'data'); break;
         case 'smoke': add((p.wired ?? s.smokeWired) ? 'smoke_alarm_230' : 'smoke_alarm', 1); if (p.wired ?? s.smokeWired) add('box_ceiling', 1); break;
         default:
       }
     }
+  }
+  if (doorbells) add('doorbell_chime', 1, 'one chime for all push buttons; bell transformer or battery per chime');
+  // main protective bonding (skyddsutjämning): incoming metal pipes to the main earthing terminal
+  const newMain = plan.boards.some((b) => b.panel.kind === 'main' && b.panel.status !== 'existing');
+  if (newMain) { add('cable_yg_6', 10, 'main protective bonding: water, district heating, gas'); add('earth_clamp', 2, 'main protective bonding'); }
+  // TT: own earth electrode (jordtag) per building with a panel
+  const ttBuildings = new Set(plan.boards.filter((b) => b.panel.status !== 'existing').map((b) => b.building));
+  if (s.earthing === 'TT' && ttBuildings.size) {
+    add('earth_rod', ttBuildings.size, 'TT: earth electrode per building with a panel; the electrician measures the earth resistance');
+    add('cable_yg_16', 5 * ttBuildings.size, 'TT: earth electrode to the main earthing terminal');
   }
   // boxes → connectors (≈ 3 per box)
   const boxes = Object.entries(need).filter(([k]) => k.startsWith('box_')).reduce((t, [, v]) => t + v.qty, 0);
@@ -60,7 +74,7 @@ export function countMaterials(project, plan, runs) {
   // cables and conduit
   const map = cons.conduit ? CABLE_ITEM.conduit : CABLE_ITEM.surface;
   const cables = {};
-  for (const r of runs.circuits.values()) cables[r.cable] = (cables[r.cable] || 0) + r.length;
+  for (const r of runs.circuits.values()) cables[r.cable] = (cables[r.cable] || 0) + (r.newLength ?? r.length);
   for (const x of runs.extraCables) cables[x.cable] = (cables[x.cable] || 0) + x.length;
   for (const [cable, L] of Object.entries(cables)) {
     // the EV cable and the main feed are cables, not pre-wired conduit
@@ -84,7 +98,7 @@ export function countMaterials(project, plan, runs) {
   }
   // panels
   for (const board of plan.boards) {
-    add(board.panel.kind === 'main' ? 'consumer_unit' : 'consumer_unit_small', 1, `${board.size} modules`);
+    if (board.panel.status !== 'existing') add(board.panel.kind === 'main' ? 'consumer_unit' : 'consumer_unit_small', 1, `${board.size} modules`);
     add('rcd_4p_40a_30ma', board.rcds.length, 'RCDs');
     if (board.panel.kind === 'main' && board.layout.some((l) => l.what === 'spd')) add('spd_type2', 1);
     for (const c of board.circuits) {
@@ -160,7 +174,7 @@ export function priceMaterials(need, catalog, stores) {
     }
     lines.push(line);
   }
-  const order = ['panel', 'cable', 'boxes', 'devices', 'data', 'safety', 'outdoor', 'other'];
+  const order = ['panel', 'cable', 'boxes', 'devices', 'data', 'safety', 'earthing', 'outdoor', 'other'];
   lines.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.name.localeCompare(b.name));
   for (const t of Object.values(totals)) t.sum = Math.round(t.sum);
   return { lines, totals, unknown };

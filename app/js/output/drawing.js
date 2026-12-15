@@ -82,7 +82,7 @@ function fixtureSvg(x, t, sel) {
   return `<g class="fixture${sel ? ' selected' : ''}" data-id="${x.id}" transform="translate(${f3(x.x)} ${f3(x.y)}) rotate(${rot})">${inner}${label}</g>`;
 }
 
-const SHORT = { heat_pump_air_air: 'LLVP', heat_pump_air_water: 'LVVP', washing_machine: 'TM', tumble_dryer: 'TT', dishwasher: 'DM', fridge: 'K', freezer: 'F', fridge_freezer: 'KF', oven: 'U', microwave: 'MV', hood: 'FL', water_heater: 'VVB', heat_pump: 'VP', fan: 'FL', floor_heating: 'GV', sauna: 'B', media: 'IT' };
+const SHORT = { heat_pump_air_air: 'LLVP', heat_pump_air_water: 'LVVP', washing_machine: 'TM', tumble_dryer: 'TT', dishwasher: 'DM', fridge: 'K', freezer: 'F', fridge_freezer: 'KF', oven: 'U', microwave: 'MV', hood: 'FL', water_heater: 'VVB', heat_pump: 'VP', fan: 'FL', floor_heating: 'GV', sauna: 'B', media: 'IT', pv_inverter: 'SOL', battery: 'BAT' };
 
 /**
  * One floor as an SVG <g>. ctx: { analysis, layers: Set of 'background','rooms','fixtures','points','runs','data',
@@ -130,7 +130,8 @@ export function renderFloor(project, building, floor, ctx = {}) {
   if (L.has('points')) {
     for (const p of floor.panels) {
       const sym = p.kind === 'media' ? 'panel_media' : p.kind === 'sub' ? 'panel_sub' : 'panel_main';
-      out.push(pointSymbol({ ...p, h: p.h ?? 1.5 }, sym, { cls: `panel${sel.has(p.id) ? ' selected' : ''}`, attrs: `data-id="${p.id}"`, label: p.kind === 'media' ? '' : esc(t(p.name ?? '')) }));
+      out.push(pointSymbol({ ...p, h: p.h ?? 1.5 }, sym, { cls: `panel${sel.has(p.id) ? ' selected' : ''}${p.status ? ` st-${p.status}` : ''}`, attrs: `data-id="${p.id}"${STATUS_COLOUR[p.status] ? ` style="color:${STATUS_COLOUR[p.status]}"` : ''}`, label: p.kind === 'media' ? '' : esc(t(p.name ?? '')) }));
+      if (p.status === 'remove') out.push(removeMark(p));
     }
     for (const p of floor.points) {
       const pt = POINT_TYPES[p.type];
@@ -140,9 +141,10 @@ export function renderFloor(project, building, floor, ctx = {}) {
       const q = { ...p, applianceShort: SHORT[p.appliance] ?? '', phaseMark: c ? (c.poles === 3 ? '3~' : '1~') : undefined };
       out.push(pointSymbol(q, pt.sym, {
         label: L.has('labels') ? esc(label) : '',
-        cls: `${p.pinned ? 'pinned ' : ''}${p.origin?.startsWith('rule:') ? 'suggested ' : ''}${sel.has(p.id) ? 'selected' : ''} t-${p.type}`,
-        attrs: `data-id="${p.id}"${c ? ` style="color:${runColour(c.number)}"` : ''}`,
+        cls: `${p.pinned ? 'pinned ' : ''}${p.origin?.startsWith('rule:') ? 'suggested ' : ''}${sel.has(p.id) ? 'selected' : ''} t-${p.type}${p.status ? ` st-${p.status}` : ''}`,
+        attrs: `data-id="${p.id}"${ctx.progress ? ` style="color:${PROGRESS[p.progress ?? 'none'].colour}"` : STATUS_COLOUR[p.status] ? ` style="color:${STATUS_COLOUR[p.status]}"` : c ? ` style="color:${runColour(c.number)}"` : ''}`,
       }));
+      if (p.status === 'remove') out.push(removeMark(p));
     }
   }
   return out.join('\n');
@@ -250,6 +252,8 @@ export function boardShort(plan, board) {
 /** CSS for the drawing (used inline in the print sheet and by the editor). */
 export const DRAWING_CSS = `
 .room{fill:#f6f7f9;stroke:none}
+.removex line{stroke:#c00;stroke-width:0.035}
+.st-existing{opacity:0.75}
 .room.selected{fill:#dbe9ff}
 .wall{stroke:#222;stroke-linecap:square}
 .wall.ext{stroke:#111}
@@ -284,11 +288,30 @@ export const DRAWING_CSS = `
 text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 `;
 
+/** Site progress of a point: what is done (box and conduit, cable pulled, connected and tested). */
+export const PROGRESS = {
+  none: { label: 'Not started', colour: '#9a9a9a' },
+  rough: { label: 'Box and conduit', colour: '#e69f00' },
+  pulled: { label: 'Cable pulled', colour: '#0072b2' },
+  done: { label: 'Connected and tested', colour: '#009e73' },
+};
+export const PROGRESS_ORDER = ['none', 'rough', 'pulled', 'done'];
+
+/** Renovation: existing points grey, points to be removed red and crossed out. */
+const STATUS_COLOUR = { existing: '#8a8a8a', remove: '#c00' };
+export function removeMark(p, r = 0.16) {
+  return `<g class="removex" pointer-events="none"><line x1="${f3(p.x - r)}" y1="${f3(p.y - r)}" x2="${f3(p.x + r)}" y2="${f3(p.y + r)}"/><line x1="${f3(p.x - r)}" y1="${f3(p.y + r)}" x2="${f3(p.x + r)}" y2="${f3(p.y - r)}"/></g>`;
+}
+
 /** Legend as SVG rows (width ~ 5 m in drawing units). */
 export function legendSvg(t = ident, x = 0, y = 0, used = null) {
   const rows = LEGEND.filter(([k]) => !used || used.has(k));
   return rows.map(([k, label, props], i) => {
     const yy = y + i * 0.55;
+    if (k.startsWith('status_')) {
+      const sym = pointSymbol({ x: 0.3, y: -0.2, h: 1, angle: 90, sockets: 2 }, 'outlet');
+      return `<g transform="translate(${x} ${yy})"><g class="${k === 'status_existing' ? 'st-existing' : 'st-remove'}" style="color:${k === 'status_existing' ? '#8a8a8a' : '#c00'}">${sym}</g>${k === 'status_remove' ? removeMark({ x: 0.3, y: -0.05 }) : ''}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}</text></g>`;
+    }
     return `<g transform="translate(${x} ${yy})">${pointSymbol({ x: 0.3, y: -0.2, h: k.startsWith('panel') || ['ceiling', 'ap', 'smoke'].includes(k) ? (['ceiling', 'ap', 'smoke'].includes(k) ? null : 1) : 1, angle: 90, ...props }, k)}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}</text></g>`;
   }).join('');
 }
@@ -321,6 +344,7 @@ export function usedSymbols(floors) {
       if (k) s.add(k);
     }
     for (const p of f.panels) s.add(p.kind === 'media' ? 'panel_media' : p.kind === 'sub' ? 'panel_sub' : 'panel_main');
+    for (const p of [...f.points, ...f.panels]) if (p.status === 'existing' || p.status === 'remove') s.add(`status_${p.status}`);
   }
   return s;
 }

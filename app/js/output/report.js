@@ -5,7 +5,8 @@ import { scheduleRows, scheduleHTML, doorLabelHTML, cableRows, cableHTML, pullRo
 import { panelLayoutSVG, singleLineSVG } from './panel.js';
 import { bomHTML, labourHTML } from './bomview.js';
 import { CONSTRUCTION, WIRING } from '../core/model.js';
-import { protocolHTML, notificationHTML, revisionsHTML } from './documents.js';
+import { protocolHTML, notificationHTML, revisionsHTML, tradesHTML } from './documents.js';
+import { elevationsSvg, elevationRooms } from './elevation.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ident = (s) => s;
@@ -16,7 +17,7 @@ export function messageText(m, t = ident) {
 }
 
 export const REPORT_CSS = `
-td.fill{min-width:60px;height:18px}.protocol td.fill{border-bottom:1px solid #999}h2.pb{break-before:page}
+div.elevation{break-inside:avoid;margin:8px 0}td.fill{min-width:60px;height:18px}.protocol td.fill{border-bottom:1px solid #999}h2.pb{break-before:page}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#202124;margin:0;padding:16px;font-size:12px}
 h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px;border-bottom:1px solid #dadce0;padding-bottom:4px}
 .disclaimer{background:#fef7e0;border:1px solid #f9ab00;padding:8px 12px;border-radius:6px;margin:8px 0}
@@ -63,6 +64,12 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   const floorsWith = [];
   for (const b of project.buildings) for (const f of b.floors) if (f.rooms.length || f.points.length) floorsWith.push([b, f]);
   for (const [b, f] of floorsWith) parts.push(`<div class="sheet">${renderSheet(project, b, f, { analysis, t, date: d, sheet: 'trace' })}</div>`);
+  // wall elevations of the wet rooms and the kitchen
+  const elev = floorsWith.flatMap(([b, f]) => elevationRooms(f).map((r) => [b, f, r]));
+  if (elev.length) {
+    parts.push(`<h2 class="pb">${esc(t('Wall elevations'))} (${esc(t('väggvyer'))})</h2>`);
+    for (const [b, f, r] of elev) parts.push(`<div class="elevation">${elevationsSvg(project, f, r, rules, { t, title: `${b.name} · ${f.name} · ${r.name ?? t(r.type ?? '')}` })}</div>`);
+  }
   const pulls = pullRows(project, analysis, t);
   parts.push(`<h2>${esc(t('Pull list'))}</h2>${pullHTML(pulls, t)}`);
   if (groupSheets) {
@@ -84,6 +91,7 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
     parts.push(`<h2>${esc(board.panel.name ?? t('Consumer unit'))}: ${esc(t('single-line diagram'))}</h2>${singleLineSVG(project, analysis.plan, board, t)}`);
   }
   parts.push(`<h2>${esc(t('Cable list'))}</h2>${cableHTML(cableRows(analysis, t), t)}`);
+  parts.push(`<h2>${esc(t('Penetrations and tight boxes'))} (${esc(t('for the other trades'))})</h2>${tradesHTML(analysis.trades, t)}`);
   parts.push(`<h2>${esc(t('Notification to the grid operator'))} (${esc(t('föranmälan'))})</h2>${notificationHTML(project, analysis, t)}`);
   parts.push(`<h2 class="pb">${esc(t('Inspection and test protocol'))} (${esc(t('egenkontroll'))})</h2>${protocolHTML(project, analysis, t)}`);
   parts.push(`<h2>${esc(t('Shopping list'))}</h2>${bomHTML(analysis.bom, rules.catalog, t)}`);

@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const ident = (s) => s;
 const kr = (v) => (v == null ? '—' : `${Math.round(v).toLocaleString('sv-SE')} kr`);
 
-const GROUPS = { panel: 'Consumer unit', cable: 'Cable and conduit', boxes: 'Boxes and connectors', devices: 'Outlets, switches and points', data: 'Network', safety: 'Safety', outdoor: 'Outdoor', other: 'Other' };
+const GROUPS = { panel: 'Consumer unit', cable: 'Cable and conduit', boxes: 'Boxes and connectors', devices: 'Outlets, switches and points', data: 'Network', safety: 'Safety', earthing: 'Earthing and bonding', outdoor: 'Outdoor', other: 'Other' };
 
 /** Cheapest store per line (only among priced offers). */
 function cheapest(line) {

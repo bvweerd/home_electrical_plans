@@ -10,7 +10,14 @@ From the result it produces:
 - a group schedule (*gruppförteckning*) and a single-line diagram of the consumer unit,
 - cable and conduit lengths per run,
 - a shopping list (BOM) priced at Swedish DIY stores (Bauhaus, Byggmax, Hornbach, Jula, Kjell),
-- a checklist for the registered electrician (*elinstallationsföretag*).
+- a checklist for the registered electrician (*elinstallationsföretag*): cable capacity with grouping, loop
+  impedance (Zs) and short-circuit current per group, box entries, main protective bonding, TT earth electrode,
+- an inspection and test protocol (*egenkontroll*), the data for the grid notification (*föranmälan*), revisions and
+  an as-built status on the drawings,
+- an order list with E-numbers for an electrical wholesaler and a labour estimate (with ROT),
+- for the site: wall elevations of wet rooms and kitchens, notes on penetrations and airtight boxes for the other
+  trades, a site mode to tick off progress per point (also on a phone), and DXF export of a floor,
+- renovation: points and panels marked existing (kept) or to be removed.
 
 The editor works the way a drafter does, in three modes (keys 1, 2, 3): **Floor plan** (draw and drag walls,
 corners, doors and windows; rooms and wall points follow), **Points** (place and move outlets, lights, switches and

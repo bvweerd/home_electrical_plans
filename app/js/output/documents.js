@@ -80,11 +80,18 @@ export function notificationRows(project, analysis, t = ident) {
   for (const board of analysis.plan.boards) for (const c of board.circuits) {
     const ap = APPLIANCES[c.appliance];
     const big = c.kind === 'ev' || ap?.isolator || (ap && (ap.W ?? 0) >= 2000) || c.poles === 3;
-    if (!big || c.kind === 'feed') continue;
+    if (!big || c.kind === 'feed' || c.appliance === 'pv_inverter' || c.appliance === 'battery') continue;
     rows.push({ what: t(c.label ?? c.kind), kw: Math.round((c.loadW || ap?.W || 0) / 100) / 10, phases: c.poles === 3 ? 3 : 1, prot: `${c.curve ?? 'C'}${c.prot}` });
   }
-  if (Number(s.pvKw) > 0) rows.push({ what: t('Solar panels (micro-production)'), kw: Number(s.pvKw), phases: Number(s.pvKw) > 4.6 ? 3 : 1, prot: '', gen: true });
-  if (Number(s.batteryKwh) > 0) rows.push({ what: t('Home battery'), kw: Number(s.batteryKw) || 0, phases: 3, prot: '', gen: true });
+  // generation and storage from the settings, with the protection of their circuit when it is placed
+  const circ = (key) => analysis.plan.boards.flatMap((b) => b.circuits).find((c) => c.appliance === key);
+  const prot = (c) => (c ? `${c.curve ?? 'C'}${c.prot}` : '');
+  const phases = (c, kw) => (c ? (c.poles === 3 ? 3 : 1) : s.phases === 1 || kw <= 3.68 ? 1 : 3);
+  if (Number(s.pvKw) > 0) { const c = circ('pv_inverter'); rows.push({ what: t('Solar panels (micro-production)'), kw: Number(s.pvKw), phases: phases(c, Number(s.pvKw)), prot: prot(c), gen: true }); }
+  if (Number(s.batteryKwh) > 0 || Number(s.batteryKw) > 0) {
+    const c = circ('battery');
+    rows.push({ what: `${t('Home battery')}${Number(s.batteryKwh) > 0 ? ` ${Number(s.batteryKwh)} kWh` : ''}`, kw: Number(s.batteryKw) || 0, phases: phases(c, Number(s.batteryKw) || 0), prot: prot(c), gen: true });
+  }
   return rows;
 }
 
@@ -97,4 +104,24 @@ export function notificationHTML(project, analysis, t = ident) {
 </table>
 <table class="schedule"><thead><tr><th>${esc(t('Equipment'))}</th><th>kW</th><th>${esc(t('Phases'))}</th><th>${esc(t('Protection'))}</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.what)}${r.gen ? ` (${esc(t('generator'))})` : ''}</td><td>${r.kw || ''}</td><td>${r.phases}</td><td>${esc(r.prot)}</td></tr>`).join('') || `<tr><td colspan="4">—</td></tr>`}</tbody></table>
 <p class="note">${esc(t('The registered installer files the notification (föranmälan) with the grid operator before work on the connection, a larger main fuse, an EV charger, a heat pump or solar panels, and the completion notice (färdiganmälan) afterwards.'))}</p>`;
+}
+
+/** Notes for the carpenter, the wet-room installer and the fire consultant: penetrations and tight boxes. */
+export function tradesHTML(tr, t = ident) {
+  if (!tr) return '';
+  const KIND = {
+    fire: 'Fire-separating wall: seal every penetration with an approved fire sealant or collar (brandtätning).',
+    envelope: 'Through the building envelope: airtight and weatherproof seal (vapour barrier and façade).',
+    wet: 'Wet-room wall: penetrations only outside the waterproofing, or with a certified collar (tätskikt, branschregler Säker Vatten / GVK / BKR).',
+    plate: 'Hole in the top plate (hammarband) above the ceiling.',
+  };
+  const rows = tr.rows.map((r) => `<tr><td>${esc(r.building)} · ${esc(r.floor)}</td><td>${esc(r.rooms.map((x) => (x ? t(x) : t('outside'))).join(' ↔ '))}</td><td class="num">${r.n}</td><td>${esc(t(KIND[r.kind]))}</td></tr>`).join('');
+  const boxes = [
+    tr.timber && tr.airtightWall ? `${tr.airtightWall} × ${t('airtight boxes in exterior walls (vapour barrier)')}` : '',
+    tr.timber && tr.airtightCeiling ? `${tr.airtightCeiling} × ${t('airtight ceiling boxes under the roof, or an installation layer inside the vapour barrier')}` : '',
+    tr.wetBoxes ? `${tr.wetBoxes} × ${t('boxes in wet rooms: sealed to the waterproofing with the manufacturer\'s collar')}` : '',
+  ].filter(Boolean);
+  return `<table class="schedule"><thead><tr><th>${esc(t('Where'))}</th><th>${esc(t('Wall between'))}</th><th>${esc(t('Conduits'))}</th><th>${esc(t('What to do'))}</th></tr></thead><tbody>${rows || `<tr><td colspan="4">—</td></tr>`}</tbody></table>`
+    + (boxes.length ? `<ul>${boxes.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : '')
+    + `<p class="note">${esc(t('From the planned routes; the conduit count per wall is an estimate. Agree the penetrations with the carpenter and the wet-room installer before closing the walls.'))}</p>`;
 }

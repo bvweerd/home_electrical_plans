@@ -26,6 +26,8 @@ tasks:
   module:       {min: 15,  diy: false, label: "Breakers, RCDs and other modules"}
   ev:           {min: 180, diy: false, label: "EV charger installed"}
   isolator:     {min: 60,  diy: false, label: "Safety switch for the outdoor unit"}
+  bonding:      {min: 30,  diy: false, label: "Bonding conductor and clamp on an incoming pipe"}
+  earth_rod:    {min: 90,  diy: false, label: "Earth electrode driven, connected and measured"}
   outdoor:      {min: 30,  diy: false, label: "Outdoor outlets and lights"}
   smoke:        {min: 10,  diy: true,  label: "Battery smoke alarms"}
   smoke_230:    {min: 25,  diy: false, label: "Wired smoke alarms"}

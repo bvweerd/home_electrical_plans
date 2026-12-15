@@ -1,5 +1,5 @@
 // The drawing canvas: pan/zoom, rendering of the current floor (output/drawing.js markup) and the tools.
-import { renderFloor, floorBounds, DRAWING_CSS } from '../output/drawing.js';
+import { renderFloor, floorBounds, DRAWING_CSS, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, isLight } from '../core/types.js';
 import { dist, centroid, closestOnSegment, sub, dot } from '../core/geom.js';
 import { roomAt } from '../import/rooms.js';
@@ -15,6 +15,7 @@ const MODES = {
   plan: { pick: ['walls', 'openings', 'rooms', 'fixtures'], drag: ['walls', 'openings', 'fixtures'] },
   points: { pick: ['points', 'panels', 'fixtures', 'rooms', 'walls', 'openings'], drag: ['points', 'panels', 'fixtures'] },
   routes: { pick: ['points', 'panels'], drag: [] },
+  site: { pick: ['points'], drag: [] },
 };
 const RULER = 20; // px
 const STEPS = [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100];
@@ -78,7 +79,7 @@ export class Canvas {
     if (!store.project) return;
     const b = store.building, f = store.floor;
     const an = this.app.analysis;
-    const scene = renderFloor(store.project, b, f, { analysis: an, layers: this.layers, selected: store.selected, t, focus: this.app.focusRun ?? null });
+    const scene = renderFloor(store.project, b, f, { analysis: an, layers: this.layers, selected: store.selected, t, focus: this.app.focusRun ?? null, progress: this.mode === 'site' });
     const v = this.view;
     let overlay = '';
     // a selected wall: its corner handles and the lengths of it and the walls against it; a selected door or
@@ -250,7 +251,7 @@ export class Canvas {
     const f = this.store.floor;
     if (!f || !this.layers.has('points') || !MODES[this.mode].pick.includes('points')) return [];
     const p = this.toWorld(e);
-    const r = Math.max(14 / this.view.k, 0.2);
+    const r = Math.max((e.pointerType === 'touch' ? 26 : 14) / this.view.k, 0.2); // a finger is wider
     const hits = [];
     for (const o of [...f.points, ...f.panels]) {
       // wall symbols are drawn a little into the room from the box position: test both
@@ -297,7 +298,15 @@ export class Canvas {
         if (key) { this.app.showRun(key); return; }
         if (this.app.focusRun) this.app.showRun(null);
       }
-      if (!tg || this.mode === 'routes') {
+      if (this.mode === 'site' && tg?.kind === 'points') {
+        // site: a click moves the point one step on (box and conduit → cable pulled → connected → not started)
+        const o = tg.obj, next = PROGRESS_ORDER[(PROGRESS_ORDER.indexOf(o.progress ?? 'none') + 1) % PROGRESS_ORDER.length];
+        st.commit(() => { if (next === 'none') delete o.progress; else o.progress = next; });
+        st.select(o.id);
+        this.app.toast(`${t(POINT_TYPES[o.type]?.label ?? o.type)}: ${t(PROGRESS[next].label)}`, 1500);
+        return;
+      }
+      if (!tg || this.mode === 'routes' || this.mode === 'site') {
         st.select([], false);
         this.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: this.view.x, vy: this.view.y };
         this.svg.setPointerCapture(e.pointerId);
@@ -554,7 +563,7 @@ export class Canvas {
       return;
     }
     if (e.key.toLowerCase() === 'f') this.fit();
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && ['1', '2', '3'].includes(e.key)) this.app.setMode?.(['plan', 'points', 'routes'][+e.key - 1]);
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && ['1', '2', '3', '4'].includes(e.key)) this.app.setMode?.(['plan', 'points', 'routes', 'site'][+e.key - 1]);
     if (!e.ctrlKey && !e.metaKey && !e.altKey) {
       const k = e.key.toLowerCase(), plan = this.mode === 'plan';
       if (k === 'v') this.setTool('select');

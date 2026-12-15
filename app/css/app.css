@@ -184,3 +184,26 @@ body.dragging-tool, body.dragging-tool * { cursor: copy !important; user-select:
 .help dt { font-weight: 600; white-space: nowrap; }
 .help dd { margin: 0; }
 #canvas.tool-select.over-point { cursor: pointer; }
+
+/* site progress */
+.progressbar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin: 4px 0 8px; }
+.progressbar span { display: block; height: 100%; background: #009e73; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
+table.mini { border-collapse: collapse; width: 100%; margin-bottom: 8px; font-size: 13px; }
+table.mini td, table.mini th { padding: 2px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+table.mini .num { text-align: right; }
+
+/* phones and tablets: drawing on top, tools in a row, the side panel below */
+@media (max-width: 900px) {
+  .top { padding: 6px 8px; }
+  .pname { min-width: 0; width: 60vw; }
+  .actions .btn { padding: 4px 8px; font-size: 13px; }
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(55vh, 1fr) auto; }
+  .tools { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); padding: 4px; }
+  .tools .tool { min-width: 58px; }
+  .tools hr { border-top: none; border-left: 1px solid var(--line); margin: 4px 2px; }
+  .side { border-left: none; border-top: 1px solid var(--line); max-height: 45vh; }
+  .layers { max-width: calc(100% - 40px); bottom: 44px; }
+  .hint { max-width: calc(100% - 90px); }
+  .foot { display: none; }
+}

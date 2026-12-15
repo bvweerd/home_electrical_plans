@@ -19,6 +19,9 @@ const SRC = {
   worktop: 'Voltimum kök (≤ 1 m between worktop outlets)',
   feed: 'SS 436 40 00 § 411 / § 536 (selectivity); Hager: 300 mA type S only as installation protection',
   isolator: 'SS 436 40 00 § 537 (switching off for maintenance); manufacturer instructions',
+  bonding: 'SS 436 40 00 § 411.3.1.2 and § 544.1',
+  tt: 'SS 436 40 00 § 411.5 (TT system: fault protection by RCD)',
+  pv: 'SS 436 40 00 § 712; Energiföretagen, Anslutning av mikroproduktion (verify)',
 };
 
 export function runChecks(project, plan, runs, load, rules) {
@@ -98,6 +101,21 @@ export function runChecks(project, plan, runs, load, rules) {
       if (c.kind === 'ev') msg('info', 'ev', 'EV charger: type B RCD, or type A with 6 mA DC detection (often built into the charger).', {}, c.points, SRC.ev);
     }
     if (board.panel.kind === 'sub' && !board.fedBy) msg('warn', 'sub_feed', 'Sub-panel without a feed from the main panel.', {}, [board.panel.id]);
+  }
+  // earthing and bonding
+  const s = project.settings;
+  const main = plan.boards.find((b) => b.panel.kind === 'main');
+  if (main && main.panel.status !== 'existing') msg('info', 'bonding', 'Main protective bonding (skyddsutjämning): connect incoming metal water, district-heating and gas pipes to the main earthing terminal with at least 6 mm² Cu.', {}, [main.panel.id], SRC.bonding);
+  if (s.earthing === 'TT') {
+    msg('info', 'tt_electrode', 'TT system: an earth electrode (jordtag) per building; the electrician measures its resistance (RA × IΔn ≤ 50 V).', {}, [], SRC.tt);
+    for (const board of plan.boards) for (const c of board.circuits) if (!c.rcd && c.kind !== 'feed') msg('error', 'tt_rcd', 'Group {n} ({label}): without an RCD in a TT system; fault protection needs one.', { n: c.numberLabel, label: c.label }, c.points, SRC.tt);
+  }
+  // solar PV and battery
+  if ((s.pvKw ?? 0) > 0) {
+    const has = project.buildings.some((b) => b.floors.some((f) => f.points.some((p) => p.appliance === 'pv_inverter')));
+    if (!has) msg('warn', 'pv_point', 'Solar PV of {kw} kW in the settings, but no inverter connection is placed.', { kw: s.pvKw }, [], SRC.pv);
+    if (s.phases === 1 && s.pvKw > 3.68) msg('warn', 'pv_phase', 'Solar PV of {kw} kW on a single-phase supply: grid operators usually allow up to 16 A (3.7 kW) on one phase.', { kw: s.pvKw }, [], SRC.pv);
+    msg('info', 'pv', 'Solar PV: notify the grid operator before installation (föranmälan, installationsmedgivande); DC isolator and labels by the installer.', {}, [], SRC.pv);
   }
   for (const w of plan.warnings) if (w.code === 'no_panel') msg('error', 'no_panel', 'No consumer unit placed: run the suggestions or place one.', {}, []);
   // kitchen worktop spacing

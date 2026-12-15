@@ -3,7 +3,7 @@
 // suggestions ("origin: rule:…").
 import { area, centroid, dist, manhattan, pointInPoly, add, mul } from '../core/geom.js';
 import { uid, floorsOf } from '../core/model.js';
-import { WET_ROOMS } from '../core/types.js';
+import { WET_ROOMS, APPLIANCES, isLowVoltage } from '../core/types.js';
 import { furnishRoom } from './furnish.js';
 import { roomEdges, posOn, facing, freeSpans, hingeSide } from './roomgeo.js';
 import { RoomPlanner, lights, switches, exteriorDoors, windowOutlets, fixturePoints, kitchen, wetRoom, fillOutlets, dataPoints, wallPoint, ceilingPoint } from './points.js';
@@ -169,7 +169,7 @@ function placePanels(project, building, rules) {
   const ground = building.floors.find((f) => f.level === 0) ?? building.floors[0];
   const all = building.floors.flatMap((f) => f.panels);
   const kind = building.kind === 'main' ? 'main' : 'sub';
-  const hasPower = building.floors.some((f) => f.points.some((p) => !['data', 'ap', 'tv', 'smoke'].includes(p.type)));
+  const hasPower = building.floors.some((f) => f.points.some((p) => p.type !== 'smoke' && !isLowVoltage(p.type)));
   if (!all.some((p) => p.kind === kind) && (kind === 'main' || (hasPower && building.wantSubPanel !== false))) {
     const pos = choosePanelPosition(project, building, ground, rules, kind);
     if (pos) ground.panels.push(pos);
@@ -275,6 +275,38 @@ function heatPump(project, rules) {
   }
 }
 
+/**
+ * Solar PV inverter and home battery (settings.pvKw, settings.batteryKw): fixed connections on the wall of the
+ * consumer unit or nearby (practice: short AC cable, the inverter in a dry, ventilated room).
+ */
+function pvAndBattery(project) {
+  const s = project.settings;
+  const want = [['pv_inverter', (s.pvKw ?? 0) > 0], ['battery', (s.batteryKw ?? 0) > 0 || (s.batteryKwh ?? 0) > 0]];
+  const host = project.buildings.find((b) => b.kind === 'main') ?? project.buildings[0];
+  const at = host?.floors.find((f) => f.panels.some((p) => p.kind === 'main'));
+  const panel = at?.panels.find((p) => p.kind === 'main');
+  if (!panel) return;
+  for (const [appliance, on] of want) {
+    if (!on || project.buildings.some((b) => b.floors.some((f) => f.points.some((p) => p.appliance === appliance && !isSuggestion(p))))) continue;
+    const room = at.rooms.find((r) => r.id === panel.roomId);
+    if (!room) continue;
+    // nearest free wall spot: same wall as the panel first, ≥ 0.6 m from the panel and other points
+    let best = null;
+    for (const e of roomEdges(at, room)) {
+      for (let sp = 0.3; sp <= e.len - 0.3; sp += 0.05) {
+        if (e.openings.some((o) => sp > o.s0 - 0.2 && sp < o.s1 + 0.2)) continue;
+        const q = posOn(e, sp);
+        if (dist(q, panel) < 0.6 || at.points.some((x) => x.roomId === room.id && x.h != null && dist(x, q) < 0.5)) continue;
+        const cost = e.i === panel.edge ? Math.abs(sp - panel.s) : 3 + dist(q, panel);
+        if (!best || cost < best.cost) best = { e, sp, q, cost };
+      }
+    }
+    if (!best) continue;
+    const { e, sp, q } = best;
+    at.points.push({ id: uid('p'), type: 'fixed', x: q.x, y: q.y, angle: facing(e), h: APPLIANCES[appliance].h, roomId: room.id, wallId: e.wall?.id, edge: e.i, s: sp, appliance, origin: `rule:${appliance}` });
+  }
+}
+
 /** Run all suggestions (keeps pinned/user objects). */
 export function suggestProject(project, rules, { only } = {}) {
   clearSuggestions(project, only?.floor ?? null);
@@ -288,5 +320,6 @@ export function suggestProject(project, rules, { only } = {}) {
   evCharger(project, rules);
   heatPump(project, rules);
   for (const b of project.buildings) placePanels(project, b, rules);
+  pvAndBattery(project);
   return project;
 }

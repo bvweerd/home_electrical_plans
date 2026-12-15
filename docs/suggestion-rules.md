@@ -165,3 +165,20 @@ Not usual on Swedish drawings, which show points and group numbers; the app draw
 - **Junction boxes** (*kopplingsdosa*) in the ceiling of each room with the junction-box wiring method.
 - The **pull list** gives every stretch from box to box with route and length; lengths in the shopping list add
   0.3 m per box and 10 % waste.
+
+## 12. Installer checks, earthing and generation
+
+- **Cable capacity** (`rules/placement.yaml` → `protection`): IEC 60364-5-52 tables for the installation method
+  (A1 timber, B1 masonry/concrete, C surface, D1 ground) × the grouping factor of the groups that leave the panel
+  in the same direction. Groups loaded at most 30 % of their capacity do not count (IEC rule). A warning when Iz is
+  below the breaker.
+- **Loop impedance**: Zs at the meter (setting, default 0.35 Ω, ask the grid operator) + 2·L·ρ/A of the group (and
+  of the feed to a sub-panel); compared with U0 / (trip multiple × In). With an RCD: a warning; without: an error.
+- **Main protective bonding** (*skyddsutjämning*): an info message and 10 m of 6 mm² green-yellow + 2 pipe clamps
+  in the shopping list with a new main panel (SS 436 40 00 § 411.3.1.2, § 544.1).
+- **TT system**: an earth rod and 5 m of 16 mm² per building with a panel; an error for a group without an RCD.
+- **Solar PV and home battery** (settings in kW/kWh): a fixed connection beside the consumer unit for the inverter
+  and for the battery (practice), dedicated 16 A groups; a warning for more than 3.7 kW on a single-phase supply
+  (grid operators' usual limit, verify); both are listed in the grid notification.
+- **Low-voltage points**: doorbell push button, alarm point and fibre entry get an empty conduit to the media
+  cabinet like data outlets, without Cat 6 cable.

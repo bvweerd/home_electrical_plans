@@ -1,11 +1,11 @@
 // The side panel: properties of the selection, checks, groups, consumer unit and shopping list.
-import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isLight } from '../core/types.js';
+import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isLight, isLowVoltage } from '../core/types.js';
 import { area, dist } from '../core/geom.js';
 import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML, pullCSV } from '../output/schedule.js';
 import { panelLayoutSVG, singleLineSVG } from '../output/panel.js';
 import { bomHTML, bomCSV, wholesaleCSV, labourHTML } from '../output/bomview.js';
 import { messageText } from '../output/report.js';
-import { boardShort } from '../output/drawing.js';
+import { boardShort, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
 import { RATINGS, feedSettings } from '../analysis/circuits.js';
 import { pin, setWallLength } from './edit.js';
 import { explain } from '../core/why.js';
@@ -57,7 +57,7 @@ export class SidePanel {
   props() {
     const st = this.store;
     const sel = [...st.selected].map((id) => st.find(id)).filter(Boolean);
-    if (!sel.length) return this.toolOptions() + this.floorSummary();
+    if (!sel.length) return (this.app.canvas.mode === 'site' ? this.progressSummary() : this.toolOptions()) + this.floorSummary();
     if (sel.length > 1) return `<h3>${sel.length} ${esc(t('objects selected'))}</h3><div class="row"><button class="btn" data-act="delete">${esc(t('Delete'))}</button><button class="btn" data-act="unpin">${esc(t('Let suggestions replace them'))}</button></div>`;
     const { kind, obj: o, floor } = sel[0];
     let h = '';
@@ -66,13 +66,14 @@ export class SidePanel {
       const pt = POINT_TYPES[o.type];
       h += `<h3>${esc(t(pt?.label ?? o.type))} ${origin}</h3>`;
       h += field('Type', select('type', opts(POINT_TYPES, o.type)));
+      h += field('Renovation', select('status', `<option value="">${esc(t('New'))}</option><option value="existing"${o.status === 'existing' ? ' selected' : ''}>${esc(t('Existing, kept'))}</option><option value="remove"${o.status === 'remove' ? ' selected' : ''}>${esc(t('To be removed'))}</option>`));
       if (pt?.mount === 'wall') h += field('Height (m, box centre)', input('h', o.h, 'number', 'step="0.05" min="0" max="3"'));
       if (['outlet', 'window_outlet', 'worktop_outlet', 'outdoor_outlet'].includes(o.type)) h += field('Sockets', select('sockets', [1, 2, 3, 4, 6].map((n) => `<option${(o.sockets ?? 2) === n ? ' selected' : ''}>${n}</option>`).join('')));
       if (['appliance', 'fixed'].includes(o.type)) h += field('Appliance', select('appliance', `<option value="">—</option>${opts(APPLIANCES, o.appliance)}`));
       if (o.type === 'data') h += field('Ports', input('ports', o.ports ?? 2, 'number', 'min="1" max="8"'));
       if (o.type === 'smoke') h += field('Wired (230 V)', check('wired', o.wired));
       h += field('Label', input('label', o.label));
-      if (!isSwitch(o.type) && !['data', 'ap', 'tv', 'meter'].includes(o.type)) h += field('Own group name', input('circuit', o.circuit, 'text', `placeholder="${esc(t('automatic'))}"`));
+      if (!isSwitch(o.type) && !isLowVoltage(o.type) && o.type !== 'meter') h += field('Own group name', input('circuit', o.circuit, 'text', `placeholder="${esc(t('automatic'))}"`));
       if (isSwitch(o.type)) {
         // all lights of the floor, the linked ones first, then by distance
         const on = new Set(o.controls ?? []);
@@ -93,11 +94,12 @@ export class SidePanel {
       h += field('Name', input('name', o.name));
       h += field('Type', select('type', `<option value="">—</option>${opts(ROOM_TYPES, o.type)}`));
       h += `<p class="muted">${area(o.poly).toFixed(1)} m² · ${floor.points.filter((p) => p.roomId === o.id).length} ${esc(t('points'))}</p>`;
-      h += `<div class="row"><button class="btn" data-act="suggestRoom">${esc(t('Suggest again for this floor'))}</button></div>`;
+      h += `<div class="row"><button class="btn" data-act="suggestRoom">${esc(t('Suggest again for this floor'))}</button><button class="btn" data-act="elevations">${esc(t('Wall elevations'))}</button></div>`;
     } else if (kind === 'walls') {
       h += `<h3>${esc(t('Wall'))} ${origin}</h3>`;
       h += field('Thickness (m)', input('thickness', o.thickness, 'number', 'step="0.01" min="0.05" max="0.8"'));
       h += field('Exterior wall', check('exterior', o.exterior));
+      h += field('Fire-separating wall (brandcellsgräns)', check('fire', o.fire));
       h += field('Length (m)', input('length', num(dist(o.a, o.b)), 'number', 'step="0.01" min="0.1"'));
       h += `<p class="muted">${esc(t('Floor plan mode: drag the wall to move it, drag a corner to reshape. A new length moves the end at the corner handle B; the walls there follow.'))}</p>`;
     } else if (kind === 'openings') {
@@ -116,6 +118,7 @@ export class SidePanel {
       h += `<div class="row"><button class="btn" data-act="rotate">${esc(t('Rotate 90°'))} (R)</button></div>`;
     } else if (kind === 'panels') {
       h += `<h3>${esc(t(o.name ?? 'Panel'))} ${origin}</h3>`;
+      h += field('Renovation', select('status', `<option value="">${esc(t('New'))}</option><option value="existing"${o.status === 'existing' ? ' selected' : ''}>${esc(t('Existing, kept'))}</option><option value="remove"${o.status === 'remove' ? ' selected' : ''}>${esc(t('To be removed'))}</option>`));
       h += field('Name', input('name', o.name));
       h += field('Kind', select('kind', opts({ main: 'Consumer unit', sub: 'Sub-panel', media: 'Media cabinet' }, o.kind)));
       h += field('Height (m, centre)', input('h', o.h, 'number', 'step="0.05" min="0.3" max="2"'));
@@ -149,6 +152,25 @@ export class SidePanel {
       h += `<h3>${esc(t('Calibrate the scale'))}</h3><p class="muted">${esc(t('Click the two ends of a known length (a dimension line or a wall), then enter the real length.'))}</p>`;
     }
     return h;
+  }
+
+  /** Site mode: how far the work is, per step and per room. */
+  progressSummary() {
+    const st = this.store, f = st.floor;
+    const pts = f.points.filter((p) => p.status !== 'existing' && p.status !== 'remove');
+    const count = (list) => Object.fromEntries(PROGRESS_ORDER.map((k) => [k, list.filter((p) => (p.progress ?? 'none') === k).length]));
+    const all = count(pts);
+    const pct = pts.length ? Math.round(pts.reduce((t, p) => t + PROGRESS_ORDER.indexOf(p.progress ?? 'none'), 0) / (pts.length * 3) * 100) : 0;
+    let h = `<h3>${esc(t('Progress on site'))} · ${pct} %</h3><div class="progressbar"><span style="width:${pct}%"></span></div><table class="mini">`;
+    for (const k of PROGRESS_ORDER) h += `<tr><td><span class="dot" style="background:${PROGRESS[k].colour}"></span> ${esc(t(PROGRESS[k].label))}</td><td class="num">${all[k]}</td></tr>`;
+    h += `</table><table class="mini"><thead><tr><th>${esc(t('Room'))}</th>${PROGRESS_ORDER.slice(1).map((k) => `<th><span class="dot" style="background:${PROGRESS[k].colour}"></span></th>`).join('')}<th>${esc(t('points'))}</th></tr></thead><tbody>`;
+    for (const r of f.rooms) {
+      const list = pts.filter((p) => p.roomId === r.id);
+      if (!list.length) continue;
+      const c = count(list);
+      h += `<tr><td>${esc(r.name ?? t(ROOM_TYPES[r.type] ?? ''))}</td>${PROGRESS_ORDER.slice(1).map((k) => `<td class="num">${c[k] || ''}</td>`).join('')}<td class="num">${list.length}</td></tr>`;
+    }
+    return h + `</tbody></table><p class="muted">${esc(t('Click a point to mark the next step: box and conduit → cable pulled → connected and tested.'))}</p>`;
   }
 
   floorSummary() {
@@ -341,7 +363,7 @@ export class SidePanel {
       const prop = el.dataset.prop;
       let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
       if (prop === 'sockets') v = parseInt(v, 10);
-      if (v === '' && ['circuit', 'label', 'name', 'appliance', 'type'].includes(prop)) v = null;
+      if (v === '' && ['circuit', 'label', 'name', 'appliance', 'type', 'status'].includes(prop)) v = null;
       st.commit(() => {
         const fd = st.find(id);
         if (!fd) return;
@@ -396,6 +418,7 @@ export class SidePanel {
       if (act === 'import') { this.app.importFile(); return; }
       if (act === 'new') { this.app.newDialog(); return; }
       if (act === 'csvSchedule') { this.app.download(`${st.project.name}-group-schedule.csv`, '﻿' + scheduleCSV(scheduleRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
+      if (act === 'elevations') { this.app.elevations(ids[0]); return; }
       if (act === 'csvWholesale') { this.app.download(`${st.project.name}-wholesale.csv`, '\ufeff' + wholesaleCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
       if (act === 'csvBom') { this.app.download(`${st.project.name}-shopping-list.csv`, '﻿' + bomCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
     }

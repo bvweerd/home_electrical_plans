@@ -16,9 +16,9 @@ core  →  import ┐
 | core | `app/js/core/` | geometry (`geom.js`), the project model and settings (`model.js`), bathroom zones (`zones.js`), JSDoc types (`types.js`) | – |
 | import | `app/js/import/` | floor plan image → walls, openings, rooms, scale (`detect.js`); click-to-room (`rooms.js`); detection + labels → floor (`plan.js`); generated houses for tests and templates (`generate.js`) | core |
 | suggest | `app/js/suggest/` | rooms → furniture guesses (`furnish.js`), room edges with walls and neighbours (`roomgeo.js`), points, switches, window outlets (`points.js`), panel position and the whole run (`index.js`) | core |
-| analysis | `app/js/analysis/` | circuits and the consumer unit (`circuits.js`), conduit and data runs (`runs.js`), load and main fuse (`load.js`), rule checks (`checks.js`), material count and pricing (`bom.js`); `index.js` runs them in order | core, import, suggest |
-| output | `app/js/output/` | SVG symbols, drawings and A3 sheets, group schedule and CSV, panel layout and single-line, shopping list, printable report — all as strings | all lower layers |
-| ui | `app/js/ui/` | the editor: store (undo, autosave, share links), canvas (modes plan/points/routes, rulers, grid), edit operations without DOM (`edit.js`: wall and corner moves with rooms following), tools, side panels, dialogs, file import, i18n | everything |
+| analysis | `app/js/analysis/` | circuits and the consumer unit (`circuits.js`), conduit and data runs (`runs.js`), load and main fuse (`load.js`), rule checks (`checks.js`), cable capacity with grouping, loop impedance and short-circuit current, box entries (`protection.js`), material count and pricing (`bom.js`), labour hours (`labour.js`), penetrations and tight boxes for the other trades (`trades.js`); `index.js` drops points and panels marked *remove* and runs them in order | core, import, suggest |
+| output | `app/js/output/` | SVG symbols, drawings and A3 sheets (with revision and status), wall elevations of wet rooms and kitchens (`elevation.js`), group schedule and CSV, panel layout and single-line, shopping list with a wholesaler (E-number) CSV, test protocol, grid notification and revisions (`documents.js`), DXF R12 of a floor (`dxf.js`), printable report — all as strings | all lower layers |
+| ui | `app/js/ui/` | the editor: store (undo, autosave, share links), canvas (modes plan/points/routes/site, rulers, grid; site mode ticks off progress per point), edit operations without DOM (`edit.js`: wall and corner moves with rooms following), tools, side panels, dialogs, file import, i18n | everything |
 
 `import` and `suggest` are siblings and must not import each other. Everything below `ui` runs without the DOM, so
 Node can run the whole pipeline (`tools/check.mjs`). `npm run layers` enforces the table and rejects cycles.
@@ -27,12 +27,12 @@ Node can run the whole pipeline (`tools/check.mjs`). `npm run layers` enforces t
 
 ```
 project JSON ──suggestProject(project, rules)──▶ project with points and panels (pinned objects kept)
-            ──analyse(project, rules)──▶ { plan, runs, load, checks, bom }
+            ──analyse(project, rules)──▶ { plan, runs, load, checks, bom, labour, trades }
                                            │
                      output/*  ◀───────────┘  drawings, schedule, panel, BOM, report
 ```
 
-- `rules = { rooms, placement, catalog, why }`, loaded from `rules/*.yaml` and `catalog/*.yaml`.
+- `rules = { rooms, placement, catalog, why, labour }`, loaded from `rules/*.yaml` and `catalog/*.yaml`.
 - Every suggested object has `origin: 'rule:<id>'`; a user edit sets `pinned: true` and survives a new run.
 - Checks never change the project; they return messages with a rule id and a source.
 - Outputs get a translation function `t` injected; they never touch the DOM.

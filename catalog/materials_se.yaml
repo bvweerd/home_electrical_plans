@@ -594,3 +594,46 @@ items:
     offers:
       - {store: bauhaus, price: null}
       - {store: hornbach, price: null}
+
+  # --- Earthing and bonding (skyddsutjämning, jordtag) ---------------------------------------------------
+  cable_yg_6:
+    name: Bonding conductor 6 mm² green-yellow (H07V-K)
+    name_sv: Installationskabel RK 1×6 mm² gul/grön
+    group: earthing
+    unit: m
+    offers:
+      - {store: hornbach, product: "Installationskabel RK H07V-K 1×6 mm² grön/gul, metervara", price: 17.00, seen: 2026-12-15, url: https://www.hornbach.se/p/installationskabel-rk-h07-v-k-1x6-mm-gron-gul-metervara/3869295/}
+  cable_yg_16:
+    name: Earthing conductor 16 mm² green-yellow (H07V-R)
+    name_sv: Jordledare 1×16 mm² gul/grön
+    group: earthing
+    unit: m
+    offers: [{store: wholesale, price: null}]
+  earth_clamp:
+    name: Earthing clamp for pipes (bonding)
+    name_sv: Jordklammer för rör (skyddsutjämning)
+    group: earthing
+    unit: pcs
+    offers: [{store: wholesale, price: null}]
+  earth_rod:
+    name: Earth rod 1.5 m, copper-clad, with clamp (TT earth electrode)
+    name_sv: Jordspett 1,5 m kopparmantlat med klämma (jordtag)
+    group: earthing
+    unit: pcs
+    offers: [{store: wholesale, product: "Jordspett 5/8\" × 1,5 m (Ahlsell; price after login)", price: null, url: "https://www.ahlsell.se/10/el/elnatsmateriel/06-nedledning-och-jordning/djupjordning/0632006/"}]
+
+  # --- Doorbell -------------------------------------------------------------------------------------------
+  doorbell_chime:
+    name: Doorbell chime, wired 6–8 V
+    name_sv: Ringklocka trådbunden 6–8 V
+    group: devices
+    unit: pcs
+    offers:
+      - {store: hornbach, product: "Ringklocka 6-8V E2692N 2-tons vit", price: 89.00, seen: 2026-12-15, url: https://www.hornbach.se/p/ringklocka-6-8v-e2692n-2-tons-vit/3857162/}
+  doorbell_button:
+    name: Doorbell push button, wired
+    name_sv: Tryckknapp för dörrklocka, trådbunden
+    group: devices
+    unit: pcs
+    offers:
+      - {store: clas, product: "Tryckknapp för dörrklocka, trådbunden, vit", price: 79.90, seen: 2026-12-15, url: https://www.clasohlson.com/se/Tryckknapp-for-dorrklocka,-tradbunden,-vit/p/36-9985}

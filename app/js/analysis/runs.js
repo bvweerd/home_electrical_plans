@@ -5,6 +5,7 @@
 // Data: star from the media cabinet, one conduit per data box.
 import { manhattan, centroid, pointInPoly } from '../core/geom.js';
 import { ceilingOf } from '../core/model.js';
+import { isLowVoltage, POINT_TYPES } from '../core/types.js';
 import { crossSection } from './circuits.js';
 
 const FLOOR_HEIGHT = 2.7;
@@ -149,8 +150,12 @@ export function computeRuns(project, plan, rules) {
       }
       const boxes = items.length;
       const total = (length + boxes * R.box_reserve_m) * (1 + R.waste);
+      // renovation: cable to existing boxes is already there
+      const existing = new Set(items.filter((x) => x.o.status === 'existing').map((x) => x.o.id));
+      const newLen = segs.filter((x) => !existing.has(x.to)).reduce((t, x) => t + x.length, 0);
+      const newTotal = (newLen + (boxes - existing.size) * R.box_reserve_m) * (1 + R.waste);
       const junctions = s.wiring === 'junction' ? segs.filter((x) => x.fromJunction).map((x) => ({ id: x.from, x: x.a.x, y: x.a.y, floorId: x.floorId })).filter((j, i, all) => all.findIndex((k) => k.id === j.id) === i) : [];
-      circuits.set(c.key, { key: c.key, cable: c.cable, length: Math.ceil(total * 10) / 10, boxes, junctionBoxes: jb, segments: segs, junctions, rawLength: length, farthest });
+      circuits.set(c.key, { key: c.key, cable: c.cable, length: Math.ceil(total * 10) / 10, boxes, junctionBoxes: jb, segments: segs, junctions, rawLength: length, farthest, newLength: Math.ceil(newTotal * 10) / 10 });
       c.length = circuits.get(c.key).length;
     }
   }
@@ -185,11 +190,11 @@ export function computeRuns(project, plan, rules) {
   if (hub && s.data) {
     const H = pos(project, hub.b, hub.f, hub.o);
     for (const b of project.buildings) for (const f of b.floors) for (const p of f.points) {
-      if (!['data', 'ap', 'tv'].includes(p.type)) continue;
+      if (!isLowVoltage(p.type)) continue;
       const P = pos(project, b, f, p);
       const otherBuilding = b !== hub.b;
       const L = (routeLength(H, P) + (otherBuilding ? 2 * R.outbuilding_entry_m : 0) + 2 * R.box_reserve_m) * (1 + R.waste);
-      data.push({ point: p.id, type: p.type, ports: p.type === 'tv' ? 1 : (p.ports ?? (p.type === 'ap' ? 1 : 2)), length: Math.ceil(L * 10) / 10, path: lpath(H, P), floorId: f.id, buildingId: b.id, outbuilding: otherBuilding });
+      data.push({ point: p.id, type: p.type, ports: p.type === 'tv' ? 1 : (p.ports ?? POINT_TYPES[p.type]?.ports ?? 2), length: Math.ceil(L * 10) / 10, path: lpath(H, P), floorId: f.id, buildingId: b.id, outbuilding: otherBuilding });
     }
   }
   // totals per cable type

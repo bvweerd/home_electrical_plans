@@ -51,6 +51,9 @@ export const POINT_TYPES = {
   data: { label: 'Data outlet (RJ45)', mount: 'wall', h: 0.25, load: 0, sym: 'data', ports: 2, lowVoltage: true },
   ap: { label: 'Wi-Fi access point (PoE)', mount: 'ceiling', load: 0, sym: 'ap', ports: 1, lowVoltage: true },
   tv: { label: 'TV / antenna outlet', mount: 'wall', h: 0.25, load: 0, sym: 'tv', lowVoltage: true },
+  doorbell: { label: 'Doorbell push button', mount: 'wall', h: 1.2, load: 0, sym: 'doorbell', lowVoltage: true, ports: 0 },
+  alarm: { label: 'Alarm point (sensor or keypad, empty conduit)', mount: 'wall', h: 2.1, load: 0, sym: 'alarm', lowVoltage: true, ports: 0 },
+  fibre: { label: 'Fibre entry (empty conduit to the media cabinet)', mount: 'wall', h: 0.3, load: 0, sym: 'fibre', lowVoltage: true, ports: 0 },
   smoke: { label: 'Smoke alarm', mount: 'ceiling', load: 5, sym: 'smoke' },
   meter: { label: 'Meter cabinet', mount: 'wall', h: 1.5, load: 0, sym: 'meter', outdoor: true },
 };
@@ -84,6 +87,9 @@ export const APPLIANCES = {
   sauna: { label: 'Sauna heater', W: 6000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 0.5, fixed: true, single: { W: 3600, prot: 16, cable: '3G2.5' } },
   media: { label: 'Media cabinet', W: 100, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 1, h: 0.3 },
   ev: { label: 'EV charger 11 kW', W: 11000, phases: 3, dedicated: true, prot: 16, cable: '5G6', diversity: 1, rcd: 'B/A+6mA DC', single: { label: 'EV charger 3.7 kW', W: 3680, prot: 16, cable: '3G6' } },
+  // generation and storage: rated output; W is what the circuit carries, diversity 0 = not counted as load
+  pv_inverter: { label: 'Solar PV inverter', W: 10000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 0, h: 1.5, fixed: true, single: { W: 3680, prot: 16, cable: '3G2.5' } },
+  battery: { label: 'Home battery', W: 5000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 0, h: 1.0, fixed: true, single: { W: 3680, prot: 16, cable: '3G2.5' } },
   cee: { label: 'Three-phase outlet', W: 3000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 0.3 },
 };
 

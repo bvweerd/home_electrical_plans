@@ -8,11 +8,13 @@ import { importPlan } from './importer.js';
 import { t, setLanguage, chooseLanguage, LANGUAGES, translateDom, language } from './i18n.js';
 import { suggestProject } from '../suggest/index.js';
 import { analyse } from '../analysis/index.js';
-import { reportHTML } from '../output/report.js';
+import { reportHTML, REPORT_CSS } from '../output/report.js';
+import { elevationsSvg } from '../output/elevation.js';
 import { pointSymbol } from '../output/symbols.js';
 import { normalise, newProject, uid } from '../core/model.js';
 import { POINT_TYPES } from '../core/types.js';
 import { deleteIds } from './edit.js';
+import { floorDxf } from '../output/dxf.js';
 import { nextRevision } from '../output/documents.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,6 +40,7 @@ const MODE_INFO = {
   plan: { label: 'Floor plan', layers: ['grid', 'background', 'rooms', 'fixtures', 'points', 'labels'], tab: 'props' },
   points: { label: 'Points', layers: ['grid', 'background', 'rooms', 'fixtures', 'points', 'labels'], tab: 'props' },
   routes: { label: 'Routes', layers: ['rooms', 'fixtures', 'points', 'labels', 'links', 'runs', 'data'], tab: 'groups' },
+  site: { label: 'Site', layers: ['rooms', 'fixtures', 'points', 'labels'], tab: 'props' },
 };
 
 /** Point tools in the palette (the rest via the type list in the properties tab). */
@@ -177,6 +180,7 @@ class App {
         plan: 'Drag a wall to move it, its corners to reshape; doors and windows slide along their wall. Rooms follow.',
         points: 'Click to select, drag to move. Shift adds to the selection. Ctrl/⌘ + click links a switch to a light.',
         routes: 'Click a point or a route to see its group and lengths. Click empty space to see all.',
+        site: 'Click a point to mark the next step: box and conduit → cable pulled → connected and tested.',
       }[this.canvas.mode],
       pan: 'Drag to pan. Scroll to zoom.',
       wall: 'Click the corners of the wall. Double-click or Enter ends it.',
@@ -220,6 +224,10 @@ class App {
       }
     };
     $('btnReport').onclick = () => this.report();
+    $('btnDxf').onclick = () => {
+      const b = this.store.building, f = this.store.floor;
+      this.download(`${this.store.project.name} - ${b.name} - ${f.name}.dxf`, floorDxf(this.store.project, b, f, this.analysis, { t }), 'image/vnd.dxf');
+    };
     $('btnHelp').onclick = () => this.dialogs.help();
     window.addEventListener('keydown', (e) => { if (e.key === '?' && !e.target.closest('input, textarea, select, dialog')) this.dialogs.help(); });
     $('lang').onchange = (e) => this.setLanguage(e.target.value);
@@ -375,6 +383,17 @@ class App {
     w.document.open();
     w.document.write(html.replace('<head>', `<head><base href="${location.href.replace(/[^/]*$/, '')}">`).replace('<body>', `<body><p class="noprint"><button onclick="print()">${t('Print / save as PDF')}</button></p>`));
     w.document.close();
+  }
+
+  /** Wall elevations of a room in a new window (to print or take to site). */
+  elevations(roomId) {
+    const fd = this.store.find(roomId);
+    if (!fd || fd.kind !== 'rooms') return;
+    const title = `${this.store.project.name} · ${fd.floor.name} · ${fd.obj.name ?? t(fd.obj.type ?? '')}`;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${REPORT_CSS}</style></head><body><p class="noprint"><button onclick="print()">${t('Print / save as PDF')}</button></p><h2>${escapeHtml(t('Wall elevations'))}</h2>${elevationsSvg(this.store.project, fd.floor, fd.obj, this.rules, { t, title })}</body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { this.download(`${title}.html`, html, 'text/html'); return; }
+    w.document.open(); w.document.write(html); w.document.close();
   }
 
   /** Show one group's conduit route on the plan (the others faded), with lengths; null shows all. */

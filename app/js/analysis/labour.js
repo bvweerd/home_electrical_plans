@@ -2,7 +2,7 @@
 // electrician comes (diy), and a price with VAT and the ROT deduction. Norms in rules/labour.yaml (verify).
 import { CONSTRUCTION } from '../core/model.js';
 
-const DEVICES = /^(outlet_double|outlet_single|switch_|dimmer|dcl_outlet|connection_box|tv_outlet|cee_outlet|smoke_alarm_230)/;
+const DEVICES = /^(outlet_double|outlet_single|switch_|dimmer|dcl_outlet|connection_box|tv_outlet|cee_outlet|smoke_alarm_230|doorbell_)/;
 const MODULES = /^(mcb_|rcbo_|rcd_|spd_|timer_|contactor_)/;
 const CABLE = /^(pre_wired_conduit|cable_ekk|cable_n1xv)/;
 
@@ -24,6 +24,8 @@ export function labourEstimate(project, need, runs, plan, rules) {
     else if (id === 'data_outlet_2rj45') { add('device', 0); add('data_point', n); }
     else if (id === 'ev_charger') add('ev', n);
     else if (id === 'isolator_25a_ip65') add('isolator', n);
+    else if (id === 'earth_clamp') add('bonding', n);
+    else if (id === 'earth_rod') add('earth_rod', n);
     else if (id === 'outlet_outdoor_ip44') add('outdoor', n);
     else if (id === 'smoke_alarm') add('smoke', n);
     else if (id === 'consumer_unit') add('panel_main', n);
