@@ -638,7 +638,6 @@
  "for the other trades": "för övriga yrkesgrupper",
  "föranmälan": "föranmälan",
  "From the construction": "Utifrån stommen",
- "From the planned routes; the conduit count per wall is an estimate. Agree the penetrations with the carpenter and the wet-room installer before closing the walls.": "Utifrån de planerade dragningarna; antalet rör per vägg är en uppskattning. Kom överens om genomföringarna med snickaren och våtrumsentreprenören innan väggarna stängs.",
  "generator": "produktion",
  "Ground cable laid (per m)": "Markkabel förlagd (per m)",
  "Group {n} ({label}): without an RCD in a TT system; fault protection needs one.": "Grupp {n} ({label}): utan jordfelsbrytare i ett TT-system; felskyddet kräver en.",
@@ -730,5 +729,6 @@
  "Zs calc. / max (Ω)": "Zs ber. / max (Ω)",
  "Earthing and bonding": "Jordning och skyddsutjämning",
  "Site": "Bygget",
- "Iz (A)": "Iz (A)"
+ "Iz (A)": "Iz (A)",
+ "From the planned power routes; the conduit count per wall is an estimate, and data conduits come on top (best through the same holes). Agree the penetrations with the carpenter and the wet-room installer before closing the walls.": "Utifrån de planerade starkströmsdragningarna; antalet rör per vägg är en uppskattning, och datarör tillkommer (helst genom samma hål). Kom överens om genomföringarna med snickaren och våtrumsentreprenören innan väggarna stängs."
 }

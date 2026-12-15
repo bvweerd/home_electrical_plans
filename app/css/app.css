@@ -198,12 +198,13 @@ table.mini .num { text-align: right; }
   .top { padding: 6px 8px; }
   .pname { min-width: 0; width: 60vw; }
   .actions .btn { padding: 4px 8px; font-size: 13px; }
-  .layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(55vh, 1fr) auto; }
-  .tools { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); padding: 4px; }
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(75vh, 1fr) auto; }
+  .tools { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); padding: 4px; min-height: 62px; }
   .tools .tool { min-width: 58px; }
   .tools hr { border-top: none; border-left: 1px solid var(--line); margin: 4px 2px; }
   .side { border-left: none; border-top: 1px solid var(--line); max-height: 45vh; }
-  .layers { max-width: calc(100% - 40px); bottom: 44px; }
-  .hint { max-width: calc(100% - 90px); }
+  .layers { max-width: calc(100% - 16px); bottom: 44px; flex-wrap: nowrap; overflow-x: auto; }
+  .layers label { flex: none; }
+  .hint { max-width: calc(100% - 90px); font-size: 12px; }
   .foot { display: none; }
 }

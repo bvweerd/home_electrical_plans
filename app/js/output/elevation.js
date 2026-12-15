@@ -25,6 +25,7 @@ export function roomElevations(project, floor, room, rules) {
     for (const p of pts) {
       const v = sub(p, e.a), s = dot(v, e.dir), off = Math.abs(dot(v, e.normal));
       if (off > 0.2 || s < -0.05 || s > e.len + 0.05) continue;
+      if (p.roomId === room.id && p.edge != null && p.edge !== e.i) continue; // near a corner: only on its own wall
       boxes.push({ p, s, h: p.h });
     }
     const openings = e.openings.map(({ o, s0, s1 }) => ({ kind: o.kind, s0: Math.max(0, s0), s1: Math.min(e.len, s1), sill: o.kind === 'door' ? 0 : (o.sill ?? 0.8), top: o.kind === 'door' ? (o.height ?? 2.1) : Math.min(H - 0.2, (o.sill ?? 0.8) + (o.height ?? 1.2)) }));
@@ -50,7 +51,7 @@ export function roomElevations(project, floor, room, rules) {
 export function elevationsSvg(project, floor, room, rules, { t = ident, title = '' } = {}) {
   const list = roomElevations(project, floor, room, rules);
   const gap = 0.9, rowW = 12;
-  let x = 0, y = 0.6, rowH = 0;
+  let x = 0, y = title ? 1.0 : 0.6, rowH = 0;
   const parts = [];
   list.forEach((el, n) => {
     if (x > 0 && x + el.len > rowW) { x = 0; y += rowH + 1.4; rowH = 0; }

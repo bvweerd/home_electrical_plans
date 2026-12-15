@@ -1,4 +1,5 @@
-// DXF export (R12 ASCII) of one floor, for the electrician's or architect's CAD. Metres, y up (the plan's y is
+// DXF export (R12 ASCII) of one floor, for the electrician's or architect's CAD. Units: metres (R12 has no
+// units header: set them on import), y up (the plan's y is
 // flipped). Layers: WALLS, OPENINGS, ROOMS, POINTS, PANELS, RUNS, DATA, TEXT. No DOM.
 const n = (v) => (Math.round(v * 10000) / 10000).toString();
 // R12 files are not UTF-8: non-ASCII characters (å, ä, ö, ·) go as \U+XXXX, which CAD programs read.
@@ -18,7 +19,7 @@ export function floorDxf(project, building, floor, analysis, { t = (s) => s } = 
   const circle = (layer, p, r) => { g(0, 'CIRCLE'); g(8, layer); g(10, X(p.x)); g(20, Y(p.y)); g(30, 0); g(40, n(r)); };
   const text = (layer, p, h, s) => { g(0, 'TEXT'); g(8, layer); g(10, X(p.x)); g(20, Y(p.y)); g(30, 0); g(40, n(h)); g(1, ascii(s)); };
 
-  g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(9, '$INSUNITS'); g(70, 6); g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(0, 'ENDSEC');
   g(0, 'SECTION'); g(2, 'TABLES'); g(0, 'TABLE'); g(2, 'LAYER'); g(70, LAYERS.length);
   for (const [name, colour] of LAYERS) { g(0, 'LAYER'); g(2, name); g(70, 0); g(62, colour); g(6, 'CONTINUOUS'); }
   g(0, 'ENDTAB'); g(0, 'ENDSEC');

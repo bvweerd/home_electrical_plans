@@ -301,7 +301,7 @@ export class Canvas {
       if (this.mode === 'site' && tg?.kind === 'points') {
         // site: a click moves the point one step on (box and conduit → cable pulled → connected → not started)
         const o = tg.obj, next = PROGRESS_ORDER[(PROGRESS_ORDER.indexOf(o.progress ?? 'none') + 1) % PROGRESS_ORDER.length];
-        st.commit(() => { if (next === 'none') delete o.progress; else o.progress = next; });
+        st.commit(() => { if (next === 'none') delete o.progress; else o.progress = next; pin(o); }); // pinned: a new suggestion run keeps it
         st.select(o.id);
         this.app.toast(`${t(POINT_TYPES[o.type]?.label ?? o.type)}: ${t(PROGRESS[next].label)}`, 1500);
         return;
@@ -453,7 +453,8 @@ export class Canvas {
   card(e) {
     this.cardEl ??= Object.assign(document.body.appendChild(document.createElement('div')), { className: 'hovercard', hidden: true });
     const el = this.cardEl;
-    const near = e && this.tool === 'select' && !this.drag ? this.pointsNear(e) : [];
+    // no hover card for a finger: a tap has no hover, and the card would cover the drawing
+    const near = e && e.pointerType !== 'touch' && this.tool === 'select' && !this.drag ? this.pointsNear(e) : [];
     this.svg.classList.toggle('over-wall', !near.length && !!e && this.mode === 'plan' && this.tool === 'select' && !this.drag && !!this.nearestBuilt(e));
     const id = near[0] ?? null;
     this.svg.classList.toggle('over-point', !!id);
@@ -468,6 +469,7 @@ export class Canvas {
       o.h != null && POINT_TYPES[o.type]?.mount !== 'ceiling' ? `${t('Height')} ${Number(o.h).toFixed(2)} m` : '',
       c ? `${t('Group')} ${c.numberLabel} · ${c.cable} · ${c.curve}${c.prot}` : '',
       isSwitch(o.type) ? `${t('Controls')}: ${(o.controls ?? []).length}` : '',
+      this.mode === 'site' && fd.kind === 'points' ? t(PROGRESS[o.progress ?? 'none'].label) : '',
     ].filter(Boolean);
     const h = (s) => String(s).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
     el.innerHTML = `<b>${h(label)}</b><div class="muted">${lines.map(h).join(' · ')}</div>${why ? `<div>${h(t(why.text))}</div>` : ''}${near.length > 1 ? `<div class="muted">${h(t('More symbols here: click again to select the next.'))}</div>` : ''}`;

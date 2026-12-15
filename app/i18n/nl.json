@@ -638,7 +638,6 @@
  "for the other trades": "voor de andere vakmensen",
  "föranmälan": "föranmälan (vooraanmelding)",
  "From the construction": "Volgens de bouwwijze",
- "From the planned routes; the conduit count per wall is an estimate. Agree the penetrations with the carpenter and the wet-room installer before closing the walls.": "Uit de geplande routes; het aantal buizen per wand is een schatting. Spreek de doorvoeren af met de timmerman en de natte-ruimte-installateur voordat de wanden dichtgaan.",
  "generator": "opwekking",
  "Ground cable laid (per m)": "Grondkabel gelegd (per m)",
  "Group {n} ({label}): without an RCD in a TT system; fault protection needs one.": "Groep {n} ({label}): zonder aardlekschakelaar in een TT-stelsel; de foutbescherming vereist er een.",
@@ -730,5 +729,6 @@
  "Zs calc. / max (Ω)": "Zs ber. / max (Ω)",
  "Earthing and bonding": "Aarding en potentiaalvereffening",
  "Site": "Bouwplaats",
- "Iz (A)": "Iz (A)"
+ "Iz (A)": "Iz (A)",
+ "From the planned power routes; the conduit count per wall is an estimate, and data conduits come on top (best through the same holes). Agree the penetrations with the carpenter and the wet-room installer before closing the walls.": "Uit de geplande sterkstroomroutes; het aantal buizen per wand is een schatting, en databuizen komen erbij (bij voorkeur door dezelfde gaten). Spreek de doorvoeren af met de timmerman en de natte-ruimte-installateur voordat de wanden dichtgaan."
 }

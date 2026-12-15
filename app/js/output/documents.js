@@ -123,5 +123,5 @@ export function tradesHTML(tr, t = ident) {
   ].filter(Boolean);
   return `<table class="schedule"><thead><tr><th>${esc(t('Where'))}</th><th>${esc(t('Wall between'))}</th><th>${esc(t('Conduits'))}</th><th>${esc(t('What to do'))}</th></tr></thead><tbody>${rows || `<tr><td colspan="4">—</td></tr>`}</tbody></table>`
     + (boxes.length ? `<ul>${boxes.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : '')
-    + `<p class="note">${esc(t('From the planned routes; the conduit count per wall is an estimate. Agree the penetrations with the carpenter and the wet-room installer before closing the walls.'))}</p>`;
+    + `<p class="note">${esc(t('From the planned power routes; the conduit count per wall is an estimate, and data conduits come on top (best through the same holes). Agree the penetrations with the carpenter and the wet-room installer before closing the walls.'))}</p>`;
 }

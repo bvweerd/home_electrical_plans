@@ -6,6 +6,9 @@ const DEVICES = /^(outlet_double|outlet_single|switch_|dimmer|dcl_outlet|connect
 const MODULES = /^(mcb_|rcbo_|rcd_|spd_|timer_|contactor_)/;
 const CABLE = /^(pre_wired_conduit|cable_ekk|cable_n1xv)/;
 
+// renovation: only the new part of a group's conduit is chased
+const newShare = (r) => (r.newLength != null && r.length > 0 ? r.newLength / r.length : 1);
+
 export function labourEstimate(project, need, runs, plan, rules) {
   const L = rules.labour;
   if (!L) return null;
@@ -21,7 +24,7 @@ export function labourEstimate(project, need, runs, plan, rules) {
     else if (CABLE.test(id)) add('conduit_m', n);
     else if (id === 'conduit_empty_20') add('empty_m', n);
     else if (id === 'cable_cat6') add('data_m', n);
-    else if (id === 'data_outlet_2rj45') { add('device', 0); add('data_point', n); }
+    else if (id === 'data_outlet_2rj45') add('data_point', n);
     else if (id === 'ev_charger') add('ev', n);
     else if (id === 'isolator_25a_ip65') add('isolator', n);
     else if (id === 'earth_clamp') add('bonding', n);
@@ -33,7 +36,7 @@ export function labourEstimate(project, need, runs, plan, rules) {
     else if (id.startsWith('cable_ground_')) add('ground_m', n);
     else if (id === 'warning_tape') add('trench_m', n);
   }
-  if (cons.chase) add('chase_m', Math.ceil([...runs.circuits.values()].reduce((t, r) => t + r.segments.filter((x) => x.kind === 'wall').reduce((u, x) => u + x.length, 0), 0)));
+  if (cons.chase) add('chase_m', Math.ceil([...runs.circuits.values()].reduce((t, r) => t + r.segments.filter((x) => x.kind === 'wall').reduce((u, x) => u + x.length, 0) * newShare(r), 0)));
   add('test_group', plan.boards.reduce((t, b) => t + b.circuits.length, 0));
   add('docs', 1);
   const rows = [];

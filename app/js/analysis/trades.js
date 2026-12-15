@@ -23,7 +23,6 @@ export function tradeNotes(project, runs) {
   for (const b of project.buildings) for (const f of b.floors) floors.set(f.id, { b, f });
   const segsAll = [];
   for (const r of runs.circuits.values()) for (const sg of [...r.segments, ...(r.switchSegs ?? [])]) segsAll.push(sg);
-  for (const d of runs.data) segsAll.push(d);
   for (const sg of segsAll) {
     const at = floors.get(sg.floorId);
     if (!at || !sg.path) continue;
