@@ -42,6 +42,7 @@
  ],
  "load": "12.5 A worst, 7 % imbalance",
  "checks": [
+  "info bonding",
   "info ev",
   "info ev_balancing",
   "info feed_none",
@@ -84,6 +85,8 @@
   "poe_switch 1",
   "patch_panel 1",
   "smoke_alarm 3",
+  "cable_yg_6 10",
+  "earth_clamp 2",
   "warning_tape 19",
   "ev_charger 1",
   "cable_ground_n1xe_5g10 27",
@@ -92,7 +95,7 @@
  ],
  "totals": {
   "bauhaus": "35959 kr + 7 unpriced",
-  "hornbach": "38217 kr + 2 unpriced",
+  "hornbach": "38387 kr + 2 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "0 kr + 0 unpriced",
   "kjell": "1398 kr + 3 unpriced"

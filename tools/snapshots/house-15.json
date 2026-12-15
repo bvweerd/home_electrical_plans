@@ -41,6 +41,7 @@
  ],
  "load": "12.1 A worst, 1 % imbalance",
  "checks": [
+  "info bonding",
   "info isolator",
   "info legal",
   "info zone_ip"
@@ -78,11 +79,13 @@
   "poe_switch 1",
   "patch_panel 1",
   "smoke_alarm 2",
+  "cable_yg_6 10",
+  "earth_clamp 2",
   "isolator_25a_ip65 1"
  ],
  "totals": {
   "bauhaus": "26410 kr + 8 unpriced",
-  "hornbach": "29190 kr + 1 unpriced",
+  "hornbach": "29360 kr + 1 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "0 kr + 2 unpriced",
   "kjell": "1398 kr + 3 unpriced"
