@@ -746,5 +746,5 @@
  "Alarm": "Larm",
  "Fibre": "Fiber",
  "Back to the suggested route": "Tillbaka till den föreslagna dragningen",
- "Click a point or a route to see its group and lengths. Drag a route line, a switch wire or (with no group shown) a data cable to move it (a corner point is added); double-click a corner point to remove it.": "Klicka på en punkt eller en dragning för att se gruppen och längderna. Dra en dragning, en brytartråd eller (när ingen grupp visas) en datakabel för att flytta den (en hörnpunkt läggs till); dubbelklicka på en hörnpunkt för att ta bort den."
+ "Click a point or a route to see its group and lengths. Drag a route line, a switch wire or (with no group shown) a data cable to move it (a corner point is added); double-click a corner point to remove it. A route to another floor has a riser (⇅) on each floor: drag it to move the riser.": "Klicka på en punkt eller en dragning för att se gruppen och längderna. Dra en dragning, en brytartråd eller (när ingen grupp visas) en datakabel för att flytta den (en hörnpunkt läggs till); dubbelklicka på en hörnpunkt för att ta bort den. En dragning till en annan våning har ett stigrör (⇅) på varje våning: dra i det för att flytta stigröret."
 }

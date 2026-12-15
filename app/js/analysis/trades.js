@@ -2,6 +2,7 @@
 // the building envelope, wet-room walls) and which boxes must be airtight or sealed. From the planned routes.
 import { WET_ROOMS } from '../core/types.js';
 import { pointInPoly } from '../core/geom.js';
+import { runParts } from './runs.js';
 
 /** Do the segments p1–p2 and q1–q2 cross (not just touch at their ends)? */
 function crosses(p1, p2, q1, q2) {
@@ -22,7 +23,7 @@ export function tradeNotes(project, runs) {
   const floors = new Map();
   for (const b of project.buildings) for (const f of b.floors) floors.set(f.id, { b, f });
   const segsAll = [];
-  for (const r of runs.circuits.values()) for (const sg of [...r.segments, ...(r.switchSegs ?? [])]) segsAll.push(sg);
+  for (const r of runs.circuits.values()) for (const sg of [...r.segments, ...(r.switchSegs ?? [])]) segsAll.push(...runParts(sg));
   for (const sg of segsAll) {
     const at = floors.get(sg.floorId);
     if (!at || !sg.path) continue;

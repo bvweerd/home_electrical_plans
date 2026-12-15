@@ -174,6 +174,14 @@ export function linksSvg(floor, only = null, sel = new Set()) {
 }
 
 /** The run layer of one floor (see renderFloor). ctx.focus: a circuit key to show alone with lengths. */
+/** The part on this floor of a run the user drew between floors, and the riser (⇅) where it goes through. */
+function crossSvg(sg, floor, P, ds, cls) {
+  let s = '';
+  for (const part of sg.parts.filter((q) => q.floorId === floor.id)) s += `<path class="${cls}"${ds} d="M ${part.path.map(P).join(' L ')}"/>`;
+  const [x, y] = P(sg.riser).split(' ');
+  return s + `<g class="riser"><circle cx="${x}" cy="${y}" r="0.11"/><text x="${x}" y="${y}" font-size="0.14" text-anchor="middle" dominant-baseline="central">⇅</text></g>`;
+}
+
 export function runsSvg(an, floor, ox, oy, ctx = {}) {
   const out = [`<g class="runs${ctx.focus ? ' focus' : ''}">`];
   const P = (p) => `${f3(p.x - ox)} ${f3(p.y - oy)}`;
@@ -184,8 +192,10 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     if (!r) continue;
     const on = !ctx.focus || ctx.focus === c.key;
     if (ctx.focus && !on && ctx.print) continue;
-    const segs = r.segments.filter((x) => x.floorId === floor.id);
-    const sws = (r.switchSegs ?? []).filter((x) => x.floorId === floor.id || x.floorId2 === floor.id);
+    // a run between floors that the user drew: its part on this floor, with the riser
+    const crossHere = (x) => x.parts?.some((q) => q.floorId === floor.id);
+    const segs = r.segments.filter((x) => (x.parts ? crossHere(x) : x.floorId === floor.id));
+    const sws = (r.switchSegs ?? []).filter((x) => (x.parts ? crossHere(x) : x.floorId === floor.id || x.floorId2 === floor.id));
     if (!segs.length && !sws.length) continue;
     const col = runColour(c.number);
     const k = (c.number % 5) - 2; // spread parallel arcs of different groups
@@ -193,6 +203,7 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     const ups = new Map();
     for (const sg of segs) {
       const ds = ` data-seg="${esc(sg.from)}>${esc(sg.to)}"`;
+      if (sg.parts) { g += crossSvg(sg, floor, P, ds, 'run ceil storey edited'); continue; }
       if (sg.edited) {
         // drawn by the user: their corner points, as a polyline
         g += `<path class="run ${sg.kind === 'wall' ? 'inwall' : 'ceil'} edited"${ds} d="M ${sg.path.map(P).join(' L ')}"/>`;
@@ -216,7 +227,7 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
         const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
         const bend = Math.min(0.8, 0.12 * L) + 0.06 * k;
         const m = { x: (a.x + b.x) / 2 - (dy / L) * bend, y: (a.y + b.y) / 2 + (dx / L) * bend };
-        g += `<path class="run ceil${sg.kind === 'floor' ? ' storey' : ''}"${sg.kind === 'floor' ? '' : ds} d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
+        g += `<path class="run ceil${sg.kind === 'floor' ? ' storey' : ''}"${ds} d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
         if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
         if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
         if (ctx.focus === c.key && L > 0.6) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.17" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m</text>`;
@@ -230,6 +241,7 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     // pair. Thinner, dash-dot, bent the other way than the circuit run
     for (const sg of sws) {
       const a = { x: sg.a.x - ox, y: sg.a.y - oy }, b = { x: sg.b.x - ox, y: sg.b.y - oy };
+      if (sg.parts) { g += crossSvg(sg, floor, P, ` data-seg="s:${esc(sg.from)}>${esc(sg.to)}"`, `run sw ${sg.kind} edited`); continue; }
       if (sg.edited) {
         g += `<path class="run sw ${sg.kind} edited" data-seg="s:${esc(sg.from)}>${esc(sg.to)}" d="M ${sg.path.map(P).join(' L ')}"/>`;
         if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
@@ -239,7 +251,7 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
       const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
       const bend = -(Math.min(0.5, 0.15 * L) + 0.05);
       const m = { x: (a.x + b.x) / 2 - (dy / L) * bend, y: (a.y + b.y) / 2 + (dx / L) * bend };
-      g += `<path class="run sw ${sg.kind}"${sg.floorId2 ? '' : ` data-seg="s:${esc(sg.from)}>${esc(sg.to)}"`} d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
+      g += `<path class="run sw ${sg.kind}" data-seg="s:${esc(sg.from)}>${esc(sg.to)}" d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
       if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
       if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
       if (ctx.focus === c.key) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.14" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m · ${esc(sg.cable)}</text>`;
@@ -250,7 +262,8 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     out.push(`<g class="run-group${on ? ' on' : ''}" data-circuit="${esc(c.key)}" stroke="${col}" fill="${col}" color="${col}">${g}</g>`);
   }
   if (ctx.layers?.has?.('data') && !ctx.focus) {
-    for (const x of an.runs.data.filter((q) => q.floorId === floor.id)) out.push(`<path class="run data${x.edited ? ' edited' : ''}"${x.editable ? ` data-seg="d:${esc(x.point)}"` : ''} d="M ${x.path.map(P).join(' L ')}"/>`);
+    for (const x of an.runs.data.filter((q) => q.parts?.some((u) => u.floorId === floor.id))) out.push(crossSvg(x, floor, P, ` data-seg="d:${esc(x.point)}"`, 'run data edited'));
+    for (const x of an.runs.data.filter((q) => !q.parts && q.floorId === floor.id)) out.push(`<path class="run data${x.edited ? ' edited' : ''}"${x.editable ? ` data-seg="d:${esc(x.point)}"` : ''} d="M ${x.path.map(P).join(' L ')}"/>`);
   }
   out.push('</g>');
   return out.join('');
@@ -286,6 +299,7 @@ export const DRAWING_CSS = `
 .run.inwall{stroke-linejoin:round}
 .run.ceil{stroke-dasharray:0.14 0.07}
 .run.storey{stroke-dasharray:0.04 0.06}
+.riser circle{fill:#fff;stroke-width:0.02}.riser text{stroke:none}
 .run.sw{stroke-width:0.022;stroke-dasharray:0.12 0.04 0.02 0.04}
 .run.sw.two_way{stroke-width:0.03;stroke-dasharray:0.02 0.04}
 .run.data{stroke:#5f6368;stroke-dasharray:0.04 0.06;stroke-width:0.02}

@@ -7,6 +7,7 @@ import { guessRoomType } from '../suggest/index.js';
 import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin, jointAt, moveJoint, moveWall, followWalls, snapFloor, restoreFloor } from './edit.js';
 import { t } from './i18n.js';
 import { explain } from '../core/why.js';
+import { floorsOf } from '../core/model.js';
 
 const LAYERS = ['grid', 'background', 'rooms', 'fixtures', 'points', 'labels', 'links', 'runs', 'data'];
 
@@ -407,41 +408,68 @@ export class Canvas {
   }
 
   /**
+   * An editable line on this floor for a run (sg). key: "from>to" (conduit), "s:from>to" (switch wire), "d:point"
+   * (data cable), as in floor.routes of the run's floor (sg.floorId). A run between floors gets side 0 on the
+   * floor of its start (the riser is the line's end) and side 1 on the floor of its end (the riser is its start);
+   * before it is drawn, the riser is straight below or above the other end.
+   */
+  lineOf(key, sg, circuit, data = false) {
+    const f = this.store.floor, o = this.store.building.offset ?? { x: 0, y: 0 };
+    const L = (q) => ({ x: q.x - o.x, y: q.y - o.y });
+    const cross = sg.floorA && sg.floorB && sg.floorA !== sg.floorB;
+    if (!cross) return sg.floorId === f.id ? { key, sg, pts: this.segLine(sg, data), circuit, store: sg.floorId } : null;
+    // a and b of the run: the hub and the point for a data cable
+    const A = data ? sg.path[0] : sg.a, B = data ? sg.path.at(-1) : sg.b;
+    const side = f.id === sg.floorA ? 0 : f.id === sg.floorB ? 1 : -1;
+    if (side < 0) return null;
+    const part = sg.parts?.find((q) => q.floorId === f.id);
+    const pts = part ? part.path.map(L) : side === 0 ? [L(A), L(B)] : [L(A), L(B)];
+    return { key, sg, pts, circuit, store: sg.floorId, side };
+  }
+
+  /**
    * The editable route lines of the current floor in the routes mode: the focused group's conduits and switch
-   * wires, and the data cables when their layer is shown. key: "from>to" (conduit), "s:from>to" (switch wire),
-   * "d:point" (data cable), as in floor.routes.
+   * wires, and the data cables when their layer is shown and no group is.
    */
   routeLines() {
-    const an = this.app.analysis, f = this.store.floor, out = [];
+    const an = this.app.analysis, out = [];
     if (!an) return out;
     const r = this.app.focusRun && an.runs.circuits.get(this.app.focusRun);
+    const push = (x) => { if (x) out.push(x); };
     if (r) {
-      for (const sg of r.segments) if (sg.floorId === f.id && sg.kind !== 'floor') out.push({ key: `${sg.from}>${sg.to}`, sg, pts: this.segLine(sg), circuit: r.key });
-      for (const sg of r.switchSegs ?? []) if (sg.floorId === f.id && !sg.floorId2) out.push({ key: `s:${sg.from}>${sg.to}`, sg, pts: this.segLine(sg), circuit: r.key });
+      for (const sg of r.segments) push(this.lineOf(`${sg.from}>${sg.to}`, sg, r.key));
+      for (const sg of r.switchSegs ?? []) push(this.lineOf(`s:${sg.from}>${sg.to}`, sg, r.key));
     } else if (this.layers.has('data')) {
-      for (const d of an.runs.data) if (d.floorId === f.id && d.editable) out.push({ key: `d:${d.point}`, sg: d, pts: this.segLine(d, true), circuit: null });
+      for (const d of an.runs.data) if (d.editable) push(this.lineOf(`d:${d.point}`, d, null, true));
     }
     return out;
   }
 
-  /** Routes mode: wide hit lines along the editable routes and handles on the user's corner points. */
+  /** Routes mode: wide hit lines along the editable routes, handles on corner points and on risers (⇅). */
   routeOverlay() {
     const k = this.view.k;
     let s = '';
-    for (const { key, sg, pts } of this.routeLines()) {
+    for (const { key, sg, pts, side } of this.routeLines()) {
       s += `<polyline class="seghit" data-seg="${key}" points="${pts.map((q) => `${q.x},${q.y}`).join(' ')}" stroke-width="${14 / k}"/>`;
       if (sg.edited) pts.slice(1, -1).forEach((q, i) => { s += `<circle class="handle via" data-seg="${key}" data-i="${i}" cx="${q.x}" cy="${q.y}" r="${6 / k}" stroke-width="${2 / k}"/>`; });
+      if (side != null) { const q = side === 0 ? pts.at(-1) : pts[0]; s += `<rect class="handle riser" data-seg="${key}" data-r="1" x="${q.x - 7 / k}" y="${q.y - 7 / k}" width="${14 / k}" height="${14 / k}" stroke-width="${2 / k}"/>`; }
     }
     const d = this.drag?.route;
-    if (d?.moved) s += `<polyline class="draft" stroke-width="${2 / k}" points="${[d.a, ...d.via, d.b].map((q) => `${q.x},${q.y}`).join(' ')}"/><text x="${d.via[d.idx].x + 10 / k}" y="${d.via[d.idx].y - 10 / k}" font-size="${12 / k}" fill="currentColor">${d.len.toFixed(1)} m</text>`;
+    if (d?.moved) { const q = d.riser ? (d.side === 0 ? d.b : d.a) : d.via[d.idx]; s += `<polyline class="draft" stroke-width="${2 / k}" points="${[d.a, ...d.via, d.b].map((u) => `${u.x},${u.y}`).join(' ')}"/><text x="${q.x + 10 / k}" y="${q.y - 10 / k}" font-size="${12 / k}" fill="currentColor">${d.riser ? '⇅' : `${d.len.toFixed(1)} m`}</text>`; }
     return s;
   }
 
-  /** Start dragging a route line (a new corner point) or one of its corner points. */
+  /** The stored edit of a route (on its own floor) and a setter. */
+  routeEdit(line) {
+    const fl = floorsOf(this.store.project).find((x) => x.floor.id === line.store)?.floor;
+    return { fl, edit: fl?.routes?.[line.key] };
+  }
+
+  /** Start dragging a route line (a new corner point), one of its corner points, or its riser. */
   routeDown(e, p) {
     const el = e.target.closest?.('[data-seg]');
     if (!el) return false;
-    const f = this.store.floor, key = el.dataset.seg;
+    const key = el.dataset.seg;
     // a line in the drawing of a group that is not focused yet: focus it first, then its lines are editable
     const circuit = el.closest('[data-circuit]')?.dataset.circuit;
     if (circuit && this.app.focusRun !== circuit) this.app.showRun(circuit);
@@ -454,16 +482,18 @@ export class Canvas {
     this.routeHit = hit;
     if (hit && prev && prev.key === hit.key && prev.i === hit.i && hit.at - prev.at < 400) {
       this.routeHit = null;
+      const { fl } = this.routeEdit(line);
       this.store.commit(() => {
-        const via = f.routes?.[key]?.via;
-        if (!via) return;
-        via.splice(hit.i, 1);
-        if (!via.length) delete f.routes[key];
+        const ed = fl?.routes?.[key];
+        const list = line.side === 1 ? ed?.via2 : ed?.via;
+        if (!list) return;
+        list.splice(hit.i, 1);
+        if (!ed.riser && !list.length) delete fl.routes[key];
       });
       return true;
     }
     const pts = line.pts;
-    this.drag = { route: { key, a: pts[0], b: pts.at(-1), via: pts.slice(1, -1).map((q) => ({ ...q })), idx: hit ? hit.i : null, start: p, moved: false, len: line.sg.length } };
+    this.drag = { route: { key, line, side: line.side, riser: !!el.dataset.r, a: { ...pts[0] }, b: { ...pts.at(-1) }, via: pts.slice(1, -1).map((q) => ({ ...q })), idx: hit ? hit.i : null, start: p, moved: false, len: line.sg.length } };
     this.svg.setPointerCapture(e.pointerId);
     return true;
   }
@@ -471,6 +501,18 @@ export class Canvas {
   routeMove(p) {
     const d = this.drag.route;
     if (!d.moved && dist(p, d.start) * this.view.k < 4) return;
+    const q = { x: Math.round(p.x * 20) / 20, y: Math.round(p.y * 20) / 20 };
+    const tol = 8 / this.view.k;
+    if (d.riser) {
+      // the riser: where the run goes through the floor
+      d.moved = true;
+      const n = d.side === 0 ? [d.a, ...d.via].at(-1) : [...d.via, d.b][0];
+      if (Math.abs(q.x - n.x) < tol) q.x = n.x;
+      if (Math.abs(q.y - n.y) < tol) q.y = n.y;
+      if (d.side === 0) d.b = q; else d.a = q;
+      this.render();
+      return;
+    }
     if (d.idx == null) {
       // a new corner point on the nearest stretch of the line
       const all = [d.a, ...d.via, d.b];
@@ -481,8 +523,7 @@ export class Canvas {
     }
     d.moved = true;
     // snap: 5 cm, and in line with the neighbours when close (straight conduit runs)
-    const all = [d.a, ...d.via, d.b], prev = all[d.idx], next = all[d.idx + 2], tol = 8 / this.view.k;
-    const q = { x: Math.round(p.x * 20) / 20, y: Math.round(p.y * 20) / 20 };
+    const all = [d.a, ...d.via, d.b], prev = all[d.idx], next = all[d.idx + 2];
     for (const n of [prev, next]) { if (Math.abs(q.x - n.x) < tol) q.x = n.x; if (Math.abs(q.y - n.y) < tol) q.y = n.y; }
     d.via[d.idx] = q;
     const pts = [d.a, ...d.via, d.b];
@@ -493,8 +534,17 @@ export class Canvas {
   routeUp(drag) {
     const d = drag.route;
     if (!d.moved) return;
-    const st = this.store, f = st.floor;
-    st.commit(() => { (f.routes ??= {})[d.key] = { via: d.via.map((q) => ({ x: Math.round(q.x * 1000) / 1000, y: Math.round(q.y * 1000) / 1000 })) }; });
+    const r3 = (q) => ({ x: Math.round(q.x * 1000) / 1000, y: Math.round(q.y * 1000) / 1000 });
+    const { fl, edit } = this.routeEdit(d.line);
+    if (!fl) return;
+    this.store.commit(() => {
+      const routes = (fl.routes ??= {});
+      if (d.side == null) { routes[d.key] = { via: d.via.map(r3) }; return; }
+      // between floors: this floor's corners and the riser; the other floor's corners stay
+      routes[d.key] = d.side === 0
+        ? { riser: r3(d.b), via: d.via.map(r3), via2: edit?.via2 ?? [] }
+        : { riser: r3(d.a), via: edit?.via ?? [], via2: d.via.map(r3) };
+    });
   }
 
   move(e) {

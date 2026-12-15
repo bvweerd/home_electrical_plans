@@ -167,8 +167,11 @@ Not usual on Swedish drawings, which show points and group numbers; the app draw
   when no group is shown, to add a corner point and move it (it snaps to 5 cm and
   in line with its neighbours); double-click a corner point to remove it. The length follows the drawn line (plus
   the drops into the ceiling for a ceiling run). Stored per floor in `floor.routes`, keyed by the two boxes (`from>to`, `s:from>to` for a switch wire,
-  `d:point` for a data cable, when the media cabinet is on the same floor); a new
-  suggestion run keeps it as long as the two boxes stay neighbours in the group.
+  `d:point` for a data cable); a new
+  suggestion run keeps it as long as the two boxes stay neighbours in the group. A route between two floors of the
+  same building is stored as `{riser, via, via2}`: the riser position (where the conduit goes up or down), the corner
+  points on the floor of the first box and those on the floor of the second. Both floors show the riser as a ⇅
+  handle; its length is the drawn line on each floor plus the drops and the storey height.
 - The **pull list** gives every stretch from box to box with route and length; lengths in the shopping list add
   0.3 m per box and 10 % waste.
 

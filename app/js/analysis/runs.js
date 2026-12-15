@@ -14,7 +14,7 @@ const FLOOR_HEIGHT = 2.7;
 function pos(project, building, floor, o) {
   const H = ceilingOf(project, floor);
   const h = o.h == null ? H : o.h;
-  return { x: o.x + (building.offset?.x ?? 0), y: o.y + (building.offset?.y ?? 0), z: floor.level * FLOOR_HEIGHT + h, zc: floor.level * FLOOR_HEIGHT + H, room: o.roomId ?? null, level: floor.level, h, id: o.id ?? null, wallId: o.wallId ?? null, ceiling: o.h == null, ox: building.offset?.x ?? 0, oy: building.offset?.y ?? 0 };
+  return { x: o.x + (building.offset?.x ?? 0), y: o.y + (building.offset?.y ?? 0), z: floor.level * FLOOR_HEIGHT + h, zc: floor.level * FLOOR_HEIGHT + H, room: o.roomId ?? null, level: floor.level, h, id: o.id ?? null, wallId: o.wallId ?? null, ceiling: o.h == null, ox: building.offset?.x ?? 0, oy: building.offset?.y ?? 0, fid: floor.id, bid: building.id };
 }
 
 /** How a run between two boxes goes: 'wall' (in the wall at box height), 'ceiling' (up, across, down) or 'floor' (to another storey). */
@@ -45,6 +45,23 @@ export function drawnRoute(edit, A, B, kind) {
   const plan = path.slice(1).reduce((t, q, i) => t + Math.hypot(q.x - path[i].x, q.y - path[i].y), 0);
   return { path, length: kind === 'wall' ? plan + Math.abs(A.z - B.z) : (A.zc - A.z) + plan + (B.zc - B.z) };
 }
+
+/**
+ * A route the user drew between two floors of one building: from A across its floor to the riser (where it goes
+ * through the floor), up or down, and across the other floor to B. edit = { riser, via (floor of A), via2
+ * (floor of B) } in floor coordinates. parts: the plan path on each floor, in site coordinates.
+ */
+export function drawnCross(edit, A, B) {
+  if (!edit?.riser || A.bid !== B.bid) return null;
+  const at = (q) => ({ x: q.x + A.ox, y: q.y + A.oy });
+  const R = at(edit.riser);
+  const pa = [{ x: A.x, y: A.y }, ...(edit.via ?? []).map(at), R], pb = [R, ...(edit.via2 ?? []).map(at), { x: B.x, y: B.y }];
+  const len = (p) => p.slice(1).reduce((t, q, i) => t + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
+  return { parts: [{ floorId: A.fid, path: pa }, { floorId: B.fid, path: pb }], riser: R, length: (A.zc - A.z) + len(pa) + Math.abs(A.zc - B.zc) + len(pb) + (B.zc - B.z) };
+}
+
+/** The plan path of a run on each floor it crosses. */
+export const runParts = (sg) => sg.parts ?? [{ floorId: sg.floorId, path: sg.path }];
 
 /** L-shaped polyline for the drawing (plan only). */
 const lpath = (a, b) => [{ x: a.x, y: a.y }, { x: b.x, y: a.y }, { x: b.x, y: b.y }];
@@ -122,7 +139,8 @@ export function computeRuns(project, plan, rules) {
         let d = kind === 'ceiling' && a.level === b.level ? (a.zc - a.z) + manhattan(a, b) + (b.zc - b.z) : routeLength(a, b);
         // drawn by the user: the route goes through their corner points (floor.routes, keyed "from>to", floor
         // coordinates); the length follows the drawn line
-        const drawn = drawnRoute(x?.f.routes?.[segKey(a.id, b.id)], a, b, kind);
+        const edit = x?.f.routes?.[segKey(a.id, b.id)];
+        const drawn = kind === 'floor' ? drawnCross(edit, a, b) : drawnRoute(edit, a, b, kind);
         const path = drawn?.path ?? (kind === 'wall' ? wp : lpath(a, b));
         if (drawn) d = drawn.length;
         length += d; farthest = Math.max(farthest, from + d);
@@ -130,7 +148,7 @@ export function computeRuns(project, plan, rules) {
           kind, length: Math.round(d * 100) / 100, from: a.id, to: b.id, fromJunction: junction,
           fromUp: kind !== 'wall' && !a.ceiling, toUp: kind !== 'wall' && !b.ceiling,
           a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y },
-          path, edited: !!drawn, floorId: x?.f.id ?? pl.f.id, buildingId: x?.b.id ?? pl.b.id,
+          path, edited: !!drawn, parts: drawn?.parts, riser: drawn?.riser, floorA: a.fid, floorB: b.fid, floorId: x?.f.id ?? pl.f.id, buildingId: x?.b.id ?? pl.b.id,
         });
       };
       if (s.wiring === 'junction') {
@@ -213,9 +231,9 @@ export function computeRuns(project, plan, rules) {
       const P = pos(project, b, f, p);
       const otherBuilding = b !== hub.b;
       // drawn by the user ("d:point", on the point's floor), when the hub is on the same floor
-      const drawn = hub.f === f ? drawnRoute(f.routes?.[`d:${p.id}`], H, P, 'ceiling') : null;
+      const drawn = hub.f === f ? drawnRoute(f.routes?.[`d:${p.id}`], H, P, 'ceiling') : drawnCross(f.routes?.[`d:${p.id}`], H, P);
       const L = ((drawn?.length ?? routeLength(H, P)) + (otherBuilding ? 2 * R.outbuilding_entry_m : 0) + 2 * R.box_reserve_m) * (1 + R.waste);
-      data.push({ point: p.id, type: p.type, ports: p.type === 'tv' ? 1 : (p.ports ?? POINT_TYPES[p.type]?.ports ?? 2), length: Math.ceil(L * 10) / 10, path: drawn?.path ?? lpath(H, P), edited: !!drawn, editable: hub.f === f, floorId: f.id, buildingId: b.id, outbuilding: otherBuilding });
+      data.push({ point: p.id, type: p.type, ports: p.type === 'tv' ? 1 : (p.ports ?? POINT_TYPES[p.type]?.ports ?? 2), length: Math.ceil(L * 10) / 10, path: drawn?.path ?? lpath(H, P), edited: !!drawn, parts: drawn?.parts, riser: drawn?.riser, floorA: hub.f.id, floorB: f.id, editable: hub.b === b, floorId: f.id, buildingId: b.id, outbuilding: otherBuilding });
     }
   }
   // totals per cable type
@@ -245,12 +263,13 @@ function switchWiring(project, plan, rules, where, circuits, extraCables) {
     if (!run) return;
     const A = P(a), B = P(b);
     // drawn by the user on this floor ("s:from>to"); not between floors
-    const drawn = a.f === b.f ? drawnRoute(x.f.routes?.[`s:${segKey(a.o.id, b.o.id)}`], A, B, routeKind(A, B)) : null;
+    const edit = x.f.routes?.[`s:${segKey(a.o.id, b.o.id)}`];
+    const drawn = a.f === b.f ? drawnRoute(edit, A, B, routeKind(A, B)) : drawnCross(edit, A, B);
     const d = drawn?.length ?? routeLength(A, B);
     const sg = {
       kind, cable, length: Math.round(d * 100) / 100, from: a.o.id, to: b.o.id,
       fromUp: !A.ceiling, toUp: !B.ceiling, a: { x: A.x, y: A.y }, b: { x: B.x, y: B.y },
-      path: drawn?.path ?? lpath(A, B), edited: !!drawn, route: routeKind(A, B), floorId: x.f.id, buildingId: x.b.id,
+      path: drawn?.path ?? lpath(A, B), edited: !!drawn, parts: drawn?.parts, riser: drawn?.riser, floorA: A.fid, floorB: B.fid, route: routeKind(A, B), floorId: x.f.id, buildingId: x.b.id,
     };
     // between floors (a switch at the foot of the stairs): drawn on both
     const y = x === a ? b : a;
