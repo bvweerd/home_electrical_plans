@@ -1,7 +1,8 @@
 # Why a suggestion is where it is: one short explanation and its source per suggestion rule (the `origin` of a
 # point is "rule:<id>"). Lookup: the full id, else the part before the first dot. Shown in the side panel and
 # the hover card. Sources: docs/swedish-standards.md and docs/suggestion-rules.md. practice = common Swedish
-# practice, not a standard; verify: true = still to be checked against the standard.
+# practice, not a standard; verify: true = still to be checked against the standard. Texts written and sources
+# checked 2026-12-14.
 
 outlet.spread: {text: "Outlets spread along the walls, about one per 4 m of wall and at least 0.6 m apart.", source: practice}
 outlet.furnishable_wall: {text: "At least one outlet on every wall section where furniture can stand.", source: "SS 437 01 02 § 7", verify: true}

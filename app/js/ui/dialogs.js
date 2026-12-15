@@ -36,12 +36,15 @@ export class Dialogs {
   /** Help: how to work with the drawing. */
   help() {
     const rows = [
-      ['Click', 'Select a point, room, wall or furniture. You do not have to hit the line: the nearest symbol counts.'],
+      ['1 · 2 · 3', 'Mode: Floor plan (walls, doors, windows, rooms, furniture) · Points (outlets, lights, switches, panels) · Routes (groups and conduit routes).'],
+      ['Click', 'Select what the mode works on. You do not have to hit the line: the nearest symbol or wall counts.'],
       ['Drag', 'Move the selection. Wall points snap to the nearest wall.'],
+      ['Drag a wall', 'Floor plan: move it sideways; walls against it, rooms and points on it follow. Drag a corner handle to reshape. Doors and windows slide along their wall.'],
       ['Drag from the toolbar', 'Place a new point, furniture or panel where you drop it.'],
       ['Shift + click', 'Add to or remove from the selection.'],
       ['Ctrl/⌘ + click', 'Link or unlink a switch and a light: select one, then Ctrl/⌘ + click the other.'],
-      ['Alt + drag', 'Move walls and rooms.'],
+      ['Alt + drag', 'Floor plan: move a room outline on its own.'],
+      ['V · W · D · N', 'Select · wall · door · window.'],
       ['Hover', 'Shows what a point is, its group and why it is there.'],
       ['Del', 'Delete the selection.'],
       ['R', 'Rotate furniture 90°.'],

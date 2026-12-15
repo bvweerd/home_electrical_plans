@@ -1,20 +1,31 @@
 // The drawing canvas: pan/zoom, rendering of the current floor (output/drawing.js markup) and the tools.
 import { renderFloor, floorBounds, DRAWING_CSS } from '../output/drawing.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, isLight } from '../core/types.js';
-import { dist, centroid } from '../core/geom.js';
+import { dist, centroid, closestOnSegment, sub, dot } from '../core/geom.js';
 import { roomAt } from '../import/rooms.js';
 import { guessRoomType } from '../suggest/index.js';
-import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin } from './edit.js';
+import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin, jointAt, moveJoint, moveWall, followWalls, snapFloor, restoreFloor } from './edit.js';
 import { t } from './i18n.js';
 import { explain } from '../core/why.js';
 
-const LAYERS = ['background', 'rooms', 'fixtures', 'points', 'labels', 'links', 'runs', 'data'];
+const LAYERS = ['grid', 'background', 'rooms', 'fixtures', 'points', 'labels', 'links', 'runs', 'data'];
+
+/** What can be clicked in each mode, and what can be dragged (rooms only with Alt: they follow the walls). */
+const MODES = {
+  plan: { pick: ['walls', 'openings', 'rooms', 'fixtures'], drag: ['walls', 'openings', 'fixtures'] },
+  points: { pick: ['points', 'panels', 'fixtures', 'rooms', 'walls', 'openings'], drag: ['points', 'panels', 'fixtures'] },
+  routes: { pick: ['points', 'panels'], drag: [] },
+};
+const RULER = 20; // px
+const STEPS = [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100];
+const num = (v) => (Math.abs(v) < 1e-9 ? '0' : String(Math.round(v * 100) / 100));
 
 export class Canvas {
   constructor(svg, store, app) {
     Object.assign(this, { svg, store, app });
     this.view = { x: 0, y: 0, k: 60 }; // screen px = (world − x) × k
-    this.layers = new Set(['background', 'rooms', 'fixtures', 'points', 'labels', 'runs']);
+    this.layers = new Set(['grid', 'background', 'rooms', 'fixtures', 'points', 'labels', 'runs']);
+    this.mode = 'points'; // plan | points | routes: what is clicked and dragged (see MODES)
     this.tool = 'select';
     this.toolArg = null;
     this.draft = null;     // wall polyline / calibration points
@@ -47,6 +58,12 @@ export class Canvas {
     this.render();
   }
 
+  setMode(mode) {
+    this.mode = mode;
+    for (const m of Object.keys(MODES)) this.svg.classList.toggle(`mode-${m}`, m === mode);
+    this.setTool('select');
+  }
+
   setTool(tool, arg = null) {
     this.tool = tool; this.toolArg = arg; this.draft = null;
     this.svg.classList.toggle('tool-select', tool === 'select');
@@ -64,11 +81,23 @@ export class Canvas {
     const scene = renderFloor(store.project, b, f, { analysis: an, layers: this.layers, selected: store.selected, t, focus: this.app.focusRun ?? null });
     const v = this.view;
     let overlay = '';
-    // handles of a selected wall
+    // a selected wall: its corner handles and the lengths of it and the walls against it; a selected door or
+    // window: its distances to the wall ends
     if (store.selected.size === 1) {
       const id = [...store.selected][0];
       const w = f.walls.find((x) => x.id === id);
-      if (w) overlay += ['a', 'b'].map((k) => `<circle class="handle" data-handle="${k}" data-wall="${w.id}" cx="${w[k].x}" cy="${w[k].y}" r="${6 / v.k}"/>`).join('');
+      if (w) {
+        const near = f.walls.filter((o) => o !== w && [o.a, o.b].some((e) => closestOnSegment(e, w.a, w.b).d < (w.thickness + o.thickness) / 2 + 0.03));
+        for (const o of [w, ...near]) overlay += this.dim(o.a, o.b, o.thickness / 2 * v.k + 12, o === w);
+        if (this.mode === 'plan') overlay += ['a', 'b'].map((k) => `<circle class="handle" data-handle="${k}" data-wall="${w.id}" cx="${w[k].x}" cy="${w[k].y}" r="${7 / v.k}" stroke-width="${2 / v.k}"/><text class="handle-label" x="${w[k].x + 9 / v.k}" y="${w[k].y - 9 / v.k}" font-size="${11 / v.k}" stroke-width="${3 / v.k}">${k.toUpperCase()}</text>`).join('');
+      }
+      const o = f.openings.find((x) => x.id === id);
+      const ow = o && f.walls.find((x) => x.id === o.wallId);
+      if (ow) {
+        const L = dist(ow.a, ow.b), at = (s) => ({ x: ow.a.x + (ow.b.x - ow.a.x) * s / L, y: ow.a.y + (ow.b.y - ow.a.y) * s / L });
+        const off = ow.thickness / 2 * v.k + 12;
+        overlay += this.dim(ow.a, at(o.t - o.width / 2), off) + this.dim(at(o.t - o.width / 2), at(o.t + o.width / 2), off, true) + this.dim(at(o.t + o.width / 2), ow.b, off);
+      }
     }
     if (this.draft?.pts?.length) {
       const pts = [...this.draft.pts, this.draft.cursor].filter(Boolean);
@@ -86,7 +115,79 @@ export class Canvas {
       const p = makePoint(f, this.toolArg, this.hover);
       if (p) overlay += `<g class="ghost">${renderFloor(this.store.project, b, { ...f, walls: [], openings: [], rooms: [], fixtures: [], panels: [], points: [p], background: null }, { layers: new Set(['points']), t })}</g>`;
     }
-    this.svg.innerHTML = `<style>${DRAWING_CSS}</style><g transform="scale(${v.k}) translate(${-v.x} ${-v.y})"><g id="scene">${scene}</g><g id="overlay">${overlay}</g></g>`;
+    this.size = this.svg.getBoundingClientRect();
+    const grid = this.layers.has('grid') ? this.gridSvg() : '';
+    this.svg.innerHTML = `<style>${DRAWING_CSS}</style><g transform="scale(${v.k}) translate(${-v.x} ${-v.y})">${grid}<g id="scene">${scene}</g><g id="overlay">${overlay}</g></g>${this.rulersSvg()}`;
+  }
+
+  /** A dimension line from a to b, offset px to the left of a→b (screen px), with its length in metres. */
+  dim(a, b, px, strong = false) {
+    const k = this.view.k, L = dist(a, b);
+    if (L * k < 18) return '';
+    const n = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, o = px / k;
+    const A = { x: a.x + n.x * o, y: a.y + n.y * o }, B = { x: b.x + n.x * o, y: b.y + n.y * o };
+    let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    if (ang > 90 || ang <= -90) ang += 180;
+    const m = { x: (A.x + B.x) / 2 + n.x * 7 / k, y: (A.y + B.y) / 2 + n.y * 7 / k };
+    const tick = (P) => `<line x1="${P.x - n.x * 4 / k}" y1="${P.y - n.y * 4 / k}" x2="${P.x + n.x * 4 / k}" y2="${P.y + n.y * 4 / k}"/>`;
+    return `<g class="dim${strong ? ' strong' : ''}" stroke-width="${1 / k}"><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>${tick(A)}${tick(B)}`
+      + `<text x="${m.x}" y="${m.y}" font-size="${11 / k}" text-anchor="middle" dominant-baseline="central" stroke-width="${3 / k}" transform="rotate(${ang} ${m.x} ${m.y})">${L.toFixed(2)}</text></g>`;
+  }
+
+  /** Major ruler/grid step for the zoom: at least ~70 px apart. */
+  step() { return STEPS.find((s) => s * this.view.k >= 70) ?? 100; }
+
+  /** Grid lines over the visible area, in metres (world coordinates). */
+  gridSvg() {
+    const v = this.view, r = this.size, M = this.step(), m = M / 5;
+    const x0 = v.x, x1 = v.x + r.width / v.k, y0 = v.y, y1 = v.y + r.height / v.k;
+    let minor = '', major = '';
+    for (const [step, fine] of [[m, true], [M, false]]) {
+      if (step * v.k < 9) continue;
+      let d = '';
+      for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) if (!fine || Math.abs(x / M - Math.round(x / M)) > 1e-6) d += `M${x} ${y0}V${y1}`;
+      for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) if (!fine || Math.abs(y / M - Math.round(y / M)) > 1e-6) d += `M${x0} ${y}H${x1}`;
+      if (fine) minor = d; else major = d;
+    }
+    return `<g class="grid" pointer-events="none"><path class="minor" d="${minor}" stroke-width="${1 / v.k}"/><path class="major" d="${major}" stroke-width="${1 / v.k}"/></g>`;
+  }
+
+  /** Rulers along the top and left (metres), cursor markers and a scale bar, in screen pixels. */
+  rulersSvg() {
+    const v = this.view, { width: W, height: H } = this.size, M = this.step(), m = M / 5;
+    let tx = '', ty = '', lx = '', ly = '';
+    for (const [step, len] of [[m, 5], [M, 10]]) {
+      if (step * v.k < 6) continue;
+      for (let x = Math.ceil(v.x / step) * step; x <= v.x + W / v.k; x += step) {
+        const sx = (x - v.x) * v.k;
+        if (sx < RULER) continue;
+        tx += `M${sx} ${RULER}v${-len}`;
+        if (len === 10) lx += `<text x="${sx + 3}" y="10">${num(x)}</text>`;
+      }
+      for (let y = Math.ceil(v.y / step) * step; y <= v.y + H / v.k; y += step) {
+        const sy = (y - v.y) * v.k;
+        if (sy < RULER) continue;
+        ty += `M${RULER} ${sy}h${-len}`;
+        if (len === 10) ly += `<text transform="translate(10 ${sy - 3}) rotate(-90)">${num(y)}</text>`;
+      }
+    }
+    // scale bar: one or two major steps
+    const n = M * v.k < 90 ? 2 : 1, bw = n * M * v.k, bx = W - bw - 16, by = H - 22;
+    const bar = `<g class="scalebar" transform="translate(${bx} ${by})"><rect x="-6" y="-16" width="${bw + 12}" height="26" rx="5"/>`
+      + Array.from({ length: n * 2 }, (_, i) => `<rect class="seg${i % 2 ? '' : ' on'}" x="${i * bw / (n * 2)}" y="0" width="${bw / (n * 2)}" height="5"/>`).join('')
+      + `<text x="0" y="-4">0</text><text x="${bw}" y="-4" text-anchor="end">${num(n * M)} m</text></g>`;
+    return `<g class="rulers" pointer-events="none"><rect class="bg" width="${W}" height="${RULER}"/><rect class="bg" width="${RULER}" height="${H}"/>`
+      + `<path d="${tx}${ty}"/>${lx}${ly}<line id="rulerX" x1="-9" x2="-9" y1="0" y2="${RULER}"/><line id="rulerY" y1="-9" y2="-9" x1="0" x2="${RULER}"/>`
+      + `<rect class="corner" width="${RULER}" height="${RULER}"/><text class="unit" x="${RULER / 2}" y="13" text-anchor="middle">m</text></g>${bar}`;
+  }
+
+  /** Cursor markers on the rulers (cheap: no re-render). */
+  rulerCursor(e) {
+    const r = this.svg.getBoundingClientRect();
+    const X = this.svg.querySelector('#rulerX'), Y = this.svg.querySelector('#rulerY');
+    if (!X || !Y) return;
+    const sx = e ? e.clientX - r.left : -9, sy = e ? e.clientY - r.top : -9;
+    X.setAttribute('x1', sx); X.setAttribute('x2', sx); Y.setAttribute('y1', sy); Y.setAttribute('y2', sy);
   }
 
   // --- events --------------------------------------------------------------------------------------------
@@ -99,8 +200,9 @@ export class Canvas {
       else { this.view.x += e.deltaY / this.view.k; this.render(); }
     }, { passive: false });
     s.addEventListener('pointerdown', (e) => this.down(e));
-    s.addEventListener('pointermove', (e) => { this.move(e); this.card(e); });
-    s.addEventListener('pointerleave', () => this.card(null));
+    s.addEventListener('pointermove', (e) => { this.move(e); this.card(e); this.rulerCursor(e); });
+    s.addEventListener('pointerleave', () => { this.card(null); this.rulerCursor(null); });
+    s.addEventListener('pointercancel', (e) => this.up(e));
     s.addEventListener('pointerup', (e) => this.up(e));
     s.addEventListener('dblclick', (e) => this.dbl(e));
     s.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -111,12 +213,33 @@ export class Canvas {
   targetOf(e) {
     const el = e.target.closest?.('[data-id],[data-handle]');
     if (el?.dataset.handle) return { handle: el.dataset.handle, wallId: el.dataset.wall };
-    // symbols are thin lines: a point or panel near the cursor wins over what lies under it (room, wall),
-    // so you do not have to hit the line exactly
-    const id = this.nearestPoint(e) ?? el?.dataset.id;
-    if (!id) return null;
-    const found = this.store.find(id);
-    return found ? { id, ...found } : null;
+    // symbols and walls are thin lines: what is near the cursor wins over what lies under it (a room), so you
+    // do not have to hit the line exactly. Only what the mode works on can be picked.
+    const pick = MODES[this.mode].pick;
+    const ids = [this.nearestPoint(e), this.mode === 'plan' ? this.nearestBuilt(e) : null, el?.dataset.id];
+    for (const id of ids) {
+      const found = id && this.store.find(id);
+      if (found && pick.includes(found.kind)) return { id, ...found };
+    }
+    return null;
+  }
+
+  /** The door, window or wall near the pointer (within ~8 screen px of the wall face), doors and windows first. */
+  nearestBuilt(e) {
+    const f = this.store.floor, p = this.toWorld(e), tol = 8 / this.view.k;
+    let best = null;
+    for (const o of f.openings) {
+      const w = f.walls.find((x) => x.id === o.wallId);
+      if (!w) continue;
+      const L = dist(w.a, w.b) || 1, dir = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
+      const v = sub(p, w.a), along = dot(v, dir), off = Math.abs(v.x * dir.y - v.y * dir.x);
+      if (Math.abs(along - o.t) <= o.width / 2 && off <= w.thickness / 2 + tol) return o.id;
+    }
+    for (const w of f.walls) {
+      const d = closestOnSegment(p, w.a, w.b).d - w.thickness / 2;
+      if (d <= tol && (!best || d < best.d)) best = { d, id: w.id };
+    }
+    return best?.id ?? null;
   }
 
   /** The point or panel of this floor closest to the pointer, within ~14 screen px (at least 0.2 m). */
@@ -125,7 +248,7 @@ export class Canvas {
   /** Ids of the points and panels near the pointer, nearest first (boxes above each other share a spot). */
   pointsNear(e) {
     const f = this.store.floor;
-    if (!f || !this.layers.has('points')) return [];
+    if (!f || !this.layers.has('points') || !MODES[this.mode].pick.includes('points')) return [];
     const p = this.toWorld(e);
     const r = Math.max(14 / this.view.k, 0.2);
     const hits = [];
@@ -140,6 +263,9 @@ export class Canvas {
     // boxes on (almost) the same spot, like a switch above an outlet: the switch first
     const k = hits.findIndex((h) => h.sw && h.d <= hits[0].d + 0.12);
     if (k > 0) hits.unshift(hits.splice(k, 1)[0]);
+    // a selected symbol in reach stays the target, so the one picked by clicking again can be dragged
+    const s = hits.findIndex((h) => this.store.selected.has(h.id));
+    if (s > 0) hits.unshift(hits.splice(s, 1)[0]);
     return hits.map((h) => h.id);
   }
 
@@ -158,12 +284,20 @@ export class Canvas {
     if (tool === 'select') {
       const tg = this.targetOf(e);
       if (tg?.handle) {
+        // a corner: every wall end there moves along
+        const w = f.walls.find((x) => x.id === tg.wallId);
         st.beginGesture();
-        this.drag = { handle: tg.handle, wallId: tg.wallId };
+        this.drag = { joint: jointAt(f, w[tg.handle]), from: { ...w[tg.handle] }, other: { ...w[tg.handle === 'a' ? 'b' : 'a'] }, snap: snapFloor(f) };
         this.svg.setPointerCapture(e.pointerId);
         return;
       }
-      if (!tg) {
+      if (this.mode === 'routes') {
+        // routes: a point (or a route line) shows its group; empty space shows all groups
+        const key = (tg && this.app.analysis?.plan.byPoint.get(tg.id)?.key) ?? e.target.closest?.('[data-circuit]')?.dataset.circuit ?? null;
+        if (key) { this.app.showRun(key); return; }
+        if (this.app.focusRun) this.app.showRun(null);
+      }
+      if (!tg || this.mode === 'routes') {
         st.select([], false);
         this.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: this.view.x, vy: this.view.y };
         this.svg.setPointerCapture(e.pointerId);
@@ -171,13 +305,19 @@ export class Canvas {
       }
       // Ctrl/⌘ + click: link or unlink a switch and a light (one of them selected, the other clicked)
       if ((e.ctrlKey || e.metaKey) && tg.kind === 'points' && st.selected.size === 1 && this.toggleLink([...st.selected][0], tg.id)) return;
-      // rooms and walls are selected but only moved with Alt (they are the reference for everything else)
       // a second click on a selected point picks the next symbol on the same spot (switch above an outlet)
       const here = tg.kind === 'points' || tg.kind === 'panels' ? this.pointsNear(e) : [];
       const cycle = !e.shiftKey && st.selected.size === 1 && st.selected.has(tg.id) && here.length > 1 && here.includes(tg.id);
       if (!st.selected.has(tg.id)) st.select(tg.id, e.shiftKey);
       else if (e.shiftKey) { st.selected.delete(tg.id); st.emit('select'); return; }
-      const movable = (k) => ['points', 'panels', 'fixtures', 'openings'].includes(k) || e.altKey;
+      if (tg.kind === 'walls' && this.mode === 'plan' && !e.altKey && !e.shiftKey) {
+        // drag a wall sideways: the walls against it, the rooms and the points on it follow
+        st.beginGesture();
+        this.drag = { wall: tg.obj, start: p, moved: false, snap: snapFloor(f) };
+        this.svg.setPointerCapture(e.pointerId);
+        return;
+      }
+      const movable = (k) => MODES[this.mode].drag.includes(k) || (e.altKey && this.mode === 'plan' && k === 'rooms');
       if (movable(tg.kind)) {
         st.beginGesture();
         this.drag = { move: true, last: p, start: p, primary: tg.id, moved: false, cycle: cycle ? here[(here.indexOf(tg.id) + 1) % here.length] : null };
@@ -257,12 +397,27 @@ export class Canvas {
       this.render();
       return;
     }
-    if (this.drag?.handle) {
-      const w = st.floor.walls.find((x) => x.id === this.drag.wallId);
-      const other = w[this.drag.handle === 'a' ? 'b' : 'a'];
-      const q = snapDraw({ walls: st.floor.walls.filter((x) => x !== w) }, p, other);
-      pin(w);
-      w[this.drag.handle] = q;
+    if (this.drag?.joint) {
+      const f = st.floor, d = this.drag, mine = new Set(d.joint.map((j) => j.wall));
+      restoreFloor(f, d.snap);
+      const q = snapDraw({ walls: f.walls.filter((x) => !mine.has(x)) }, p, d.other);
+      moveJoint(f, d.joint, d.from, q);
+      followWalls(f, d.snap);
+      this.app.status(`${t('Corner')} ${q.x.toFixed(2)}, ${q.y.toFixed(2)} m`);
+      this.render();
+      return;
+    }
+    if (this.drag?.wall) {
+      const f = st.floor, d = this.drag, w = d.wall;
+      if (!d.moved && dist(p, d.start) * this.view.k < 3) return;
+      d.moved = true;
+      restoreFloor(f, d.snap);
+      // the offset across the wall, to the centimetre
+      const L = dist(w.a, w.b) || 1, n = { x: -(w.b.y - w.a.y) / L, y: (w.b.x - w.a.x) / L };
+      const k = Math.round(dot(sub(p, d.start), n) * 100) / 100;
+      moveWall(f, w, { x: n.x * k, y: n.y * k });
+      followWalls(f, d.snap);
+      this.app.status(`${t('Wall moved')} ${Math.abs(k).toFixed(2)} m`);
       this.render();
       return;
     }
@@ -290,6 +445,7 @@ export class Canvas {
     this.cardEl ??= Object.assign(document.body.appendChild(document.createElement('div')), { className: 'hovercard', hidden: true });
     const el = this.cardEl;
     const near = e && this.tool === 'select' && !this.drag ? this.pointsNear(e) : [];
+    this.svg.classList.toggle('over-wall', !near.length && !!e && this.mode === 'plan' && this.tool === 'select' && !this.drag && !!this.nearestBuilt(e));
     const id = near[0] ?? null;
     this.svg.classList.toggle('over-point', !!id);
     if (!id) { el.hidden = true; return; }
@@ -343,11 +499,11 @@ export class Canvas {
   toggleLink(a, b) {
     const st = this.store, A = st.find(a), B = st.find(b);
     if (!A || !B || A.kind !== 'points' || B.kind !== 'points' || a === b) return false;
-    const controllable = (p) => isLight(p.type) || p.type === 'window_outlet' || p.type === 'outlet_switched';
+    const controllable = (p) => isLight(p.type) || p.type === 'window_outlet';
     let sw, li;
     if (isSwitch(A.obj.type) && controllable(B.obj)) [sw, li] = [A.obj, B.obj];
     else if (isSwitch(B.obj.type) && controllable(A.obj)) [sw, li] = [B.obj, A.obj];
-    else { this.app.toast(t('Ctrl/⌘ + click links a switch and a light: select one, then click the other.')); return true; }
+    else return false; // not a switch and a light: an ordinary click
     const linked = (sw.controls ?? []).includes(li.id);
     st.commit(() => {
       sw.controls = linked ? sw.controls.filter((x) => x !== li.id) : [...(sw.controls ?? []), li.id];
@@ -360,7 +516,7 @@ export class Canvas {
   up(e) {
     const st = this.store;
     if (this.drag?.pan) this.svg.classList.remove('panning');
-    if (this.drag?.move || this.drag?.handle) st.endGesture();
+    if (this.drag?.move || this.drag?.joint || this.drag?.wall) st.endGesture();
     if (this.drag?.move && !this.drag.moved && this.drag.cycle) st.select(this.drag.cycle);
     if (this.draft?.rect) {
       const { a, c } = this.draft.rect;
@@ -398,6 +554,14 @@ export class Canvas {
       return;
     }
     if (e.key.toLowerCase() === 'f') this.fit();
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && ['1', '2', '3'].includes(e.key)) this.app.setMode?.(['plan', 'points', 'routes'][+e.key - 1]);
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      const k = e.key.toLowerCase(), plan = this.mode === 'plan';
+      if (k === 'v') this.setTool('select');
+      if (plan && k === 'w') this.setTool('wall');
+      if (plan && k === 'd') this.setTool('door');
+      if (plan && k === 'n') this.setTool('window');
+    }
     if (e.key === '+' || e.key === '=') this.zoom(1.25);
     if (e.key === '-') this.zoom(0.8);
   }
@@ -405,4 +569,4 @@ export class Canvas {
 
 window.addEventListener('keyup', (e) => { if (e.key === ' ' && window.__canvas) window.__canvas.space = false; });
 
-export { LAYERS, POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES };
+export { LAYERS, MODES, POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES };

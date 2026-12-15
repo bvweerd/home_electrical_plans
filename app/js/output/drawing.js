@@ -183,7 +183,7 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     const on = !ctx.focus || ctx.focus === c.key;
     if (ctx.focus && !on && ctx.print) continue;
     const segs = r.segments.filter((x) => x.floorId === floor.id);
-    const sws = (r.switchSegs ?? []).filter((x) => x.floorId === floor.id);
+    const sws = (r.switchSegs ?? []).filter((x) => x.floorId === floor.id || x.floorId2 === floor.id);
     if (!segs.length && !sws.length) continue;
     const col = runColour(c.number);
     const k = (c.number % 5) - 2; // spread parallel arcs of different groups

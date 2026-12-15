@@ -7,7 +7,7 @@ import { bomHTML, bomCSV } from '../output/bomview.js';
 import { messageText } from '../output/report.js';
 import { boardShort } from '../output/drawing.js';
 import { RATINGS, feedSettings } from '../analysis/circuits.js';
-import { pin } from './edit.js';
+import { pin, setWallLength } from './edit.js';
 import { explain } from '../core/why.js';
 import { t } from './i18n.js';
 
@@ -98,11 +98,13 @@ export class SidePanel {
       h += `<h3>${esc(t('Wall'))} ${origin}</h3>`;
       h += field('Thickness (m)', input('thickness', o.thickness, 'number', 'step="0.01" min="0.05" max="0.8"'));
       h += field('Exterior wall', check('exterior', o.exterior));
-      h += `<p class="muted">${esc(t('Length'))} ${dist(o.a, o.b).toFixed(2)} m · ${esc(t('drag the end points to change it; Alt+drag moves the wall'))}</p>`;
+      h += field('Length (m)', input('length', num(dist(o.a, o.b)), 'number', 'step="0.01" min="0.1"'));
+      h += `<p class="muted">${esc(t('Floor plan mode: drag the wall to move it, drag a corner to reshape. A new length moves the end at the corner handle B; the walls there follow.'))}</p>`;
     } else if (kind === 'openings') {
       h += `<h3>${esc(t(o.kind === 'door' ? 'Door' : 'Window'))} ${origin}</h3>`;
       h += field('Kind', select('kind', `<option value="door"${o.kind === 'door' ? ' selected' : ''}>${esc(t('Door'))}</option><option value="window"${o.kind === 'window' ? ' selected' : ''}>${esc(t('Window'))}</option>`));
       h += field('Width (m)', input('width', o.width, 'number', 'step="0.05" min="0.4" max="5"'));
+      h += field('From the wall end (m)', input('edge', num(o.t - o.width / 2), 'number', 'step="0.01" min="0"'));
       if (o.kind === 'window') h += field('Sill height (m)', input('sill', o.sill, 'number', 'step="0.05" min="0" max="2"'));
       if (o.kind === 'door') h += `<div class="row"><button class="btn" data-act="flipHinge">${esc(t('Flip hinge'))}</button><button class="btn" data-act="flipSide">${esc(t('Flip swing'))}</button></div>`;
     } else if (kind === 'fixtures') {
@@ -344,6 +346,8 @@ export class SidePanel {
         const fd = st.find(id);
         if (!fd) return;
         const o = fd.obj;
+        if (fd.kind === 'walls' && prop === 'length') { if (v > 0.1) setWallLength(fd.floor, o, v); return; }
+        if (fd.kind === 'openings' && prop === 'edge') { if (v >= 0) o.t = Math.round((v + o.width / 2) * 1000) / 1000; pin(o); return; }
         if (v == null) delete o[prop]; else o[prop] = v;
         if (fd.kind === 'points' && prop === 'type') { const pt = POINT_TYPES[v]; if (pt?.mount === 'wall' && o.h == null) o.h = pt.h; if (pt?.mount === 'ceiling') o.h = null; }
         pin(o);
@@ -409,7 +413,10 @@ export class SidePanel {
 /** The explanation of a suggestion: why it is there and where the rule comes from. */
 export function whyBox(o, table) {
   const e = explain(o.origin, table);
-  if (!e) return o.origin?.startsWith('rule:') ? '' : `<p class="muted">${esc(t('Added by you.'))}</p>`;
+  if (!e) {
+    const from = { user: 'Added by you.', template: 'From the template.', import: 'Found in the imported plan.' }[o.origin];
+    return from ? `<p class="muted">${esc(t(from))}</p>` : '';
+  }
   const src = e.source === 'practice' ? t('Swedish practice (not a standard)') : e.source;
   return `<div class="why"><b>${esc(t('Why here'))}</b><br>${esc(t(e.text))}<div class="src">${esc(t('Source'))}: ${esc(src)}${e.verify ? ` · ${esc(t('to verify against the standard'))}` : ''}${o.pinned ? ` · ${esc(t('edited by you'))}` : ''}</div></div>`;
 }

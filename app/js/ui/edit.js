@@ -76,6 +76,160 @@ export function moveObject(floor, kind, o, p, delta) {
 }
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
+const JOIN = 0.02; // wall ends closer than this are one joint
+
+/**
+ * Wall ends at a corner: [{ wall, key: 'a'|'b' }] for every wall end at p. Drawn walls meet end to end;
+ * imported walls overlap at corners by about half a wall thickness, so "at p" allows for that.
+ */
+export function jointAt(floor, p, except = null) {
+  const out = [];
+  for (const w of floor.walls) for (const key of ['a', 'b']) {
+    if (w !== except && dist(w[key], p) < Math.max(JOIN, w.thickness * 1.2)) out.push({ wall: w, key });
+  }
+  return out;
+}
+
+/**
+ * Move one wall end to q and keep the plan consistent: openings on the wall keep their place in the world
+ * (their distance from end a changes when a moves). Returns nothing.
+ */
+function moveEnd(w, key, q, floor) {
+  const old = { ...w[key] };
+  w[key] = { x: r3(q.x), y: r3(q.y) };
+  if (key === 'a') {
+    const L = dist(w.a, w.b) || 1;
+    const dir = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
+    const shift = dot(sub(old, w.a), dir);
+    for (const o of floor.openings) if (o.wallId === w.id) o.t = r3(o.t + shift);
+  }
+  for (const o of floor.openings) if (o.wallId === w.id) {
+    const L = dist(w.a, w.b);
+    o.t = r3(Math.max(o.width / 2, Math.min(L - o.width / 2, o.t)));
+  }
+  pin(w);
+}
+
+/** Drag a corner from p to q: every wall end at the joint moves by the same amount (the corner stays closed). */
+export function moveJoint(floor, joint, p, q) {
+  const d = sub(q, p);
+  for (const { wall, key } of joint) moveEnd(wall, key, { x: wall[key].x + d.x, y: wall[key].y + d.y }, floor);
+}
+
+/**
+ * Move a wall sideways by the part of delta perpendicular to it. Walls joined at its ends follow (the corners
+ * stay closed) and walls that end against it (T-junctions) are lengthened or shortened to keep touching it.
+ * Rooms and points follow with followWalls().
+ */
+export function moveWall(floor, w, delta) {
+  const L = dist(w.a, w.b) || 1;
+  const dir = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
+  const n = { x: -dir.y, y: dir.x };
+  const k = delta.x * n.x + delta.y * n.y;
+  if (Math.abs(k) < 1e-4) return;
+  const d = { x: n.x * k, y: n.y * k };
+  // walls that end against this one (corners and T-junctions): their end slides along its own wall, keeping
+  // its distance to this wall's line (imported corners overlap a little)
+  const ends = [];
+  for (const o of floor.walls) {
+    if (o === w) continue;
+    for (const key of ['a', 'b']) {
+      const e = o[key];
+      if (closestOnSegment(e, w.a, w.b).d > (w.thickness + o.thickness) / 2 + JOIN) continue;
+      const other = o[key === 'a' ? 'b' : 'a'];
+      if (dist(other, e) < 1e-6 || closestOnSegment(other, w.a, w.b).d < (w.thickness + o.thickness) / 2 + JOIN) continue;
+      ends.push({ o, key, off: dot(sub(e, w.a), n) });
+    }
+  }
+  moveEnd(w, 'a', { x: w.a.x + d.x, y: w.a.y + d.y }, floor);
+  moveEnd(w, 'b', { x: w.b.x + d.x, y: w.b.y + d.y }, floor);
+  for (const { o, key, off } of ends) {
+    const other = o[key === 'a' ? 'b' : 'a'], e = o[key];
+    const u = sub(e, other), den = dot(u, n);
+    if (Math.abs(den) < 1e-6) continue; // parallel: it continues this wall in line and stays where it is
+    const s = (dot(sub(w.a, other), n) + off) / den;
+    moveEnd(o, key, { x: other.x + u.x * s, y: other.y + u.y * s }, floor);
+  }
+}
+
+/** Give a wall a new length: end b moves along the wall, the walls at that corner follow, and so do rooms. */
+export function setWallLength(floor, w, len) {
+  const snap = snapFloor(floor), L = dist(w.a, w.b) || 1;
+  const q = { x: w.a.x + (w.b.x - w.a.x) * len / L, y: w.a.y + (w.b.y - w.a.y) * len / L };
+  moveJoint(floor, jointAt(floor, w.b), { ...w.b }, q);
+  followWalls(floor, snap);
+}
+
+/** Copy of what a wall edit changes, to start every drag step from (see restoreFloor). */
+export function snapFloor(floor) {
+  return structuredClone({ walls: floor.walls, openings: floor.openings, rooms: floor.rooms, points: floor.points, panels: floor.panels });
+}
+
+/** Put the objects of a floor back as they were in snap (same objects, so references and ids stay valid). */
+export function restoreFloor(floor, snap) {
+  for (const k of Object.keys(snap)) {
+    const m = new Map(snap[k].map((o) => [o.id, o]));
+    for (const o of floor[k]) {
+      const s = m.get(o.id);
+      if (!s) continue;
+      for (const key of Object.keys(o)) delete o[key];
+      Object.assign(o, structuredClone(s));
+    }
+  }
+}
+
+const lerp = (a, b, s) => ({ x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s });
+const frame = (w) => {
+  const L = dist(w.a, w.b) || 1;
+  const dir = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
+  return { L, dir, n: { x: -dir.y, y: dir.x } };
+};
+
+/**
+ * After walls moved (before: the walls as they were, from snapFloor): room corners on a moved wall keep their
+ * distance to it, so the room keeps its shape and still meets the wall face; points and panels on a moved wall
+ * keep their place along it. Corners on two moved walls follow both.
+ */
+export function followWalls(floor, before) {
+  const old = new Map(before.walls.map((w) => [w.id, w]));
+  const moved = [];
+  for (const w of floor.walls) {
+    const o = old.get(w.id);
+    if (o && (dist(o.a, w.a) > 1e-4 || dist(o.b, w.b) > 1e-4)) moved.push({ o, w, fo: frame(o), fw: frame(w) });
+  }
+  if (!moved.length) return;
+  for (const r of floor.rooms) {
+    r.poly = r.poly.map((q) => {
+      // each nearby moved wall: the corner stays on the line parallel to the wall at the same distance
+      const lines = [];
+      for (const { o, w, fo, fw } of moved) {
+        const v = sub(q, o.a), along = dot(v, fo.dir), off = dot(v, fo.n);
+        if (along < -o.thickness || along > fo.L + o.thickness || Math.abs(off) > o.thickness / 2 + 0.1) continue;
+        if (lines.some((l) => Math.abs(l.n.x * fw.n.y - l.n.y * fw.n.x) < 0.1)) continue; // parallel: one is enough
+        lines.push({ n: fw.n, c: dot(w.a, fw.n) + off });
+      }
+      if (!lines.length) return q;
+      if (lines.length === 1) {
+        const { n, c } = lines[0], k = c - dot(q, n);
+        return { x: r3(q.x + n.x * k), y: r3(q.y + n.y * k) };
+      }
+      const [A, B] = lines, det = A.n.x * B.n.y - A.n.y * B.n.x;
+      return { x: r3((A.c * B.n.y - B.c * A.n.y) / det), y: r3((A.n.x * B.c - B.n.x * A.c) / det) };
+    });
+  }
+  const byId = new Map(moved.map((m) => [m.w.id, m]));
+  for (const p of [...floor.points, ...floor.panels]) {
+    const m = p.wallId && byId.get(p.wallId);
+    if (!m) continue;
+    const { o, w, fo, fw } = m;
+    const v = sub(p, o.a), s = Math.max(0, Math.min(1, dot(v, fo.dir) / fo.L)), off = dot(v, fo.n);
+    const q = lerp(w.a, w.b, s);
+    p.x = r3(q.x + fw.n.x * off); p.y = r3(q.y + fw.n.y * off);
+    const turn = Math.atan2(fw.dir.y, fw.dir.x) - Math.atan2(fo.dir.y, fo.dir.x);
+    if (p.angle != null && Math.abs(turn) > 1e-6) p.angle = Math.round((((p.angle + turn * 180 / Math.PI) % 360) + 360) % 360);
+    delete p.edge; delete p.s;
+  }
+}
 
 /** Snap a drawing position: grid, existing wall ends, and 0/90° from the previous point. */
 export function snapDraw(floor, p, prev = null, grid = 0.05) {

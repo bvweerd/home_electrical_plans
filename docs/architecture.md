@@ -18,7 +18,7 @@ core  →  import ┐
 | suggest | `app/js/suggest/` | rooms → furniture guesses (`furnish.js`), room edges with walls and neighbours (`roomgeo.js`), points, switches, window outlets (`points.js`), panel position and the whole run (`index.js`) | core |
 | analysis | `app/js/analysis/` | circuits and the consumer unit (`circuits.js`), conduit and data runs (`runs.js`), load and main fuse (`load.js`), rule checks (`checks.js`), material count and pricing (`bom.js`); `index.js` runs them in order | core, import, suggest |
 | output | `app/js/output/` | SVG symbols, drawings and A3 sheets, group schedule and CSV, panel layout and single-line, shopping list, printable report — all as strings | all lower layers |
-| ui | `app/js/ui/` | the editor: store (undo, autosave, share links), canvas, tools, side panels, dialogs, file import, i18n | everything |
+| ui | `app/js/ui/` | the editor: store (undo, autosave, share links), canvas (modes plan/points/routes, rulers, grid), edit operations without DOM (`edit.js`: wall and corner moves with rooms following), tools, side panels, dialogs, file import, i18n | everything |
 
 `import` and `suggest` are siblings and must not import each other. Everything below `ui` runs without the DOM, so
 Node can run the whole pipeline (`tools/check.mjs`). `npm run layers` enforces the table and rejects cycles.
@@ -32,7 +32,7 @@ project JSON ──suggestProject(project, rules)──▶ project with points a
                      output/*  ◀───────────┘  drawings, schedule, panel, BOM, report
 ```
 
-- `rules = { rooms, placement, catalog }`, loaded from `rules/*.yaml` and `catalog/*.yaml`.
+- `rules = { rooms, placement, catalog, why }`, loaded from `rules/*.yaml` and `catalog/*.yaml`.
 - Every suggested object has `origin: 'rule:<id>'`; a user edit sets `pinned: true` and survives a new run.
 - Checks never change the project; they return messages with a rule id and a source.
 - Outputs get a translation function `t` injected; they never touch the DOM.

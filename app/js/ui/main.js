@@ -29,6 +29,16 @@ const ICONS = {
   building: '<path d="M3 20V10l9-6 9 6v10zM9 20v-6h6v6" fill="none" stroke="currentColor" stroke-width="1.6"/>',
 };
 
+/**
+ * The three ways of working, as a drafter does them one after the other: draw the plan, place the points, then
+ * check the routes. Each has its own tools, layers and side tab; nothing is lost when switching.
+ */
+const MODE_INFO = {
+  plan: { label: 'Floor plan', layers: ['grid', 'background', 'rooms', 'fixtures', 'points', 'labels'], tab: 'props' },
+  points: { label: 'Points', layers: ['grid', 'background', 'rooms', 'fixtures', 'points', 'labels'], tab: 'props' },
+  routes: { label: 'Routes', layers: ['rooms', 'fixtures', 'points', 'labels', 'links', 'runs', 'data'], tab: 'groups' },
+};
+
 /** Point tools in the palette (the rest via the type list in the properties tab). */
 const POINT_TOOLS = ['outlet', 'window_outlet', 'switch', 'switch2', 'ceiling', 'wall_light', 'appliance', 'fixed', 'outdoor_outlet', 'data', 'ap', 'smoke'];
 
@@ -41,6 +51,7 @@ class App {
     this.canvas = new Canvas($('canvas'), this.store, this);
     window.__canvas = this.canvas;
     this.side = new SidePanel($('tabbody'), $('tabs'), this.store, this);
+    this.canvas.svg.classList.add(`mode-${this.canvas.mode}`);
     this.store.on((what) => this.changed(what));
   }
 
@@ -88,12 +99,20 @@ class App {
       const wall = pt.mount === 'wall';
       return `<svg viewBox="-0.45 -0.15 0.9 0.9" aria-hidden="true">${wall ? '<line x1="-0.45" y1="0" x2="0.45" y2="0" stroke="currentColor" stroke-width="0.05" opacity=".4"/>' : ''}${pointSymbol({ x: 0, y: wall ? 0 : 0.3, h: wall ? 1 : null, angle: 90, sockets: pt.sockets }, pt.sym)}</svg>`;
     };
+    const mode = this.canvas.mode;
     let h = btn('select', '', svg(ICONS.select), 'Select') + btn('pan', '', svg(ICONS.pan), 'Pan') + '<hr>';
-    h += btn('wall', '', svg(ICONS.wall), 'Wall') + btn('door', '', svg(ICONS.door), 'Door') + btn('window', '', svg(ICONS.window), 'Window') + btn('room', '', svg(ICONS.room), 'Room') + '<hr>';
-    const short = { outlet: 'Outlet', window_outlet: 'Window outlet', switch: 'Switch', switch2: 'Two-way', ceiling: 'Ceiling', wall_light: 'Wall light', appliance: 'Appliance', fixed: 'Fixed', outdoor_outlet: 'Outdoor', data: 'Data', ap: 'Wi-Fi AP', smoke: 'Smoke alarm' };
-    for (const k of POINT_TOOLS) h += btn('point:', k, sym(k), short[k]);
-    h += '<hr>' + btn('fixture:', 'bed_double', svg(ICONS.fixture), 'Furniture') + btn('panel:', 'main', svg(ICONS.panel), 'Panel') + btn('calibrate', '', svg(ICONS.calibrate), 'Scale');
+    if (mode === 'plan') {
+      h += btn('wall', '', svg(ICONS.wall), 'Wall') + btn('door', '', svg(ICONS.door), 'Door') + btn('window', '', svg(ICONS.window), 'Window') + btn('room', '', svg(ICONS.room), 'Room') + '<hr>';
+      h += btn('fixture:', 'bed_double', svg(ICONS.fixture), 'Furniture') + btn('calibrate', '', svg(ICONS.calibrate), 'Scale');
+    } else if (mode === 'points') {
+      const short = { outlet: 'Outlet', window_outlet: 'Window outlet', switch: 'Switch', switch2: 'Two-way', ceiling: 'Ceiling', wall_light: 'Wall light', appliance: 'Appliance', fixed: 'Fixed', outdoor_outlet: 'Outdoor', data: 'Data', ap: 'Wi-Fi AP', smoke: 'Smoke alarm' };
+      for (const k of POINT_TOOLS) h += btn('point:', k, sym(k), short[k]);
+      h += '<hr>' + btn('panel:', 'main', svg(ICONS.panel), 'Panel') + btn('fixture:', 'bed_double', svg(ICONS.fixture), 'Furniture');
+    }
     el.innerHTML = h;
+    const keys = { select: 'V', wall: 'W', door: 'D', window: 'N' };
+    for (const b of el.querySelectorAll('[data-tool]')) if (keys[b.dataset.tool]) b.title += ` (${keys[b.dataset.tool]})`;
+    this.modeBar();
     el.onclick = (e) => {
       const b = e.target.closest('[data-tool]');
       if (!b) return;
@@ -115,7 +134,9 @@ class App {
       const up = (ev) => {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
         if (!on) return;
+        if (ev.type === 'pointercancel') { document.body.classList.remove('dragging-tool'); this.canvas.dragOver(tool, arg, null); this.canvas.setTool('select'); return; }
         document.body.classList.remove('dragging-tool');
         this.paletteDragged = true;
         setTimeout(() => { this.paletteDragged = false; }, 0);
@@ -124,14 +145,38 @@ class App {
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     };
     this.onTool(this.canvas.tool, this.canvas.toolArg);
+  }
+
+  /** The mode switch above the drawing: Floor plan · Points · Routes (keys 1, 2, 3). */
+  modeBar() {
+    const el = $('modes');
+    el.innerHTML = Object.entries(MODE_INFO).map(([k, m], i) => `<button role="tab" data-mode="${k}" class="${k === this.canvas.mode ? 'on' : ''}" aria-selected="${k === this.canvas.mode}" title="${t(m.label)} (${i + 1})"><kbd>${i + 1}</kbd>${t(m.label)}</button>`).join('');
+    el.onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) this.setMode(b.dataset.mode); };
+  }
+
+  setMode(mode) {
+    if (!MODE_INFO[mode] || mode === this.canvas.mode) return;
+    const m = MODE_INFO[mode];
+    this.canvas.layers = new Set(m.layers);
+    for (const box of document.querySelectorAll('#layers [data-layer]')) box.checked = this.canvas.layers.has(box.dataset.layer);
+    if (mode !== 'routes' && this.focusRun) this.focusRun = null;
+    this.store.select([]);
+    this.canvas.setMode(mode);
+    this.buildTools();
+    this.side.show(m.tab);
   }
 
   onTool(tool, arg) {
     for (const b of $('tools').querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === tool && (!b.dataset.arg || b.dataset.arg === arg || tool === 'fixture:' || tool === 'panel:'));
     const hints = {
-      select: 'Click to select, drag to move. Shift adds to the selection. Ctrl/⌘ + click links a switch to a light. Alt + drag moves walls and rooms.',
+      select: {
+        plan: 'Drag a wall to move it, its corners to reshape; doors and windows slide along their wall. Rooms follow.',
+        points: 'Click to select, drag to move. Shift adds to the selection. Ctrl/⌘ + click links a switch to a light.',
+        routes: 'Click a point or a route to see its group and lengths. Click empty space to see all.',
+      }[this.canvas.mode],
       pan: 'Drag to pan. Scroll to zoom.',
       wall: 'Click the corners of the wall. Double-click or Enter ends it.',
       door: 'Click on a wall to add a door.', window: 'Click on a wall to add a window.',
@@ -177,7 +222,7 @@ class App {
     $('zoomOut').onclick = () => this.canvas.zoom(0.8);
     $('zoomFit').onclick = () => this.canvas.fit();
     $('fileImport').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) this.runImport(f); };
-    const L = [['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['links', 'Switch links'], ['runs', 'Conduit routes'], ['data', 'Data cables']];
+    const L = [['grid', 'Grid'], ['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['links', 'Switch links'], ['runs', 'Conduit routes'], ['data', 'Data cables']];
     $('layers').innerHTML = L.map(([k, l]) => `<label><input type="checkbox" data-layer="${k}"${this.canvas.layers.has(k) ? ' checked' : ''}> <span data-t>${l}</span></label>`).join('');
     translateDom($('layers'));
     $('layers').onchange = (e) => {
@@ -194,6 +239,7 @@ class App {
     if (r === 'example') return this.loadExample(true);
     this.store.load(r);
     if (r.buildings[0].floors[0].rooms.length) this.suggest();
+    else this.setMode('plan');
     this.canvas.fit();
   }
 
@@ -224,6 +270,7 @@ class App {
           Object.assign(f, { background: floor.background, walls: floor.walls, openings: floor.openings, rooms: floor.rooms, fixtures: floor.fixtures, points: [], panels: [] });
         });
       }
+      this.setMode('plan');
       this.canvas.fit();
       this.toast(t('{w} walls, {o} doors and windows, {r} rooms found ({n} named). Check the scale with the Scale tool, then the room types.', { w: det.walls.length, o: det.openings.length, r: floor.rooms.length, n: named }), 7000);
       this.side.show('props');
@@ -327,6 +374,7 @@ class App {
   /** Show one group's conduit route on the plan (the others faded), with lengths; null shows all. */
   showRun(key) {
     this.focusRun = key;
+    this.side.selGroup = key;
     if (key) {
       this.canvas.layers.add('runs');
       const box = document.querySelector('#layers [data-layer="runs"]');

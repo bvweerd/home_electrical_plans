@@ -1,5 +1,6 @@
 // npm run ui: smoke test of the editor in Chromium (Playwright): starts a static server, opens the app in
-// en/sv/nl, loads the example, runs the suggestions, visits every tab, places a point, draws a wall, undoes,
+// en/sv/nl, loads the example, runs the suggestions, visits every tab, moves a point, switches modes, drags a
+// wall, draws a wall, undoes, shows a route,
 // opens the report. Fails on console errors. Screenshots go to tools/out/.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -64,17 +65,38 @@ for (const lang of process.argv[2] ? [process.argv[2]] : ['en', 'sv', 'nl']) {
   await page.click('#btnSuggest');
   const after = await page.evaluate(() => window.__app.store.floor.points.filter((p) => p.pinned).length);
   if (after < before) { console.log(`✗ ${lang}: suggestions removed pinned points`); failures++; }
+  // floor plan mode: rulers and grid, drag a wall sideways (rooms follow), slide a door, undo both
+  await page.keyboard.press('1');
+  if (!(await page.$('#canvas .rulers')) || !(await page.$('#canvas .grid'))) { console.log(`✗ ${lang}: no rulers or grid`); failures++; }
+  const wall = await page.evaluate(() => { const f = window.__app.store.floor; const w = f.walls.find((x) => !x.exterior && Math.abs(x.a.x - x.b.x) < 0.01 && Math.abs(x.a.y - x.b.y) > 3); const c = window.__canvas, r = c.svg.getBoundingClientRect(); return { id: w.id, x0: w.a.x, sx: r.left + (w.a.x + w.thickness / 2 + 0.03 - c.view.x) * c.view.k, sy: r.top + ((w.a.y + w.b.y) / 2 + 0.55 - c.view.y) * c.view.k, rooms: JSON.stringify(f.rooms.map((x) => x.poly)) }; });
+  await page.mouse.move(wall.sx, wall.sy);
+  await page.mouse.down();
+  await page.mouse.move(wall.sx + 30, wall.sy + 3, { steps: 6 });
+  await page.mouse.up();
+  const moved = await page.evaluate((id) => { const f = window.__app.store.floor; return { x: f.walls.find((w) => w.id === id).a.x, rooms: JSON.stringify(f.rooms.map((x) => x.poly)), n: f.rooms.map((x) => x.poly.length) }; }, wall.id);
+  if (Math.abs(moved.x - wall.x0) < 0.1 || moved.rooms === wall.rooms) { console.log(`✗ ${lang}: wall drag did not move the wall and its rooms`); failures++; }
+  if (lang === 'en') await page.screenshot({ path: `${out}/ui-${lang}-plan-mode.png` });
+  await page.keyboard.press('Control+z');
+  const back = await page.evaluate((id) => window.__app.store.floor.walls.find((w) => w.id === id).a.x, wall.id);
+  if (Math.abs(back - wall.x0) > 1e-6) { console.log(`✗ ${lang}: undo of a wall drag failed`); failures++; }
   // draw a wall and undo it
   await page.click('[data-tool="wall"]');
   const c = await (await page.$('#canvas')).boundingBox();
-  await page.mouse.click(c.x + 60, c.y + c.height - 60);
-  await page.mouse.click(c.x + 220, c.y + c.height - 60);
+  await page.mouse.click(c.x + 60, c.y + c.height - 160);
+  await page.mouse.click(c.x + 220, c.y + c.height - 160);
   await page.keyboard.press('Enter');
   const walls = await page.evaluate(() => window.__app.store.floor.walls.length);
   await page.keyboard.press('Control+z');
   const walls2 = await page.evaluate(() => window.__app.store.floor.walls.length);
   if (walls2 !== walls - 1) { console.log(`✗ ${lang}: undo of a wall failed (${walls} → ${walls2})`); failures++; }
   await page.keyboard.press('Escape');
+  // routes mode: a click on a point shows its group
+  await page.keyboard.press('3');
+  const pt = await page.evaluate(() => { const c = window.__canvas, r = c.svg.getBoundingClientRect(), p = window.__app.store.floor.points.find((x) => x.type === 'outlet'); return { x: r.left + (p.x - c.view.x) * c.view.k, y: r.top + (p.y - c.view.y) * c.view.k }; });
+  await page.mouse.click(pt.x, pt.y);
+  if (!(await page.evaluate(() => window.__app.focusRun))) { console.log(`✗ ${lang}: routes mode click did not show a group`); failures++; }
+  if (lang === 'en') await page.screenshot({ path: `${out}/ui-${lang}-routes-mode.png` });
+  await page.keyboard.press('2');
   // settings dialog, add a garage
   await page.click('#btnSettings');
   await page.waitForSelector('dialog[open]');

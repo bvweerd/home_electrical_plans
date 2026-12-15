@@ -12,6 +12,11 @@ From the result it produces:
 - a shopping list (BOM) priced at Swedish DIY stores (Bauhaus, Byggmax, Hornbach, Jula, Kjell),
 - a checklist for the registered electrician (*elinstallationsföretag*).
 
+The editor works the way a drafter does, in three modes (keys 1, 2, 3): **Floor plan** (draw and drag walls,
+corners, doors and windows; rooms and wall points follow), **Points** (place and move outlets, lights, switches and
+panels; link switches to lights) and **Routes** (click a point or a route to see its group, lengths and cables).
+Rulers, a grid and a scale bar show the size; a selected wall or door shows its dimensions.
+
 **Open the app:** <https://bvweerd.github.io/home_electrical_plans/app/> (runs in your browser; your project stays
 in your browser unless you save or share it).
 

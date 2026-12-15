@@ -42,7 +42,10 @@
     <aside class="tools" id="tools" aria-label="Tools"></aside>
 
     <section class="stage">
-      <div class="floorbar" id="floorbar"></div>
+      <div class="stagebar">
+        <div class="modes" id="modes" role="tablist" aria-label="Mode"></div>
+        <div class="floorbar" id="floorbar"></div>
+      </div>
       <div class="canvaswrap" id="canvaswrap">
         <svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Floor plan"></svg>
         <div class="hint" id="hint"></div>
@@ -70,7 +73,7 @@
 
   <footer class="foot">
     <span data-t>Planning basis: fixed installation work must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). The electrician decides.</span>
-    <span>© 2026 bvweerd · <span data-t>All rights reserved.</span> · <a href="../index.html" data-t>About</a> · <a href="https://github.com/nodeca/js-yaml/blob/master/LICENSE" target="_blank" rel="noopener">js-yaml (MIT)</a></span>
+    <span>© 2026 bvweerd · <span data-t>All rights reserved.</span> · <a href="../index.html" data-t>About</a> · <span data-t>Uses</span> <a href="https://github.com/nodeca/js-yaml/blob/master/LICENSE" target="_blank" rel="noopener">js-yaml</a> <span data-t>(MIT licence, third-party library)</span></span>
   </footer>
 
   <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>

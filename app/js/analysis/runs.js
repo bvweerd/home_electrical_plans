@@ -224,20 +224,25 @@ function switchWiring(project, plan, rules, where, circuits, extraCables) {
       fromUp: !A.ceiling, toUp: !B.ceiling, a: { x: A.x, y: A.y }, b: { x: B.x, y: B.y },
       path: lpath(A, B), floorId: x.f.id, buildingId: x.b.id,
     };
+    // between floors (a switch at the foot of the stairs): drawn on both
+    const y = x === a ? b : a;
+    if (y.f.id !== x.f.id) sg.floorId2 = y.f.id;
     (run.switchSegs ??= []).push(sg);
     extraCables.push({ kind: kind === 'two_way' ? 'two_way' : 'switch_leg', cable, length: Math.ceil((d + 2 * R.box_reserve_m) * (1 + R.waste) * 10) / 10, circuit: key });
   };
   for (const sw of switches) {
     if (done.has(sw.o.id)) continue;
     done.add(sw.o.id);
-    const targets = sw.o.controls.map((id) => where.get(id)).filter((x) => x && plan.byPoint.get(x.o.id));
-    if (!targets.length) continue;
     // the partner of a two-way switch
     let mate = null;
     if (sw.o.type === 'switch2') {
       mate = where.get(sw.o.partner) ?? switches.find((y) => y !== sw && y.o.type === 'switch2' && !done.has(y.o.id) && y.o.controls.some((id) => sw.o.controls.includes(id))) ?? null;
       if (mate) done.add(mate.o.id);
     }
+    // a two-way pair switches what either of the two is linked to
+    const ids = new Set([...sw.o.controls, ...(mate?.o.controls ?? [])]);
+    const targets = [...ids].map((id) => where.get(id)).filter((x) => x && plan.byPoint.get(x.o.id));
+    if (!targets.length) continue;
     // the light nearest to the (nearer) switch takes the leg
     const S = P(sw);
     targets.sort((u, v) => routeLength(S, P(u)) - routeLength(S, P(v)));
@@ -249,7 +254,6 @@ function switchWiring(project, plan, rules, where, circuits, extraCables) {
     if (far) add(key, 'two_way', near, far, near, twoWayCable);
     // the other lights: switched phase from light to light, nearest first. A group that is switched as a
     // whole (window outlets) carries the switched phase in its own conduit: no extra line between its boxes.
-    const ids = new Set(sw.o.controls);
     const whole = (c) => c.points.every((id) => ids.has(id));
     let cur = first;
     const left = targets.slice(1).filter((x) => !(whole(plan.byPoint.get(x.o.id)) && plan.byPoint.get(x.o.id) === plan.byPoint.get(first.o.id)));
