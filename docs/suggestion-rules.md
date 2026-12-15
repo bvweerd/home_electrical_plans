@@ -163,9 +163,11 @@ Not usual on Swedish drawings, which show points and group numbers; the app draw
 - **Via the ceiling** otherwise: up in the wall from the box (▲), across the ceiling (installation layer or attic),
   down to the next box; drawn as a dashed arc.
 - **Junction boxes** (*kopplingsdosa*) in the ceiling of each room with the junction-box wiring method.
-- **Your own route**: in the routes mode, drag a route line to add a corner point and move it (it snaps to 5 cm and
+- **Your own route**: in the routes mode, drag a conduit route or a switch wire of the shown group, or a data cable
+  when no group is shown, to add a corner point and move it (it snaps to 5 cm and
   in line with its neighbours); double-click a corner point to remove it. The length follows the drawn line (plus
-  the drops into the ceiling for a ceiling run). Stored per floor in `floor.routes`, keyed by the two boxes; a new
+  the drops into the ceiling for a ceiling run). Stored per floor in `floor.routes`, keyed by the two boxes (`from>to`, `s:from>to` for a switch wire,
+  `d:point` for a data cable, when the media cabinet is on the same floor); a new
   suggestion run keeps it as long as the two boxes stay neighbours in the group.
 - The **pull list** gives every stretch from box to box with route and length; lengths in the shopping list add
   0.3 m per box and 10 % waste.

@@ -179,7 +179,7 @@ class App {
       select: {
         plan: 'Drag a wall to move it, its corners to reshape; doors and windows slide along their wall. Rooms follow.',
         points: 'Click to select, drag to move. Shift adds to the selection. Ctrl/⌘ + click links a switch to a light.',
-        routes: 'Click a point or a route to see its group and lengths. Drag a route line to move it (a corner point is added); double-click a corner point to remove it.',
+        routes: 'Click a point or a route to see its group and lengths. Drag a route line, a switch wire or (with no group shown) a data cable to move it (a corner point is added); double-click a corner point to remove it.',
         site: 'Click a point to mark the next step: box and conduit → cable pulled → connected and tested.',
       }[this.canvas.mode],
       pan: 'Drag to pan. Scroll to zoom.',

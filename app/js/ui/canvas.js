@@ -398,24 +398,39 @@ export class Canvas {
     }
   }
 
-  /** The routes of a segment as drawn (floor coordinates): its user corners, the in-wall path, or straight. */
-  segLine(sg) {
+  /** The route line as drawn (floor coordinates): the user's corners, the in-wall path, or straight. */
+  segLine(sg, data = false) {
     const o = this.store.building.offset ?? { x: 0, y: 0 };
     const L = (q) => ({ x: q.x - o.x, y: q.y - o.y });
-    if (sg.edited || sg.kind === 'wall') return sg.path.map(L);
+    if (sg.edited || sg.kind === 'wall' || data) return sg.path.map(L);
     return [L(sg.a), L(sg.b)];
   }
 
-  /** Routes mode: wide hit lines along the focused group's runs and handles on the user's corner points. */
+  /**
+   * The editable route lines of the current floor in the routes mode: the focused group's conduits and switch
+   * wires, and the data cables when their layer is shown. key: "from>to" (conduit), "s:from>to" (switch wire),
+   * "d:point" (data cable), as in floor.routes.
+   */
+  routeLines() {
+    const an = this.app.analysis, f = this.store.floor, out = [];
+    if (!an) return out;
+    const r = this.app.focusRun && an.runs.circuits.get(this.app.focusRun);
+    if (r) {
+      for (const sg of r.segments) if (sg.floorId === f.id && sg.kind !== 'floor') out.push({ key: `${sg.from}>${sg.to}`, sg, pts: this.segLine(sg), circuit: r.key });
+      for (const sg of r.switchSegs ?? []) if (sg.floorId === f.id && !sg.floorId2) out.push({ key: `s:${sg.from}>${sg.to}`, sg, pts: this.segLine(sg), circuit: r.key });
+    } else if (this.layers.has('data')) {
+      for (const d of an.runs.data) if (d.floorId === f.id && d.editable) out.push({ key: `d:${d.point}`, sg: d, pts: this.segLine(d, true), circuit: null });
+    }
+    return out;
+  }
+
+  /** Routes mode: wide hit lines along the editable routes and handles on the user's corner points. */
   routeOverlay() {
-    const key = this.app.focusRun, an = this.app.analysis, f = this.store.floor, k = this.view.k;
-    const r = key && an?.runs.circuits.get(key);
+    const k = this.view.k;
     let s = '';
-    if (r) for (const sg of r.segments) {
-      if (sg.floorId !== f.id || sg.kind === 'floor') continue;
-      const pts = this.segLine(sg), ds = `${sg.from}>${sg.to}`;
-      s += `<polyline class="seghit" data-seg="${ds}" points="${pts.map((q) => `${q.x},${q.y}`).join(' ')}" stroke-width="${14 / k}"/>`;
-      if (sg.edited) pts.slice(1, -1).forEach((q, i) => { s += `<circle class="handle via" data-seg="${ds}" data-i="${i}" cx="${q.x}" cy="${q.y}" r="${6 / k}" stroke-width="${2 / k}"/>`; });
+    for (const { key, sg, pts } of this.routeLines()) {
+      s += `<polyline class="seghit" data-seg="${key}" points="${pts.map((q) => `${q.x},${q.y}`).join(' ')}" stroke-width="${14 / k}"/>`;
+      if (sg.edited) pts.slice(1, -1).forEach((q, i) => { s += `<circle class="handle via" data-seg="${key}" data-i="${i}" cx="${q.x}" cy="${q.y}" r="${6 / k}" stroke-width="${2 / k}"/>`; });
     }
     const d = this.drag?.route;
     if (d?.moved) s += `<polyline class="draft" stroke-width="${2 / k}" points="${[d.a, ...d.via, d.b].map((q) => `${q.x},${q.y}`).join(' ')}"/><text x="${d.via[d.idx].x + 10 / k}" y="${d.via[d.idx].y - 10 / k}" font-size="${12 / k}" fill="currentColor">${d.len.toFixed(1)} m</text>`;
@@ -426,30 +441,29 @@ export class Canvas {
   routeDown(e, p) {
     const el = e.target.closest?.('[data-seg]');
     if (!el) return false;
-    const an = this.app.analysis, f = this.store.floor;
-    const circuit = el.closest('[data-circuit]')?.dataset.circuit ?? this.app.focusRun;
-    const r = an?.runs.circuits.get(circuit);
-    const [from, to] = el.dataset.seg.split('>');
-    const sg = r?.segments.find((x) => x.from === from && x.to === to && x.floorId === f.id);
-    if (!sg || sg.kind === 'floor') return false;
-    if (this.app.focusRun !== circuit) this.app.showRun(circuit);
+    const f = this.store.floor, key = el.dataset.seg;
+    // a line in the drawing of a group that is not focused yet: focus it first, then its lines are editable
+    const circuit = el.closest('[data-circuit]')?.dataset.circuit;
+    if (circuit && this.app.focusRun !== circuit) this.app.showRun(circuit);
+    const line = this.routeLines().find((x) => x.key === key);
+    if (!line) return false;
     // a second press on the same corner point within 400 ms (a double-click; the drawing is redrawn between the
     // clicks, so the browser's dblclick does not come): remove it. The last one gives the route back.
-    const hit = el.dataset.i != null ? { key: el.dataset.seg, i: +el.dataset.i, at: performance.now() } : null;
+    const hit = el.dataset.i != null ? { key, i: +el.dataset.i, at: performance.now() } : null;
     const prev = this.routeHit;
     this.routeHit = hit;
     if (hit && prev && prev.key === hit.key && prev.i === hit.i && hit.at - prev.at < 400) {
       this.routeHit = null;
       this.store.commit(() => {
-        const via = f.routes?.[hit.key]?.via;
+        const via = f.routes?.[key]?.via;
         if (!via) return;
         via.splice(hit.i, 1);
-        if (!via.length) delete f.routes[hit.key];
+        if (!via.length) delete f.routes[key];
       });
       return true;
     }
-    const pts = this.segLine(sg);
-    this.drag = { route: { key: el.dataset.seg, a: pts[0], b: pts.at(-1), via: pts.slice(1, -1).map((q) => ({ ...q })), idx: el.dataset.i != null ? +el.dataset.i : null, start: p, moved: false, len: sg.length } };
+    const pts = line.pts;
+    this.drag = { route: { key, a: pts[0], b: pts.at(-1), via: pts.slice(1, -1).map((q) => ({ ...q })), idx: hit ? hit.i : null, start: p, moved: false, len: line.sg.length } };
     this.svg.setPointerCapture(e.pointerId);
     return true;
   }

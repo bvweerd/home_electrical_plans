@@ -746,5 +746,5 @@
  "Alarm": "Alarm",
  "Fibre": "Glasvezel",
  "Back to the suggested route": "Terug naar de voorgestelde route",
- "Click a point or a route to see its group and lengths. Drag a route line to move it (a corner point is added); double-click a corner point to remove it.": "Klik op een punt of een route om de groep en de lengtes te zien. Sleep een routelijn om hem te verplaatsen (er komt een hoekpunt bij); dubbelklik op een hoekpunt om het te verwijderen."
+ "Click a point or a route to see its group and lengths. Drag a route line, a switch wire or (with no group shown) a data cable to move it (a corner point is added); double-click a corner point to remove it.": "Klik op een punt of een route om de groep en de lengtes te zien. Sleep een routelijn, een schakeldraad of (als er geen groep getoond wordt) een datakabel om hem te verplaatsen (er komt een hoekpunt bij); dubbelklik op een hoekpunt om het te verwijderen."
 }

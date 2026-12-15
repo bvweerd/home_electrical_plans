@@ -230,10 +230,16 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     // pair. Thinner, dash-dot, bent the other way than the circuit run
     for (const sg of sws) {
       const a = { x: sg.a.x - ox, y: sg.a.y - oy }, b = { x: sg.b.x - ox, y: sg.b.y - oy };
+      if (sg.edited) {
+        g += `<path class="run sw ${sg.kind} edited" data-seg="s:${esc(sg.from)}>${esc(sg.to)}" d="M ${sg.path.map(P).join(' L ')}"/>`;
+        if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
+        if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
+        continue;
+      }
       const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
       const bend = -(Math.min(0.5, 0.15 * L) + 0.05);
       const m = { x: (a.x + b.x) / 2 - (dy / L) * bend, y: (a.y + b.y) / 2 + (dx / L) * bend };
-      g += `<path class="run sw ${sg.kind}" d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
+      g += `<path class="run sw ${sg.kind}"${sg.floorId2 ? '' : ` data-seg="s:${esc(sg.from)}>${esc(sg.to)}"`} d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
       if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
       if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
       if (ctx.focus === c.key) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.14" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m · ${esc(sg.cable)}</text>`;
@@ -244,8 +250,7 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     out.push(`<g class="run-group${on ? ' on' : ''}" data-circuit="${esc(c.key)}" stroke="${col}" fill="${col}" color="${col}">${g}</g>`);
   }
   if (ctx.layers?.has?.('data') && !ctx.focus) {
-    const d = an.runs.data.filter((x) => x.floorId === floor.id).map((x) => 'M ' + x.path.map(P).join(' L ')).join(' ');
-    if (d) out.push(`<path class="run data" d="${d}"/>`);
+    for (const x of an.runs.data.filter((q) => q.floorId === floor.id)) out.push(`<path class="run data${x.edited ? ' edited' : ''}"${x.editable ? ` data-seg="d:${esc(x.point)}"` : ''} d="M ${x.path.map(P).join(' L ')}"/>`);
   }
   out.push('</g>');
   return out.join('');

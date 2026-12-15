@@ -35,6 +35,17 @@ export function routeLength(a, b) {
 /** Key of a run between two boxes in floor.routes (the user's drawn routes). */
 export const segKey = (from, to) => `${from}>${to}`;
 
+/**
+ * A route the user drew between boxes A and B (edit.via in floor coordinates): its plan path in site
+ * coordinates and its length — the drawn line, plus the drops into the ceiling unless it runs in the wall.
+ */
+export function drawnRoute(edit, A, B, kind) {
+  if (!edit?.via?.length || kind === 'floor') return null;
+  const path = [{ x: A.x, y: A.y }, ...edit.via.map((q) => ({ x: q.x + A.ox, y: q.y + A.oy })), { x: B.x, y: B.y }];
+  const plan = path.slice(1).reduce((t, q, i) => t + Math.hypot(q.x - path[i].x, q.y - path[i].y), 0);
+  return { path, length: kind === 'wall' ? plan + Math.abs(A.z - B.z) : (A.zc - A.z) + plan + (B.zc - B.z) };
+}
+
 /** L-shaped polyline for the drawing (plan only). */
 const lpath = (a, b) => [{ x: a.x, y: a.y }, { x: b.x, y: a.y }, { x: b.x, y: b.y }];
 
@@ -111,19 +122,15 @@ export function computeRuns(project, plan, rules) {
         let d = kind === 'ceiling' && a.level === b.level ? (a.zc - a.z) + manhattan(a, b) + (b.zc - b.z) : routeLength(a, b);
         // drawn by the user: the route goes through their corner points (floor.routes, keyed "from>to", floor
         // coordinates); the length follows the drawn line
-        const edit = kind !== 'floor' ? x?.f.routes?.[segKey(a.id, b.id)] : null;
-        let path = kind === 'wall' ? wp : lpath(a, b);
-        if (edit?.via?.length) {
-          path = [{ x: a.x, y: a.y }, ...edit.via.map((q) => ({ x: q.x + a.ox, y: q.y + a.oy })), { x: b.x, y: b.y }];
-          const plan = path.slice(1).reduce((t, q, i) => t + Math.hypot(q.x - path[i].x, q.y - path[i].y), 0);
-          d = kind === 'wall' ? plan + Math.abs(a.z - b.z) : (a.zc - a.z) + plan + (b.zc - b.z);
-        }
+        const drawn = drawnRoute(x?.f.routes?.[segKey(a.id, b.id)], a, b, kind);
+        const path = drawn?.path ?? (kind === 'wall' ? wp : lpath(a, b));
+        if (drawn) d = drawn.length;
         length += d; farthest = Math.max(farthest, from + d);
         segs.push({
           kind, length: Math.round(d * 100) / 100, from: a.id, to: b.id, fromJunction: junction,
           fromUp: kind !== 'wall' && !a.ceiling, toUp: kind !== 'wall' && !b.ceiling,
           a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y },
-          path, edited: !!edit?.via?.length, floorId: x?.f.id ?? pl.f.id, buildingId: x?.b.id ?? pl.b.id,
+          path, edited: !!drawn, floorId: x?.f.id ?? pl.f.id, buildingId: x?.b.id ?? pl.b.id,
         });
       };
       if (s.wiring === 'junction') {
@@ -205,8 +212,10 @@ export function computeRuns(project, plan, rules) {
       if (!isLowVoltage(p.type)) continue;
       const P = pos(project, b, f, p);
       const otherBuilding = b !== hub.b;
-      const L = (routeLength(H, P) + (otherBuilding ? 2 * R.outbuilding_entry_m : 0) + 2 * R.box_reserve_m) * (1 + R.waste);
-      data.push({ point: p.id, type: p.type, ports: p.type === 'tv' ? 1 : (p.ports ?? POINT_TYPES[p.type]?.ports ?? 2), length: Math.ceil(L * 10) / 10, path: lpath(H, P), floorId: f.id, buildingId: b.id, outbuilding: otherBuilding });
+      // drawn by the user ("d:point", on the point's floor), when the hub is on the same floor
+      const drawn = hub.f === f ? drawnRoute(f.routes?.[`d:${p.id}`], H, P, 'ceiling') : null;
+      const L = ((drawn?.length ?? routeLength(H, P)) + (otherBuilding ? 2 * R.outbuilding_entry_m : 0) + 2 * R.box_reserve_m) * (1 + R.waste);
+      data.push({ point: p.id, type: p.type, ports: p.type === 'tv' ? 1 : (p.ports ?? POINT_TYPES[p.type]?.ports ?? 2), length: Math.ceil(L * 10) / 10, path: drawn?.path ?? lpath(H, P), edited: !!drawn, editable: hub.f === f, floorId: f.id, buildingId: b.id, outbuilding: otherBuilding });
     }
   }
   // totals per cable type
@@ -235,11 +244,13 @@ function switchWiring(project, plan, rules, where, circuits, extraCables) {
     const run = circuits.get(key);
     if (!run) return;
     const A = P(a), B = P(b);
-    const d = routeLength(A, B);
+    // drawn by the user on this floor ("s:from>to"); not between floors
+    const drawn = a.f === b.f ? drawnRoute(x.f.routes?.[`s:${segKey(a.o.id, b.o.id)}`], A, B, routeKind(A, B)) : null;
+    const d = drawn?.length ?? routeLength(A, B);
     const sg = {
       kind, cable, length: Math.round(d * 100) / 100, from: a.o.id, to: b.o.id,
       fromUp: !A.ceiling, toUp: !B.ceiling, a: { x: A.x, y: A.y }, b: { x: B.x, y: B.y },
-      path: lpath(A, B), floorId: x.f.id, buildingId: x.b.id,
+      path: drawn?.path ?? lpath(A, B), edited: !!drawn, route: routeKind(A, B), floorId: x.f.id, buildingId: x.b.id,
     };
     // between floors (a switch at the foot of the stairs): drawn on both
     const y = x === a ? b : a;

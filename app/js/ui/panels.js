@@ -206,7 +206,7 @@ export class SidePanel {
     const an = this.app.analysis;
     if (!an) return '';
     const rows = scheduleRows(this.store.project, an, t);
-    let h = `<div class="row"><button class="btn" data-act="csvSchedule">CSV</button><button class="btn" data-act="csvPull">${esc(t('Pull list'))} CSV</button>${this.app.focusRun ? `<button class="btn" data-act="clearFocus">${esc(t('Show all routes'))}</button>` : ''}${this.app.focusRun && this.app.analysis?.runs.circuits.get(this.app.focusRun)?.segments.some((x) => x.edited) ? `<button class="btn" data-act="resetRoutes">${esc(t('Back to the suggested route'))}</button>` : ''}<span class="muted">${esc(t('Click a group to see its route and points; change protection, RCD or cable below.'))}</span></div>`;
+    let h = `<div class="row"><button class="btn" data-act="csvSchedule">CSV</button><button class="btn" data-act="csvPull">${esc(t('Pull list'))} CSV</button>${this.app.focusRun ? `<button class="btn" data-act="clearFocus">${esc(t('Show all routes'))}</button>` : ''}${this.app.focusRun && [...(this.app.analysis?.runs.circuits.get(this.app.focusRun)?.segments ?? []), ...(this.app.analysis?.runs.circuits.get(this.app.focusRun)?.switchSegs ?? [])].some((x) => x.edited) ? `<button class="btn" data-act="resetRoutes">${esc(t('Back to the suggested route'))}</button>` : ''}<span class="muted">${esc(t('Click a group to see its route and points; change protection, RCD or cable below.'))}</span></div>`;
     h += `<div class="bomwrap">${scheduleHTML(rows, t)}</div>`;
     const key = this.selGroup;
     const c = key && an.plan.boards.flatMap((b) => b.circuits).find((x) => x.key === key);
@@ -422,7 +422,7 @@ export class SidePanel {
       if (act === 'elevations') { this.app.elevations(ids[0]); return; }
       if (act === 'resetRoutes') {
         const r = this.app.analysis?.runs.circuits.get(this.app.focusRun);
-        if (r) st.commit((p) => { for (const sg of r.segments) for (const b of p.buildings) for (const f of b.floors) if (f.id === sg.floorId && f.routes) delete f.routes[`${sg.from}>${sg.to}`]; });
+        if (r) st.commit((p) => { for (const b of p.buildings) for (const f of b.floors) if (f.routes) { for (const sg of r.segments) if (f.id === sg.floorId) delete f.routes[`${sg.from}>${sg.to}`]; for (const sg of r.switchSegs ?? []) if (f.id === sg.floorId) delete f.routes[`s:${sg.from}>${sg.to}`]; } });
         return;
       }
       if (act === 'csvDevices') {
