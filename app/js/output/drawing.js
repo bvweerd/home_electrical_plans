@@ -192,7 +192,15 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     let g = '';
     const ups = new Map();
     for (const sg of segs) {
-      if (sg.kind === 'wall') {
+      const ds = ` data-seg="${esc(sg.from)}>${esc(sg.to)}"`;
+      if (sg.edited) {
+        // drawn by the user: their corner points, as a polyline
+        g += `<path class="run ${sg.kind === 'wall' ? 'inwall' : 'ceil'} edited"${ds} d="M ${sg.path.map(P).join(' L ')}"/>`;
+        const a = { x: sg.a.x - ox, y: sg.a.y - oy }, b = { x: sg.b.x - ox, y: sg.b.y - oy };
+        if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
+        if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
+        if (ctx.focus === c.key) { const mid = sg.path[Math.floor(sg.path.length / 2)]; g += `<text class="runlen" x="${f3(mid.x - ox)}" y="${f3(mid.y - oy - 0.18)}" font-size="0.15" text-anchor="middle">${sg.length.toFixed(1)} m</text>`; }
+      } else if (sg.kind === 'wall') {
         // a little into the room, so the line runs beside the wall
         const room = roomOf.get(pointRoom.get(sg.to));
         const cc = room ? centroid(room.poly) : null;
@@ -202,18 +210,18 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
           const dx = cc.x - q.x, dy = cc.y - q.y, d = Math.hypot(dx, dy) || 1;
           return { x: q.x + (dx / d) * 0.1, y: q.y + (dy / d) * 0.1 };
         });
-        g += `<path class="run inwall" d="M ${pts.map((p) => `${f3(p.x)} ${f3(p.y)}`).join(' L ')}"/>`;
+        g += `<path class="run inwall"${ds} d="M ${pts.map((p) => `${f3(p.x)} ${f3(p.y)}`).join(' L ')}"/>`;
       } else {
         const a = { x: sg.a.x - ox, y: sg.a.y - oy }, b = { x: sg.b.x - ox, y: sg.b.y - oy };
         const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
         const bend = Math.min(0.8, 0.12 * L) + 0.06 * k;
         const m = { x: (a.x + b.x) / 2 - (dy / L) * bend, y: (a.y + b.y) / 2 + (dx / L) * bend };
-        g += `<path class="run ceil${sg.kind === 'floor' ? ' storey' : ''}" d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
+        g += `<path class="run ceil${sg.kind === 'floor' ? ' storey' : ''}"${sg.kind === 'floor' ? '' : ds} d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
         if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
         if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
         if (ctx.focus === c.key && L > 0.6) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.17" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m</text>`;
       }
-      if (sg.kind === 'wall' && ctx.focus === c.key) {
+      if (sg.kind === 'wall' && !sg.edited && ctx.focus === c.key) {
         const mid = sg.path[Math.floor(sg.path.length / 2)];
         g += `<text class="runlen" x="${f3(mid.x - ox)}" y="${f3(mid.y - oy - 0.18)}" font-size="0.15" text-anchor="middle">${sg.length.toFixed(1)} m</text>`;
       }

@@ -77,6 +77,8 @@ a { color: var(--accent); }
 #canvas .draft { stroke: var(--accent); stroke-dasharray: 0.1 0.06; fill: none; pointer-events: none; }
 #canvas .handle { fill: var(--surface); stroke: #1a73e8; cursor: grab; }
 #canvas .handle-label { fill: #1a73e8; stroke: var(--surface); paint-order: stroke; font-weight: 700; pointer-events: none; }
+#canvas .seghit { fill: none; stroke: transparent; cursor: move; pointer-events: stroke; }
+#canvas .seghit:hover { stroke: rgba(26, 115, 232, .12); }
 #canvas .selected.room { fill: #dbe9ff; }
 #canvas.mode-plan .sym { opacity: 0.35; }
 #canvas.mode-plan .wall, #canvas.mode-plan .opening { cursor: move; }

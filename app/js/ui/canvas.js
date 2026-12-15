@@ -13,7 +13,7 @@ const LAYERS = ['grid', 'background', 'rooms', 'fixtures', 'points', 'labels', '
 /** What can be clicked in each mode, and what can be dragged (rooms only with Alt: they follow the walls). */
 const MODES = {
   plan: { pick: ['walls', 'openings', 'rooms', 'fixtures'], drag: ['walls', 'openings', 'fixtures'] },
-  points: { pick: ['points', 'panels', 'fixtures', 'rooms', 'walls', 'openings'], drag: ['points', 'panels', 'fixtures'] },
+  points: { pick: ['points', 'panels', 'fixtures'], drag: ['points', 'panels', 'fixtures'] }, // rooms and walls only in the floor-plan mode
   routes: { pick: ['points', 'panels'], drag: [] },
   site: { pick: ['points'], drag: [] },
 };
@@ -118,6 +118,7 @@ export class Canvas {
     }
     this.size = this.svg.getBoundingClientRect();
     const grid = this.layers.has('grid') ? this.gridSvg() : '';
+    if (this.mode === 'routes') overlay += this.routeOverlay();
     this.svg.innerHTML = `<style>${DRAWING_CSS}</style><g transform="scale(${v.k}) translate(${-v.x} ${-v.y})">${grid}<g id="scene">${scene}</g><g id="overlay">${overlay}</g></g>${this.rulersSvg()}`;
   }
 
@@ -292,6 +293,7 @@ export class Canvas {
         this.svg.setPointerCapture(e.pointerId);
         return;
       }
+      if (this.mode === 'routes' && this.routeDown(e, p)) return;
       if (this.mode === 'routes') {
         // routes: a point (or a route line) shows its group; empty space shows all groups
         const key = (tg && this.app.analysis?.plan.byPoint.get(tg.id)?.key) ?? e.target.closest?.('[data-circuit]')?.dataset.circuit ?? null;
@@ -396,9 +398,95 @@ export class Canvas {
     }
   }
 
+  /** The routes of a segment as drawn (floor coordinates): its user corners, the in-wall path, or straight. */
+  segLine(sg) {
+    const o = this.store.building.offset ?? { x: 0, y: 0 };
+    const L = (q) => ({ x: q.x - o.x, y: q.y - o.y });
+    if (sg.edited || sg.kind === 'wall') return sg.path.map(L);
+    return [L(sg.a), L(sg.b)];
+  }
+
+  /** Routes mode: wide hit lines along the focused group's runs and handles on the user's corner points. */
+  routeOverlay() {
+    const key = this.app.focusRun, an = this.app.analysis, f = this.store.floor, k = this.view.k;
+    const r = key && an?.runs.circuits.get(key);
+    let s = '';
+    if (r) for (const sg of r.segments) {
+      if (sg.floorId !== f.id || sg.kind === 'floor') continue;
+      const pts = this.segLine(sg), ds = `${sg.from}>${sg.to}`;
+      s += `<polyline class="seghit" data-seg="${ds}" points="${pts.map((q) => `${q.x},${q.y}`).join(' ')}" stroke-width="${14 / k}"/>`;
+      if (sg.edited) pts.slice(1, -1).forEach((q, i) => { s += `<circle class="handle via" data-seg="${ds}" data-i="${i}" cx="${q.x}" cy="${q.y}" r="${6 / k}" stroke-width="${2 / k}"/>`; });
+    }
+    const d = this.drag?.route;
+    if (d?.moved) s += `<polyline class="draft" stroke-width="${2 / k}" points="${[d.a, ...d.via, d.b].map((q) => `${q.x},${q.y}`).join(' ')}"/><text x="${d.via[d.idx].x + 10 / k}" y="${d.via[d.idx].y - 10 / k}" font-size="${12 / k}" fill="currentColor">${d.len.toFixed(1)} m</text>`;
+    return s;
+  }
+
+  /** Start dragging a route line (a new corner point) or one of its corner points. */
+  routeDown(e, p) {
+    const el = e.target.closest?.('[data-seg]');
+    if (!el) return false;
+    const an = this.app.analysis, f = this.store.floor;
+    const circuit = el.closest('[data-circuit]')?.dataset.circuit ?? this.app.focusRun;
+    const r = an?.runs.circuits.get(circuit);
+    const [from, to] = el.dataset.seg.split('>');
+    const sg = r?.segments.find((x) => x.from === from && x.to === to && x.floorId === f.id);
+    if (!sg || sg.kind === 'floor') return false;
+    if (this.app.focusRun !== circuit) this.app.showRun(circuit);
+    // a second press on the same corner point within 400 ms (a double-click; the drawing is redrawn between the
+    // clicks, so the browser's dblclick does not come): remove it. The last one gives the route back.
+    const hit = el.dataset.i != null ? { key: el.dataset.seg, i: +el.dataset.i, at: performance.now() } : null;
+    const prev = this.routeHit;
+    this.routeHit = hit;
+    if (hit && prev && prev.key === hit.key && prev.i === hit.i && hit.at - prev.at < 400) {
+      this.routeHit = null;
+      this.store.commit(() => {
+        const via = f.routes?.[hit.key]?.via;
+        if (!via) return;
+        via.splice(hit.i, 1);
+        if (!via.length) delete f.routes[hit.key];
+      });
+      return true;
+    }
+    const pts = this.segLine(sg);
+    this.drag = { route: { key: el.dataset.seg, a: pts[0], b: pts.at(-1), via: pts.slice(1, -1).map((q) => ({ ...q })), idx: el.dataset.i != null ? +el.dataset.i : null, start: p, moved: false, len: sg.length } };
+    this.svg.setPointerCapture(e.pointerId);
+    return true;
+  }
+
+  routeMove(p) {
+    const d = this.drag.route;
+    if (!d.moved && dist(p, d.start) * this.view.k < 4) return;
+    if (d.idx == null) {
+      // a new corner point on the nearest stretch of the line
+      const all = [d.a, ...d.via, d.b];
+      let best = 0, bd = Infinity;
+      for (let i = 0; i + 1 < all.length; i++) { const c = closestOnSegment(d.start, all[i], all[i + 1]).d; if (c < bd) { bd = c; best = i; } }
+      d.via.splice(best, 0, { ...p });
+      d.idx = best;
+    }
+    d.moved = true;
+    // snap: 5 cm, and in line with the neighbours when close (straight conduit runs)
+    const all = [d.a, ...d.via, d.b], prev = all[d.idx], next = all[d.idx + 2], tol = 8 / this.view.k;
+    const q = { x: Math.round(p.x * 20) / 20, y: Math.round(p.y * 20) / 20 };
+    for (const n of [prev, next]) { if (Math.abs(q.x - n.x) < tol) q.x = n.x; if (Math.abs(q.y - n.y) < tol) q.y = n.y; }
+    d.via[d.idx] = q;
+    const pts = [d.a, ...d.via, d.b];
+    d.len = pts.slice(1).reduce((t, x, i) => t + dist(x, pts[i]), 0);
+    this.render();
+  }
+
+  routeUp(drag) {
+    const d = drag.route;
+    if (!d.moved) return;
+    const st = this.store, f = st.floor;
+    st.commit(() => { (f.routes ??= {})[d.key] = { via: d.via.map((q) => ({ x: Math.round(q.x * 1000) / 1000, y: Math.round(q.y * 1000) / 1000 })) }; });
+  }
+
   move(e) {
     const p = this.toWorld(e);
     const st = this.store;
+    if (this.drag?.route) { this.routeMove(p); return; }
     this.app.status(`${p.x.toFixed(2)}, ${p.y.toFixed(2)} m`);
     if (this.drag?.pan) {
       this.view.x = this.drag.vx - (e.clientX - this.drag.sx) / this.view.k;
@@ -527,6 +615,7 @@ export class Canvas {
   up(e) {
     const st = this.store;
     if (this.drag?.pan) this.svg.classList.remove('panning');
+    if (this.drag?.route) { const d = this.drag; this.drag = null; this.routeUp(d); this.render(); return; }
     if (this.drag?.move || this.drag?.joint || this.drag?.wall) st.endGesture();
     if (this.drag?.move && !this.drag.moved && this.drag.cycle) st.select(this.drag.cycle);
     if (this.draft?.rect) {
@@ -542,7 +631,7 @@ export class Canvas {
     this.drag = null;
   }
 
-  dbl() {
+  dbl(e) {
     if (this.tool === 'wall') { this.draft = null; this.render(); }
   }
 

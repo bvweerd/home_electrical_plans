@@ -744,5 +744,7 @@
  "Timer and contactor": "Timer och kontaktor",
  "Doorbell": "Ringknapp",
  "Alarm": "Larm",
- "Fibre": "Fiber"
+ "Fibre": "Fiber",
+ "Back to the suggested route": "Tillbaka till den föreslagna dragningen",
+ "Click a point or a route to see its group and lengths. Drag a route line to move it (a corner point is added); double-click a corner point to remove it.": "Klicka på en punkt eller en dragning för att se gruppen och längderna. Dra en dragning för att flytta den (en hörnpunkt läggs till); dubbelklicka på en hörnpunkt för att ta bort den."
 }

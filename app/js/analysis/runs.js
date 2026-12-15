@@ -32,6 +32,9 @@ export function routeLength(a, b) {
   return (a.zc - a.z) + m + Math.abs(a.zc - b.zc) + (b.zc - b.z);
 }
 
+/** Key of a run between two boxes in floor.routes (the user's drawn routes). */
+export const segKey = (from, to) => `${from}>${to}`;
+
 /** L-shaped polyline for the drawing (plan only). */
 const lpath = (a, b) => [{ x: a.x, y: a.y }, { x: b.x, y: a.y }, { x: b.x, y: b.y }];
 
@@ -105,13 +108,22 @@ export function computeRuns(project, plan, rules) {
         const room = kind === 'wall' ? x?.f.rooms.find((r) => r.id === a.room) : null;
         const wp = kind === 'wall' ? wallPath(a, b, room) : null;
         if (wp && x && crossesOpening(wp, x.f, a)) kind = 'ceiling';
-        const d = kind === 'ceiling' && a.level === b.level ? (a.zc - a.z) + manhattan(a, b) + (b.zc - b.z) : routeLength(a, b);
+        let d = kind === 'ceiling' && a.level === b.level ? (a.zc - a.z) + manhattan(a, b) + (b.zc - b.z) : routeLength(a, b);
+        // drawn by the user: the route goes through their corner points (floor.routes, keyed "from>to", floor
+        // coordinates); the length follows the drawn line
+        const edit = kind !== 'floor' ? x?.f.routes?.[segKey(a.id, b.id)] : null;
+        let path = kind === 'wall' ? wp : lpath(a, b);
+        if (edit?.via?.length) {
+          path = [{ x: a.x, y: a.y }, ...edit.via.map((q) => ({ x: q.x + a.ox, y: q.y + a.oy })), { x: b.x, y: b.y }];
+          const plan = path.slice(1).reduce((t, q, i) => t + Math.hypot(q.x - path[i].x, q.y - path[i].y), 0);
+          d = kind === 'wall' ? plan + Math.abs(a.z - b.z) : (a.zc - a.z) + plan + (b.zc - b.z);
+        }
         length += d; farthest = Math.max(farthest, from + d);
         segs.push({
           kind, length: Math.round(d * 100) / 100, from: a.id, to: b.id, fromJunction: junction,
           fromUp: kind !== 'wall' && !a.ceiling, toUp: kind !== 'wall' && !b.ceiling,
           a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y },
-          path: kind === 'wall' ? wp : lpath(a, b), floorId: x?.f.id ?? pl.f.id, buildingId: x?.b.id ?? pl.b.id,
+          path, edited: !!edit?.via?.length, floorId: x?.f.id ?? pl.f.id, buildingId: x?.b.id ?? pl.b.id,
         });
       };
       if (s.wiring === 'junction') {
