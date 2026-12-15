@@ -5,6 +5,7 @@ import { pointInPoly, area } from '../core/geom.js';
 import { zoneFn } from '../core/zones.js';
 import { voltageDrop } from './runs.js';
 import { crossSection } from './circuits.js';
+import { protection } from './protection.js';
 
 const SRC = {
   zones: 'SS 436 40 00 § 701',
@@ -108,6 +109,8 @@ export function runChecks(project, plan, runs, load, rules) {
     if (load.evA > 0 && !project.settings.evLoadBalancing && load.totalA > load.mainFuse) msg('error', 'ev_fuse', 'EV charger without load balancing exceeds the main fuse.', {}, [], SRC.load);
     if (project.settings.phases !== 1 && load.imbalancePct > rules.placement.limits.phase_imbalance_pct) msg('info', 'imbalance', 'Phase loads differ by {p} %.', { p: load.imbalancePct }, []);
   }
+  // dimensioning: capacity, loop impedance, short-circuit current, boxes
+  out.push(...protection(project, plan, runs, rules));
   // data link length
   for (const d of runs.data) if (d.length > rules.placement.limits.data_link_m) msg('error', 'data_len', 'Data cable of {L} m is longer than 90 m.', { L: d.length }, [d.point], SRC.data);
   msg('info', 'legal', 'Planning basis only: fixed installation work must be done by a registered electrical installation company.', {}, [], 'Elsäkerhetslagen (2016:732)');

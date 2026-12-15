@@ -3,7 +3,7 @@ import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isLight }
 import { area, dist } from '../core/geom.js';
 import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML, pullCSV } from '../output/schedule.js';
 import { panelLayoutSVG, singleLineSVG } from '../output/panel.js';
-import { bomHTML, bomCSV } from '../output/bomview.js';
+import { bomHTML, bomCSV, wholesaleCSV, labourHTML } from '../output/bomview.js';
 import { messageText } from '../output/report.js';
 import { boardShort } from '../output/drawing.js';
 import { RATINGS, feedSettings } from '../analysis/circuits.js';
@@ -276,7 +276,7 @@ export class SidePanel {
   bom() {
     const an = this.app.analysis;
     if (!an) return '';
-    return `<div class="row"><select data-bommode><option value="store"${this.bomMode === 'store' ? ' selected' : ''}>${esc(t('Per store'))}</option><option value="cheapest"${this.bomMode === 'cheapest' ? ' selected' : ''}>${esc(t('Cheapest per item'))}</option></select><button class="btn" data-act="csvBom">CSV</button></div><div class="bomwrap">${bomHTML(an.bom, this.app.rules.catalog, t, { mode: this.bomMode })}</div>`;
+    return `<div class="row"><select data-bommode><option value="store"${this.bomMode === 'store' ? ' selected' : ''}>${esc(t('Per store'))}</option><option value="cheapest"${this.bomMode === 'cheapest' ? ' selected' : ''}>${esc(t('Cheapest per item'))}</option></select><button class="btn" data-act="csvBom">CSV</button><button class="btn" data-act="csvWholesale" title="${esc(t('Order list with E-numbers for an electrical wholesaler'))}">${esc(t('Wholesaler (E-nr)'))} CSV</button></div><div class="bomwrap">${bomHTML(an.bom, this.app.rules.catalog, t, { mode: this.bomMode })}</div><h3>${esc(t('Labour estimate'))}</h3><div class="bomwrap">${labourHTML(an.labour, t)}</div>`;
   }
 
   // --- events --------------------------------------------------------------------------------------------
@@ -396,6 +396,7 @@ export class SidePanel {
       if (act === 'import') { this.app.importFile(); return; }
       if (act === 'new') { this.app.newDialog(); return; }
       if (act === 'csvSchedule') { this.app.download(`${st.project.name}-group-schedule.csv`, '﻿' + scheduleCSV(scheduleRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
+      if (act === 'csvWholesale') { this.app.download(`${st.project.name}-wholesale.csv`, '\ufeff' + wholesaleCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
       if (act === 'csvBom') { this.app.download(`${st.project.name}-shopping-list.csv`, '﻿' + bomCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
     }
     const sel = e.target.closest('[data-select]');

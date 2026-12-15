@@ -3,6 +3,8 @@
 # Sale prices are recorded with the ordinary price (ord); the shopping list uses ord when known.
 # SOURCES seen 2026-12-14 (search result snippets; check the live page before buying).
 # unit: pcs | m | roll (pack_m) | pack (pack_qty)
+# wholesale.enr: the Swedish E-number (E-nummer) that electrical wholesalers (Ahlsell, Elektroskandia, Solar,
+# Rexel) order by; seen on the manufacturer's or wholesaler's page. verify: true = a close match, check it.
 
 stores:
   bauhaus:  {name: Bauhaus,  url: https://www.bauhaus.se}
@@ -20,6 +22,7 @@ items:
     name_sv: Förtrådat flexrör 16 mm FQ 3G1,5
     group: cable
     unit: roll
+    wholesale: {enr: "1418100", product: "FLEXRÖR 16/FQ 3G1.5 NEXT LSZH P (100 m)", seen: 2026-12-15, url: https://ahlsell.se/products/el/installationsmateriel-11-18/14-forlaggningsmaterial/flexror-med-fordragna-ledarekabel/1418100, verify: true}
     offers:
       - {store: hornbach, product: "Flexrör Profiflex 16/FQ 3G1,5 25 m", pack_m: 25, price: 569.00, seen: 2026-12-14, url: https://www.hornbach.se/p/flexror-profiflex-16-fq-3g1-5-25m/12597663/}
       - {store: hornbach, product: "Flexrör Pmflex FQ 3G1,5 16 mm 100 m", pack_m: 100, price: 1295.00, seen: 2026-12-14, url: https://www.hornbach.se/p/flexror-pmflex-fq-3g1-5-16mm-50m/12597653/}
@@ -28,6 +31,7 @@ items:
     name_sv: Förtrådat flexrör 16 mm FQ 5G1,5
     group: cable
     unit: roll
+    wholesale: {enr: "1415033", product: "Pipelife PowerLine flexrör 16 mm FQ 5G1,5 100 m", seen: 2026-12-15, url: https://www.ahlsell.se/en/products/electric/installation-equipment-11-18/14-pipe-laying-materials/flexible-pipes-with-preinstalled-wirescable/1415033e---flexror-16mm-fq5g15-100m-powerline-fq-5g15, verify: true}
     offers:
       - {store: hornbach, product: "Flexrör PMFLEX FQ 5G1,5 16 mm 50 m", pack_m: 50, price: 1949, seen: 2026-12-14, url: https://www.hornbach.se/p/flexror-pmflex-fq-5g1-5-16mm-50m/12597654/}
       - {store: bauhaus, product: "Flexrör PM Flex fördraget FQ 5G1,5 15 mm 50 m", pack_m: 50, price: 2095, seen: 2026-12-14, url: https://www.bauhaus.se/flexror-pm-flex-fordraget-fq-5g1-5-15mm-50m}
@@ -339,6 +343,7 @@ items:
     name_sv: Jordfelsbrytare 4-polig 40 A 30 mA typ A
     group: panel
     unit: pcs
+    wholesale: {enr: "2163661", product: "Hager CDA440R jordfelsbrytare 4P 40 A 30 mA typ A", seen: 2026-12-15, url: https://www.ahlsell.se/en/products/electric/panels-and-fuses-20-24/21-standard-components/residual-current-device/earth-fault-breakers/2163661}
     offers:
       - {store: hornbach, product: "Hager CDA440R", price: 1014.00, seen: 2026-12-14, url: https://www.hornbach.se/p/jordfelsbrytare-hager-cda440r-40a-30ma-4-polig/6487981/}
   rcd_4p_40a_30ma_b:
@@ -353,6 +358,7 @@ items:
     name_sv: Personskyddsautomat 1P+N C10 30 mA
     group: panel
     unit: pcs
+    wholesale: {enr: "2163850", product: "Hager ADA560D personskyddsautomat 1P+N C10 30 mA typ A", seen: 2026-12-15, url: https://www.ahlsell.se/products/el/centraler-och-sakringar-20-24/21-normkomponenter/personskyddsbrytare-1/personskyddsbrytare/2163850, verify: true}
     offers:
       - {store: hornbach, product: "Personskyddsautomat Hager FI/LS 10 A", price: 696, seen: 2026-12-14, url: https://www.hornbach.se/p/personskyddsautomat-hager-fi-ls-10a/8597097/, verify: true}
       - {store: bauhaus, product: "Personskyddsbrytare ABB DS202C C10 10 A 30 mA 2-polig", price: 699, seen: 2026-12-14, url: https://www.bauhaus.se/personskyddsbrytare-abb-ds202c-c10-10a-30ma-2-polig}
@@ -369,6 +375,7 @@ items:
     name_sv: Dvärgbrytare 1-polig C10
     group: panel
     unit: pcs
+    wholesale: {enr: "2106217", product: "Hager MCN110 minibrytare 1P C10 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn110-minibrytare-1-p-10a-c-6ka}
     offers:
       - {store: hornbach, product: "Dvärgbrytare Hager 10 A 1P C Quick Connect", price: 59.00, seen: 2026-12-14, url: https://www.hornbach.se/p/dvargbrytare-hager-10a-1p-c-quick-connect/5842164/}
       - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C10", price: 69.95, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-abb-10a-sh201-c10}
@@ -377,6 +384,7 @@ items:
     name_sv: Dvärgbrytare 1-polig C16
     group: panel
     unit: pcs
+    wholesale: {enr: "2106221", product: "Hager MCN116 minibrytare 1P C16 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn116-minibrytare-1-p-16a-c-6ka}
     offers:
       - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C16", price: 59.95, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-16a-sh201-c16-1-polig-c}
       - {store: hornbach, product: "Automatsäkring Hager 16 A 1-polig MCN116", price: 66, seen: 2026-12-14, url: https://www.hornbach.se/p/automatsakring-hager-16a-1-polig-mcn116/8597105/, verify: true}
@@ -385,12 +393,14 @@ items:
     name_sv: Dvärgbrytare 3-polig C10
     group: panel
     unit: pcs
+    wholesale: {enr: "2106297", product: "Hager MCN310 minibrytare 3P C10 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn310-minibrytare-3-p-10a-c-6ka}
     offers: [{store: bauhaus, product: "Dvärgbrytare ABB SH203-C10", price: null, url: https://www.bauhaus.se/dvargbrytare-10a-sh203-c10-3-polig-c}]
   mcb_3p_c16:
     name: MCB 3-pole C16
     name_sv: Dvärgbrytare 3-polig C16
     group: panel
     unit: pcs
+    wholesale: {enr: "2106301", product: "Hager MCN316 minibrytare 3P C16 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn316-minibrytare-3-p-16a-c-6ka, verify: true}
     offers:
       - {store: bauhaus, product: "Dvärgbrytare ABB SH203-C16 3-polig", price: 329, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-16a-sh203-c16-3-polig-c}
       - {store: hornbach, product: "Dvärgbrytare Hager MCS 316 16 A C 3-polig Quick Connect", price: 355, seen: 2026-12-14, url: https://www.hornbach.se/p/dvargbrytare-hager-mcs-316-16a-c-6-ka-3-polig-quick-connect-3-modul/5842170/}

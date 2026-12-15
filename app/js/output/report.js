@@ -3,8 +3,9 @@
 import { renderSheet } from './drawing.js';
 import { scheduleRows, scheduleHTML, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML } from './schedule.js';
 import { panelLayoutSVG, singleLineSVG } from './panel.js';
-import { bomHTML } from './bomview.js';
+import { bomHTML, labourHTML } from './bomview.js';
 import { CONSTRUCTION, WIRING } from '../core/model.js';
+import { protocolHTML, notificationHTML, revisionsHTML } from './documents.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ident = (s) => s;
@@ -15,6 +16,7 @@ export function messageText(m, t = ident) {
 }
 
 export const REPORT_CSS = `
+td.fill{min-width:60px;height:18px}.protocol td.fill{border-bottom:1px solid #999}h2.pb{break-before:page}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#202124;margin:0;padding:16px;font-size:12px}
 h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px;border-bottom:1px solid #dadce0;padding-bottom:4px}
 .disclaimer{background:#fef7e0;border:1px solid #f9ab00;padding:8px 12px;border-radius:6px;margin:8px 0}
@@ -34,7 +36,7 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   const s = project.settings;
   const rows = scheduleRows(project, analysis, t);
   const parts = [];
-  parts.push(`<h1>${esc(project.name)}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>`);
+  parts.push(`<h1>${esc(project.name)}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>${revisionsHTML(project, t)}`);
   parts.push(`<div class="disclaimer">${esc(t('Planning basis. Fixed electrical installation work in Sweden must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). This plan was checked against the rules listed below; it does not claim compliance. The electrician decides.'))}</div>`);
   // settings
   const set = [
@@ -82,7 +84,10 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
     parts.push(`<h2>${esc(board.panel.name ?? t('Consumer unit'))}: ${esc(t('single-line diagram'))}</h2>${singleLineSVG(project, analysis.plan, board, t)}`);
   }
   parts.push(`<h2>${esc(t('Cable list'))}</h2>${cableHTML(cableRows(analysis, t), t)}`);
+  parts.push(`<h2>${esc(t('Notification to the grid operator'))} (${esc(t('föranmälan'))})</h2>${notificationHTML(project, analysis, t)}`);
+  parts.push(`<h2 class="pb">${esc(t('Inspection and test protocol'))} (${esc(t('egenkontroll'))})</h2>${protocolHTML(project, analysis, t)}`);
   parts.push(`<h2>${esc(t('Shopping list'))}</h2>${bomHTML(analysis.bom, rules.catalog, t)}`);
+  if (analysis.labour) parts.push(`<h2>${esc(t('Labour estimate'))}</h2>${labourHTML(analysis.labour, t)}`);
   parts.push(`<p class="note">© ${new Date().getFullYear()} bvweerd. ${esc(t('All rights reserved.'))}</p>`);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(project.name)}</title><style>${REPORT_CSS}</style></head><body>${parts.join('\n')}</body></html>`;
 }

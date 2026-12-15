@@ -29,6 +29,9 @@ export function defaultSettings() {
     mainFuse: 20,                // A per phase
     phases: 3,
     earthing: 'TN-C-S',
+    zsSupply: null,              // loop impedance at the main panel from the grid operator (Ω); null = rules default
+    installMethod: 'auto',       // reference method of the cables: auto (from the construction) | A1 | B1 | C
+    bundled: 0,                  // groups bunched together near the panel; 0 = estimate from the routes
     construction: 'timber',      // see CONSTRUCTION
     wiring: 'loop',              // see WIRING
     ceilingHeight: 2.4,

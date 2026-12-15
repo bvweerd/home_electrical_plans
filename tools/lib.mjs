@@ -14,5 +14,6 @@ export function loadData() {
     placement: readYaml('rules/placement.yaml'),
     catalog: readYaml('catalog/materials_se.yaml'),
     why: readYaml('rules/why.yaml'),
+    labour: readYaml('rules/labour.yaml'),
   };
 }

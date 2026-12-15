@@ -72,3 +72,24 @@ export function bomCSV(bom, catalog, t = ident) {
     ...stores.flatMap((s) => [[`${s}_buy`, `${catalog.stores[s]?.name ?? s}`], [`${s}_sek`, `${catalog.stores[s]?.name ?? s} SEK`]])];
   return toCSV(rows, cols);
 }
+
+/** Order list for an electrical wholesaler: E-number, Swedish name and quantity (blank E-number: look it up). */
+export function wholesaleCSV(bom, catalog, t = ident) {
+  const rows = bom.lines.map((l) => {
+    const w = catalog.items[l.id]?.wholesale;
+    return { enr: w?.enr ?? '', product: w?.product ?? l.name_sv ?? l.name, qty: l.qty, unit: l.unit === 'roll' ? 'm' : l.unit === 'pack' ? t('pack') : l.unit, check: w?.verify ? t('check the E-number') : w ? '' : t('E-number to look up') };
+  });
+  return toCSV(rows, [['enr', 'E-nr'], ['product', t('Product')], ['qty', t('Need')], ['unit', t('Unit')], ['check', t('Note')]]);
+}
+
+/** Labour estimate: hours per kind of work, what you may do yourself, and the price with VAT and ROT. */
+export function labourHTML(lab, t = ident) {
+  if (!lab) return '';
+  const h = (v) => `${String(v).replace('.', ',')} h`;
+  return `<table class="bom"><thead><tr><th>${esc(t('Work'))}</th><th>${esc(t('Quantity'))}</th><th>${esc(t('min each'))}</th><th>${esc(t('Hours'))}</th><th>${esc(t('You may do it yourself'))}</th></tr></thead><tbody>`
+    + lab.rows.map((r) => `<tr><td>${esc(t(r.label))}</td><td class="num">${r.qty}</td><td class="num">${r.per}</td><td class="num">${h(r.hours)}</td><td>${r.diy ? '✓' : ''}</td></tr>`).join('')
+    + `</tbody><tfoot><tr><th colspan="3">${esc(t('Total'))}</th><td class="num"><b>${h(lab.hours)}</b></td><td>${h(lab.diyHours)}</td></tr></tfoot></table>`
+    + `<table class="settings"><tr><td>${esc(t('Electrician, all work'))}</td><td>${h(lab.hours)} × ${lab.rate} kr = ${kr(lab.all.ex)} ${esc(t('excl. VAT'))} · ${kr(lab.all.inc)} ${esc(t('incl. VAT'))} · ${esc(t('after ROT'))} ${kr(lab.all.net)}</td></tr>`
+    + `<tr><td>${esc(t('Electrician, if you do the preparation'))}</td><td>${h(lab.electricianHours)} · ${kr(lab.electrician.inc)} ${esc(t('incl. VAT'))} · ${esc(t('after ROT'))} ${kr(lab.electrician.net)}</td></tr></table>`
+    + `<p class="note">${esc(t('Estimate from practice norms (to verify; installers use the EBR cost catalogue or their own norms). Preparation you may do yourself: empty conduit, boxes, chasing, trenches and data cabling; connecting and pulling power cable is work for a registered company.'))}</p>`;
+}

@@ -45,6 +45,9 @@ export function scheduleRows(project, analysis, t = ident) {
         loadW: Math.round(c.loadW ?? 0),
         demandW: Math.round(c.demandW ?? 0),
         vd: c.voltageDrop ?? null,
+        iz: c.protection?.iz ?? null,
+        method: c.protection ? `${c.protection.method}${c.protection.grouping > 1 ? ` ×${c.protection.grouping}` : ''}` : '',
+        zs: c.protection ? `${c.protection.zs} / ${c.protection.zsMax}` : '',
         points: c.points.length,
       });
     }
@@ -55,6 +58,7 @@ export function scheduleRows(project, analysis, t = ident) {
 const COLS = [
   ['board', 'Panel'], ['no', 'Group'], ['label', 'Purpose'], ['rooms', 'Rooms'], ['contents', 'Points'], ['prot', 'Protection'],
   ['poles', 'Poles'], ['rcd', 'RCD'], ['phase', 'Phase'], ['cable', 'Cable'], ['length', 'Length (m)'], ['demandW', 'Demand (W)'], ['vd', 'ΔU (%)'],
+  ['method', 'Method'], ['iz', 'Iz (A)'], ['zs', 'Zs calc. / max (Ω)'],
 ];
 
 export function scheduleHTML(rows, t = ident) {

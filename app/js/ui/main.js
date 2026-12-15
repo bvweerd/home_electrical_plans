@@ -13,6 +13,7 @@ import { pointSymbol } from '../output/symbols.js';
 import { normalise, newProject, uid } from '../core/model.js';
 import { POINT_TYPES } from '../core/types.js';
 import { deleteIds } from './edit.js';
+import { nextRevision } from '../output/documents.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -58,8 +59,8 @@ class App {
   async start() {
     const params = new URLSearchParams(location.search);
     const lang = chooseLanguage(params.get('lang'), localStorage.getItem('hep.lang'), navigator.languages ?? []);
-    const [rooms, placement, catalog, why] = await Promise.all(['../rules/room_types.yaml', '../rules/placement.yaml', '../catalog/materials_se.yaml', '../rules/why.yaml'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => yaml.load(s))));
-    this.rules = { rooms, placement, catalog, why };
+    const [rooms, placement, catalog, why, labour] = await Promise.all(['../rules/room_types.yaml', '../rules/placement.yaml', '../catalog/materials_se.yaml', '../rules/why.yaml', '../rules/labour.yaml'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => yaml.load(s))));
+    this.rules = { rooms, placement, catalog, why, labour };
     await this.setLanguage(lang);
     this.buildTools();
     this.bindTop();
@@ -209,7 +210,12 @@ class App {
     $('btnSettings').onclick = async () => {
       const s = await this.dialogs.settings(this.store.project);
       if (s && s !== true) {
-        this.store.commit((p) => { Object.assign(p.settings, s); });
+        const { drawingStatus, revisionNote, ...settings } = s;
+        this.store.commit((p) => {
+          Object.assign(p.settings, settings);
+          p.drawingStatus = drawingStatus;
+          if (revisionNote) (p.revisions ??= []).push({ rev: nextRevision(p), date: new Date().toISOString().slice(0, 10), note: revisionNote });
+        });
         this.toast(t('Settings saved. Press Suggest to apply them to the suggestions.'));
       }
     };

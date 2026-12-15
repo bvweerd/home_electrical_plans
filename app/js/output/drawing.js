@@ -363,9 +363,9 @@ export function renderSheet(project, building, floor, ctx = {}) {
 <rect x="0" y="0" width="${legendW + 2}" height="${titleH}" fill="#fff" stroke="#000" stroke-width="0.4"/>
 <text x="3" y="7" class="big" ${title.length > 34 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${title}</text>
 <text x="3" y="13" ${kindLine.length > 44 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(kindLine)} · 1:${scale} (A3)</text>
-<text x="3" y="18">${esc(t('Date'))}: ${date}</text>
+<text x="3" y="18">${esc(t('Date'))}: ${date} · ${esc(t('Revision'))} ${esc(project.revisions?.at(-1)?.rev ?? '–')}</text>
 <text x="3" y="23">${esc(t(trace ? 'Routes are a proposal; the electrician decides.' : 'Numbers at the points: group numbers.'))}</text>
-<text x="3" y="29" class="small">${esc(t('Planning basis, not a drawing for execution.'))}</text>
+<text x="3" y="29" class="small">${esc(t({ construction: 'For construction: checked by the installer.', asbuilt: 'As built (relationsritning).' }[project.drawingStatus] ?? 'Planning basis, not a drawing for execution.'))}</text>
 <text x="3" y="32.5" class="small">${esc(t('The registered electrical installer decides.'))}</text>
 </g>
 <g transform="translate(${M + 4} ${PH - M - 6})"><rect x="0" y="0" width="${k}" height="1.5" fill="#000"/><rect x="${k}" y="0" width="${k}" height="1.5" fill="#fff" stroke="#000" stroke-width="0.2"/><text x="0" y="-1" font-size="2.6">0</text><text x="${2 * k}" y="-1" font-size="2.6" text-anchor="middle">2 m</text></g>

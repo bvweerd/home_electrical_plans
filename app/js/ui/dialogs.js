@@ -2,6 +2,7 @@
 import { CONSTRUCTION, WIRING, newProject, newFloor, uid } from '../core/model.js';
 import { generateHouse, rectBuilding } from '../import/generate.js';
 import { t } from './i18n.js';
+import { STATUS, nextRevision } from '../output/documents.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -105,6 +106,12 @@ export class Dialogs {
 <div class="field"><label>${esc(t('Ceiling height (m)'))}</label><input name="ceilingHeight" type="number" step="0.05" value="${s.ceilingHeight}"></div>
 <div class="field"><label>${esc(t('Main fuse (A)'))}</label>${sel('mainFuse', { 16: '16 A', 20: '20 A', 25: '25 A', 35: '35 A', 50: '50 A', 63: '63 A' }, s.mainFuse)}</div>
 <div class="field"><label>${esc(t('Phases'))}</label>${sel('phases', { 3: '3 (400 V)', 1: '1 (230 V)' }, s.phases)}</div>
+<div class="field"><label>${esc(t('Earthing system'))}</label>${sel('earthing', { 'TN-C-S': 'TN-C-S', 'TN-S': 'TN-S', TT: 'TT' }, s.earthing)}</div>
+</fieldset>
+<fieldset><legend>${esc(t('Dimensioning (for the electrician)'))}</legend>
+<div class="field"><label>${esc(t('Loop impedance at the meter, Zs (Ω)'))}</label><input name="zsSupply" type="number" step="0.01" min="0" placeholder="${esc(t('ask the grid operator'))}" value="${s.zsSupply ?? ''}"></div>
+<div class="field"><label>${esc(t('Installation method of the cables'))}</label>${sel('installMethod', { auto: 'From the construction', A1: 'A1: conduit in an insulated wall', B1: 'B1: conduit in or on a wall', C: 'C: cable clipped on a wall' }, s.installMethod ?? 'auto')}</div>
+<div class="field"><label>${esc(t('Groups bunched together near the panel'))}</label><input name="bundled" type="number" step="1" min="0" placeholder="${esc(t('0 = estimate'))}" value="${s.bundled || ''}"></div>
 </fieldset>
 <fieldset><legend>${esc(t('Choices'))}</legend>
 <div class="field"><label>${esc(t('RCD strategy'))}</label>${sel('rcdStrategy', { grouped: 'Grouped RCDs (at least 2)', rcbo: 'RCBO per group' }, s.rcdStrategy)}</div>
@@ -117,6 +124,11 @@ export class Dialogs {
 <div class="field"><label>${esc(t('EV load balancing'))}</label>${chk('evLoadBalancing', s.evLoadBalancing)}</div>
 <div class="field"><label>${esc(t('Heat pump outdoor unit'))}</label>${sel('heatPump', { air_air: 'Air-to-air heat pump / air conditioner', air_water: 'Air-to-water heat pump', none: 'None' }, s.heatPump ?? 'none')}</div>
 </fieldset>
+<fieldset><legend>${esc(t('Drawings'))}</legend>
+<div class="field"><label>${esc(t('Status'))}</label>${sel('drawingStatus', STATUS, project.drawingStatus ?? 'planning')}</div>
+<div class="field"><label>${esc(t('New revision'))} ${esc(nextRevision(project))}</label><input name="revisionNote" placeholder="${esc(t('what changed (empty: no new revision)'))}"></div>
+${(project.revisions ?? []).length ? `<p class="muted">${(project.revisions ?? []).map((r) => `${esc(r.rev)} ${esc(r.date)}: ${esc(r.note)}`).join('<br>')}</p>` : ''}
+</fieldset>
 <fieldset><legend>${esc(t('Stores in the shopping list'))}</legend>
 ${stores.map(([k, v]) => `<label style="margin-right:12px"><input type="checkbox" name="store_${k}"${s.stores.includes(k) ? ' checked' : ''}> ${esc(v.name)}</label>`).join('')}
 </fieldset>
@@ -124,10 +136,14 @@ ${stores.map(([k, v]) => `<label style="margin-right:12px"><input type="checkbox
 <div class="buttons"><button class="btn" value="cancel" formnovalidate>${esc(t('Cancel'))}</button><button class="btn primary" value="ok">${esc(t('Save'))}</button></div>`;
     return this.open(html, (fd) => {
       const out = {};
-      for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch', 'heatPump']) out[k] = fd.get(k);
+      for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch', 'heatPump', 'earthing', 'installMethod']) out[k] = fd.get(k);
+      out.zsSupply = parseFloat(fd.get('zsSupply')) > 0 ? parseFloat(fd.get('zsSupply')) : null;
+      out.bundled = parseInt(fd.get('bundled'), 10) > 0 ? parseInt(fd.get('bundled'), 10) : 0;
       for (const k of ['ceilingHeight', 'mainFuse', 'phases']) out[k] = parseFloat(fd.get(k));
       for (const k of ['smokeWired', 'data', 'accessPoints', 'ev', 'evLoadBalancing']) out[k] = fd.get(k) === 'on';
       out.stores = stores.map(([k]) => k).filter((k) => fd.get(`store_${k}`) === 'on');
+      out.drawingStatus = fd.get('drawingStatus');
+      out.revisionNote = String(fd.get('revisionNote') ?? '').trim();
       return out;
     });
   }

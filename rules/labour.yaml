@@ -1,0 +1,35 @@
+# Labour estimate (app/js/analysis/labour.js): minutes per unit of work, from the shopping list quantities.
+# Source: practice estimates, written 2026-12-15. verify: true for all: the industry reference is the EBR
+# cost catalogue (Energiföretagen, paid); an installer uses their own norms. diy: work a home owner may do
+# before the electrician comes (empty conduit, boxes, low-voltage data cabling); everything else is
+# elinstallationsarbete for a registered company (Elsäkerhetslagen 2016:732; Elsäkerhetsverket).
+verify: true
+rate_sek_h: 750            # electrician, excl. VAT (practice 2026, verify locally)
+vat: 0.25
+rot_share: 0.30            # ROT deduction on labour (Skatteverket; 30 % from 2026, verify the current rules)
+box_min:                   # mounting a wall or ceiling box, by construction
+  timber: 12
+  masonry: 30              # including chasing
+  concrete: 6              # cast in by the builder: fitting only
+  surface: 12
+tasks:
+  box:          {min: box, diy: true,  label: "Boxes (wall and ceiling)"}
+  junction:     {min: 20,  diy: false, label: "Junction boxes, connected"}
+  device:       {min: 12,  diy: false, label: "Outlets, switches and connection points, fitted and connected"}
+  conduit_m:    {min: 2,   diy: false, label: "Pre-wired conduit and cable, laid (per m)"}
+  chase_m:      {min: 4,   diy: true,  label: "Chasing masonry for conduit (per m)"}
+  empty_m:      {min: 1.5, diy: true,  label: "Empty conduit for data (per m)"}
+  data_m:       {min: 1,   diy: true,  label: "Data cable pulled (per m)"}
+  data_point:   {min: 15,  diy: true,  label: "Data outlets and patch panel ports terminated"}
+  panel_main:   {min: 300, diy: false, label: "Consumer unit mounted and connected"}
+  panel_sub:    {min: 180, diy: false, label: "Sub-panel mounted and connected"}
+  module:       {min: 15,  diy: false, label: "Breakers, RCDs and other modules"}
+  ev:           {min: 180, diy: false, label: "EV charger installed"}
+  isolator:     {min: 60,  diy: false, label: "Safety switch for the outdoor unit"}
+  outdoor:      {min: 30,  diy: false, label: "Outdoor outlets and lights"}
+  smoke:        {min: 10,  diy: true,  label: "Battery smoke alarms"}
+  smoke_230:    {min: 25,  diy: false, label: "Wired smoke alarms"}
+  trench_m:     {min: 20,  diy: true,  label: "Trench dug and filled (per m)"}
+  ground_m:     {min: 3,   diy: false, label: "Ground cable laid (per m)"}
+  test_group:   {min: 10,  diy: false, label: "Testing per group (egenkontroll)"}
+  docs:         {min: 120, diy: false, label: "Documentation and notifications"}
