@@ -64,10 +64,15 @@ export function elevationsSvg(project, floor, room, rules, { t = ident, title = 
     for (const o of el.openings) g += `<rect x="${f2(ox + o.s0)}" y="${f2(oy - o.top)}" width="${f2(o.s1 - o.s0)}" height="${f2(o.top - o.sill)}" class="open ${o.kind}"/>`;
     // boxes: a 7 cm square at the box centre, its height and type; distances along the floor line
     let prev = 0;
+    const labels = []; // placed label boxes: a label that would overlap one moves down a line
     for (const b of el.boxes) {
       const bx = ox + b.s, by = oy - b.h;
+      const text = `${SHORT[b.p.type] ?? b.p.type} ${f2(b.h)}`, w = text.length * 0.065;
+      let ly = by - 0.05;
+      while (labels.some((q) => bx + 0.06 < q.x1 && bx + 0.06 + w > q.x0 && Math.abs(ly - q.y) < 0.12)) ly += 0.13;
+      labels.push({ x0: bx + 0.06, x1: bx + 0.06 + w, y: ly });
       g += `<rect x="${f2(bx - 0.035)}" y="${f2(by - 0.035)}" width="0.07" height="0.07" class="box"/>`;
-      g += `<text x="${f2(bx + 0.06)}" y="${f2(by - 0.05)}" font-size="0.11">${esc(SHORT[b.p.type] ?? b.p.type)} ${f2(b.h)}</text>`;
+      g += `<text x="${f2(bx + 0.06)}" y="${f2(ly)}" font-size="0.11">${esc(text)}</text>`;
       g += `<line x1="${f2(bx)}" y1="${f2(by + 0.04)}" x2="${f2(bx)}" y2="${f2(oy + 0.12)}" class="lead"/>`;
       if (b.s - prev > 0.04) g += dimH(ox + prev, ox + b.s, oy + 0.18, b.s - prev);
       prev = b.s;

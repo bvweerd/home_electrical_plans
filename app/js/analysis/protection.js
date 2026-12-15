@@ -88,7 +88,10 @@ export function protection(project, plan, runs, rules) {
       const rcd = c.rcd && c.rcd !== 'none';
       c.protection = { method, loaded, iz0, grouping: n, factor, iz, ib, zs, zsMax, ikMin, rcd };
       const ids = c.kind === 'feed' ? [c.subBoard?.panel.id].filter(Boolean) : c.points;
-      if (iz != null && c.prot > iz + 0.05)
+      // only the bunching makes it too small: the electrician judges how far the conduits really run together
+      if (iz != null && c.prot > iz + 0.05 && iz0 >= c.prot)
+        msg('info', 'iz_group', 'Group {n}: {cable} is enough on its own ({iz0} A), but with {g} groups together (factor {f}) about {iz} A, less than the {prot} A breaker. Check how far the conduits run together near the panel; spread them if needed.', { n: c.numberLabel, cable: c.cable, iz0, iz, g: n, f: factor, prot: c.prot }, ids, SRC.iz);
+      else if (iz != null && c.prot > iz + 0.05)
         msg('warn', 'iz', 'Group {n}: {cable} carries about {iz} A here (method {m}, {g} groups together, factor {f}); less than the {prot} A breaker. Spread the conduits or use a larger cable.', { n: c.numberLabel, cable: c.cable, iz, m: method, g: n, f: factor, prot: c.prot }, ids, SRC.iz);
       if (ib > c.prot) msg('warn', 'ib', 'Group {n}: design current about {ib} A is above the {prot} A breaker.', { n: c.numberLabel, ib, prot: c.prot }, ids, SRC.iz);
       if (zs > zsMax) {

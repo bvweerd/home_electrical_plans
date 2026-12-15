@@ -279,6 +279,12 @@ function heatPump(project, rules) {
  * Solar PV inverter and home battery (settings.pvKw, settings.batteryKw): fixed connections on the wall of the
  * consumer unit or nearby (practice: short AC cable, the inverter in a dry, ventilated room).
  */
+/** Only the inverter and battery connections again (after their settings change); other objects stay. */
+export function suggestGeneration(project) {
+  for (const { floor } of floorsOf(project)) floor.points = floor.points.filter((p) => !(isSuggestion(p) && (p.appliance === 'pv_inverter' || p.appliance === 'battery')));
+  pvAndBattery(project);
+}
+
 function pvAndBattery(project) {
   const s = project.settings;
   const want = [['pv_inverter', (s.pvKw ?? 0) > 0], ['battery', (s.batteryKw ?? 0) > 0 || (s.batteryKwh ?? 0) > 0]];

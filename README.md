@@ -14,7 +14,8 @@ From the result it produces:
   impedance (Zs) and short-circuit current per group, box entries, main protective bonding, TT earth electrode,
 - an inspection and test protocol (*egenkontroll*), the data for the grid notification (*föranmälan*), revisions and
   an as-built status on the drawings,
-- an order list with E-numbers for an electrical wholesaler and a labour estimate (with ROT),
+- an order list with E-numbers for an electrical wholesaler and a labour estimate (with ROT), and per consumer unit
+  a device list in rail order to enter in a manufacturer's configurator (Hager Ready, Schneider eDesign, ABB),
 - for the site: wall elevations of wet rooms and kitchens, notes on penetrations and airtight boxes for the other
   trades, a site mode to tick off progress per point (also on a phone), and DXF export of a floor,
 - renovation: points and panels marked existing (kept) or to be removed.

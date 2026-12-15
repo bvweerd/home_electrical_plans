@@ -170,8 +170,9 @@ Not usual on Swedish drawings, which show points and group numbers; the app draw
 
 - **Cable capacity** (`rules/placement.yaml` → `protection`): IEC 60364-5-52 tables for the installation method
   (A1 timber, B1 masonry/concrete, C surface, D1 ground) × the grouping factor of the groups that leave the panel
-  in the same direction. Groups loaded at most 30 % of their capacity do not count (IEC rule). A warning when Iz is
-  below the breaker.
+  in the same direction. Groups loaded at most 30 % of their capacity do not count (IEC rule). A warning when the
+  cable alone is too small for the breaker; an info message when only the bunching makes it too small (how far the
+  conduits really run together is for the electrician to judge).
 - **Loop impedance**: Zs at the meter (setting, default 0.35 Ω, ask the grid operator) + 2·L·ρ/A of the group (and
   of the feed to a sub-panel); compared with U0 / (trip multiple × In). With an RCD: a warning; without: an error.
 - **Main protective bonding** (*skyddsutjämning*): an info message and 10 m of 6 mm² green-yellow + 2 pipe clamps

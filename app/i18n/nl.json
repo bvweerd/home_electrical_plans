@@ -730,5 +730,19 @@
  "Earthing and bonding": "Aarding en potentiaalvereffening",
  "Site": "Bouwplaats",
  "Iz (A)": "Iz (A)",
- "From the planned power routes; the conduit count per wall is an estimate, and data conduits come on top (best through the same holes). Agree the penetrations with the carpenter and the wet-room installer before closing the walls.": "Uit de geplande sterkstroomroutes; het aantal buizen per wand is een schatting, en databuizen komen erbij (bij voorkeur door dezelfde gaten). Spreek de doorvoeren af met de timmerman en de natte-ruimte-installateur voordat de wanden dichtgaan."
+ "From the planned power routes; the conduit count per wall is an estimate, and data conduits come on top (best through the same holes). Agree the penetrations with the carpenter and the wet-room installer before closing the walls.": "Uit de geplande sterkstroomroutes; het aantal buizen per wand is een schatting, en databuizen komen erbij (bij voorkeur door dezelfde gaten). Spreek de doorvoeren af met de timmerman en de natte-ruimte-installateur voordat de wanden dichtgaan.",
+ "Device": "Apparaat",
+ "Device list": "Apparatenlijst",
+ "Group {n}: {cable} is enough on its own ({iz0} A), but with {g} groups together (factor {f}) about {iz} A, less than the {prot} A breaker. Check how far the conduits run together near the panel; spread them if needed.": "Groep {n}: {cable} is op zichzelf voldoende ({iz0} A), maar met {g} groepen samen (factor {f}) ongeveer {iz} A, minder dan de automaat van {prot} A. Controleer hoe ver de buizen bij de kast samen lopen; spreid ze zo nodig.",
+ "MCB (dvärgbrytare)": "Installatieautomaat (dvärgbrytare)",
+ "Modules": "Modules",
+ "Rail.position": "Rail.positie",
+ "RCBO (personskyddsautomat)": "Aardlekautomaat (personskyddsautomat)",
+ "RCD (jordfelsbrytare)": "Aardlekschakelaar (jordfelsbrytare)",
+ "Surge protection device type 2": "Overspanningsbeveiliging type 2",
+ "The devices in rail order, to enter in a manufacturer configurator (Hager Ready, Schneider eDesign, ABB) or to order": "De apparaten in railvolgorde, om in te voeren in een configurator van een fabrikant (Hager Ready, Schneider eDesign, ABB) of om te bestellen",
+ "Timer and contactor": "Tijdschakelaar en magneetschakelaar",
+ "Doorbell": "Beldrukker",
+ "Alarm": "Alarm",
+ "Fibre": "Glasvezel"
 }

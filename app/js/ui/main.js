@@ -6,7 +6,7 @@ import { SidePanel } from './panels.js';
 import { Dialogs } from './dialogs.js';
 import { importPlan } from './importer.js';
 import { t, setLanguage, chooseLanguage, LANGUAGES, translateDom, language } from './i18n.js';
-import { suggestProject } from '../suggest/index.js';
+import { suggestProject, suggestGeneration } from '../suggest/index.js';
 import { analyse } from '../analysis/index.js';
 import { reportHTML, REPORT_CSS } from '../output/report.js';
 import { elevationsSvg } from '../output/elevation.js';
@@ -44,7 +44,7 @@ const MODE_INFO = {
 };
 
 /** Point tools in the palette (the rest via the type list in the properties tab). */
-const POINT_TOOLS = ['outlet', 'window_outlet', 'switch', 'switch2', 'ceiling', 'wall_light', 'appliance', 'fixed', 'outdoor_outlet', 'data', 'ap', 'smoke'];
+const POINT_TOOLS = ['outlet', 'window_outlet', 'switch', 'switch2', 'ceiling', 'wall_light', 'appliance', 'fixed', 'outdoor_outlet', 'data', 'ap', 'smoke', 'doorbell', 'alarm', 'fibre'];
 
 class App {
   constructor() {
@@ -109,7 +109,7 @@ class App {
       h += btn('wall', '', svg(ICONS.wall), 'Wall') + btn('door', '', svg(ICONS.door), 'Door') + btn('window', '', svg(ICONS.window), 'Window') + btn('room', '', svg(ICONS.room), 'Room') + '<hr>';
       h += btn('fixture:', 'bed_double', svg(ICONS.fixture), 'Furniture') + btn('calibrate', '', svg(ICONS.calibrate), 'Scale');
     } else if (mode === 'points') {
-      const short = { outlet: 'Outlet', window_outlet: 'Window outlet', switch: 'Switch', switch2: 'Two-way', ceiling: 'Ceiling', wall_light: 'Wall light', appliance: 'Appliance', fixed: 'Fixed', outdoor_outlet: 'Outdoor', data: 'Data', ap: 'Wi-Fi AP', smoke: 'Smoke alarm' };
+      const short = { outlet: 'Outlet', window_outlet: 'Window outlet', switch: 'Switch', switch2: 'Two-way', ceiling: 'Ceiling', wall_light: 'Wall light', appliance: 'Appliance', fixed: 'Fixed', outdoor_outlet: 'Outdoor', data: 'Data', ap: 'Wi-Fi AP', smoke: 'Smoke alarm', doorbell: 'Doorbell', alarm: 'Alarm', fibre: 'Fibre' };
       for (const k of POINT_TOOLS) h += btn('point:', k, sym(k), short[k]);
       h += '<hr>' + btn('panel:', 'main', svg(ICONS.panel), 'Panel') + btn('fixture:', 'bed_double', svg(ICONS.fixture), 'Furniture');
     }
@@ -219,6 +219,8 @@ class App {
           Object.assign(p.settings, settings);
           p.drawingStatus = drawingStatus;
           if (revisionNote) (p.revisions ??= []).push({ rev: nextRevision(p), date: new Date().toISOString().slice(0, 10), note: revisionNote });
+          // the inverter and battery connections follow their settings at once (other suggestions wait for Suggest)
+          suggestGeneration(p);
         });
         this.toast(t('Settings saved. Press Suggest to apply them to the suggestions.'));
       }

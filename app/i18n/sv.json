@@ -730,5 +730,19 @@
  "Earthing and bonding": "Jordning och skyddsutjämning",
  "Site": "Bygget",
  "Iz (A)": "Iz (A)",
- "From the planned power routes; the conduit count per wall is an estimate, and data conduits come on top (best through the same holes). Agree the penetrations with the carpenter and the wet-room installer before closing the walls.": "Utifrån de planerade starkströmsdragningarna; antalet rör per vägg är en uppskattning, och datarör tillkommer (helst genom samma hål). Kom överens om genomföringarna med snickaren och våtrumsentreprenören innan väggarna stängs."
+ "From the planned power routes; the conduit count per wall is an estimate, and data conduits come on top (best through the same holes). Agree the penetrations with the carpenter and the wet-room installer before closing the walls.": "Utifrån de planerade starkströmsdragningarna; antalet rör per vägg är en uppskattning, och datarör tillkommer (helst genom samma hål). Kom överens om genomföringarna med snickaren och våtrumsentreprenören innan väggarna stängs.",
+ "Device": "Apparat",
+ "Device list": "Apparatlista",
+ "Group {n}: {cable} is enough on its own ({iz0} A), but with {g} groups together (factor {f}) about {iz} A, less than the {prot} A breaker. Check how far the conduits run together near the panel; spread them if needed.": "Grupp {n}: {cable} räcker ensam ({iz0} A), men med {g} grupper tillsammans (faktor {f}) cirka {iz} A, mindre än säkringen {prot} A. Kontrollera hur långt rören går tillsammans nära centralen; sprid dem vid behov.",
+ "MCB (dvärgbrytare)": "Dvärgbrytare",
+ "Modules": "Moduler",
+ "Rail.position": "Skena.plats",
+ "RCBO (personskyddsautomat)": "Personskyddsautomat",
+ "RCD (jordfelsbrytare)": "Jordfelsbrytare",
+ "Surge protection device type 2": "Överspänningsskydd typ 2",
+ "The devices in rail order, to enter in a manufacturer configurator (Hager Ready, Schneider eDesign, ABB) or to order": "Apparaterna i skenordning, att föra in i en tillverkares konfigurator (Hager Ready, Schneider eDesign, ABB) eller att beställa",
+ "Timer and contactor": "Timer och kontaktor",
+ "Doorbell": "Ringknapp",
+ "Alarm": "Larm",
+ "Fibre": "Fiber"
 }

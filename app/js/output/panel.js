@@ -5,14 +5,16 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const ident = (s) => s;
 
 const MOD = 18; // mm per DIN module
-const COLOURS = { main_switch: '#e8eaed', spd: '#fde68a', rcd: '#bfdbfe', mcb: '#ffffff', rcbo: '#d1fae5', timer: '#e9d5ff', spare: 'none' };
+const COLOURS = { main_switch: '#e8eaed', spd: '#fde68a', rcd: '#bfdbfe', rcd_feed: '#bfdbfe', mcb: '#ffffff', rcbo: '#d1fae5', timer: '#e9d5ff', spare: 'none' };
 
 /** Front view of a board: rows of 12 or 18 modules with each device, spare modules dashed. */
-export function panelLayoutSVG(plan, board, t = ident) {
+/**
+ * The devices of a board on their DIN rails, in order: main switch, SPD, each RCD followed by its MCBs, RCBOs,
+ * the feeds' own RCDs, other MCBs, timer. A device is never split over two rails.
+ */
+export function placeDevices(board) {
   const perRow = board.size % 18 === 0 && board.size >= 36 ? 18 : 12;
   const rows = Math.ceil(board.size / perRow);
-  const byKey = new Map(board.circuits.map((c) => [c.key, c]));
-  // devices in order: main switch, SPD, then each RCD followed by its MCBs, then RCBOs, timer
   const items = [];
   const L = board.layout;
   const take = (pred) => L.filter(pred).forEach((x) => items.push(x));
@@ -23,9 +25,9 @@ export function panelLayoutSVG(plan, board, t = ident) {
     for (const c of r.circuits) items.push(L.find((x) => x.what === 'mcb' && x.ref === c.key));
   }
   take((x) => x.what === 'rcbo');
+  for (const f of L.filter((x) => x.what === 'rcd_feed')) { items.push(f); items.push(L.find((x) => x.what === 'mcb' && x.ref === f.ref)); }
   take((x) => x.what === 'mcb' && !items.includes(x));
   take((x) => x.what === 'timer');
-  // place on rows without splitting a device
   const placed = [];
   let row = 0, col = 0;
   for (const it of items.filter(Boolean)) {
@@ -33,7 +35,44 @@ export function panelLayoutSVG(plan, board, t = ident) {
     placed.push({ it, row, col });
     col += it.modules;
   }
-  const rowsUsed = Math.max(rows, row + 1);
+  return { placed, perRow, rows: Math.max(rows, row + 1) };
+}
+
+/**
+ * The board as an order list for a manufacturer's online configurator (Hager Ready, Schneider eDesign, ABB):
+ * one row per device in rail order, with its rating and the groups behind it. Generic: the configurator's own
+ * article numbers are chosen there.
+ */
+export function deviceRows(project, plan, board, t = ident) {
+  const byKey = new Map(board.circuits.map((c) => [c.key, c]));
+  const { placed } = placeDevices(board);
+  const phases = project.settings.phases === 1 ? 1 : 3;
+  return placed.map(({ it, row, col }) => {
+    const c = byKey.get(it.ref), rcd = board.rcds.find((q) => q.id === it.ref);
+    let device = '', rating = '', groups = '', purpose = '';
+    if (it.what === 'main_switch') { device = t('Main switch'); rating = `${phases === 1 ? '1P+N' : '3P+N'} ${project.settings.mainFuse >= 35 ? 63 : 40} A`; }
+    else if (it.what === 'spd') { device = t('Surge protection device type 2'); rating = phases === 1 ? '1P+N' : '3P+N'; }
+    else if (it.what === 'timer') { device = t('Timer and contactor'); purpose = t('Window outlets'); }
+    else if (rcd) { device = t('RCD (jordfelsbrytare)'); rating = `${rcd.poles === 2 ? '2P' : '4P'} ${rcd.rating} A ${rcd.ma} mA ${t('type')} ${rcd.type}`; groups = rcd.circuits.map((x) => x.numberLabel).join(', '); }
+    else if (it.what === 'rcd_feed' && c) { const k = c.feed?.rcd === 'rcd300s'; device = t('RCD (jordfelsbrytare)'); rating = `4P 40 A ${k ? '300 mA S' : '30 mA'}`; groups = c.numberLabel; purpose = t(c.label ?? ''); }
+    else if (c) {
+      device = it.what === 'rcbo' ? t('RCBO (personskyddsautomat)') : t('MCB (dvärgbrytare)');
+      rating = `${it.what === 'rcbo' ? '1P+N' : c.poles === 3 ? '3P' : '1P'} ${c.curve ?? 'C'}${c.prot}${it.what === 'rcbo' ? ' 30 mA' : ''}`;
+      groups = c.numberLabel; purpose = `${t(c.label ?? '')}${c.rooms?.length ? ` (${c.rooms.join(', ')})` : ''}`;
+    }
+    return { pos: `${row + 1}.${col + 1}`, device, rating, modules: it.modules, groups, purpose };
+  });
+}
+
+export function deviceCSV(rows, t = ident) {
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const head = [t('Rail.position'), t('Device'), t('Rating'), t('Modules'), t('Group'), t('Purpose')];
+  return [head, ...rows.map((r) => [r.pos, r.device, r.rating, r.modules, r.groups, r.purpose])].map((r) => r.map(q).join(';')).join('\r\n') + '\r\n';
+}
+
+export function panelLayoutSVG(plan, board, t = ident) {
+  const byKey = new Map(board.circuits.map((c) => [c.key, c]));
+  const { placed, perRow, rows: rowsUsed } = placeDevices(board);
   const W = perRow * MOD + 40, RH = 110, H = rowsUsed * RH + 50;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" class="panel-layout" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}" font-family="system-ui,sans-serif">`;
   s += `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="6" fill="#f8f9fa" stroke="#5f6368"/>`;
@@ -51,6 +90,7 @@ export function panelLayoutSVG(plan, board, t = ident) {
     if (it.what === 'main_switch') { top = t('Main switch'); mid = '3P+N'; }
     else if (it.what === 'spd') { top = t('Surge'); mid = 'SPD T2'; }
     else if (it.what === 'timer') { top = t('Timer'); mid = t('window'); }
+    else if (it.what === 'rcd_feed' && circ) { top = t('RCD'); mid = circ.feed?.rcd === 'rcd300s' ? '300mA S' : '30mA'; bot = circ.numberLabel; }
     else if (rcd) { top = rcd.id; mid = `${rcd.rating}A ${rcd.ma}mA`; bot = `${t('type')} ${rcd.type}`; }
     else if (circ) { top = circ.numberLabel; mid = `${circ.curve ?? 'C'}${circ.prot}`; bot = (circ.rooms?.[0] ?? circ.label ?? '').slice(0, it.modules * 4); }
     s += `<g><rect x="${x + 1}" y="${y}" width="${w - 2}" height="70" rx="2" fill="${COLOURS[it.what] ?? '#fff'}" stroke="#3c4043"/>`;

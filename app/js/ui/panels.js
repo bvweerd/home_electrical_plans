@@ -2,7 +2,7 @@
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isLight, isLowVoltage } from '../core/types.js';
 import { area, dist } from '../core/geom.js';
 import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML, pullCSV } from '../output/schedule.js';
-import { panelLayoutSVG, singleLineSVG } from '../output/panel.js';
+import { panelLayoutSVG, singleLineSVG, deviceRows, deviceCSV } from '../output/panel.js';
 import { bomHTML, bomCSV, wholesaleCSV, labourHTML } from '../output/bomview.js';
 import { messageText } from '../output/report.js';
 import { boardShort, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
@@ -273,6 +273,7 @@ export class SidePanel {
       });
       h += `</tbody></table>`;
       h += `<div class="panelsvg">${panelLayoutSVG(an.plan, b, t)}</div>`;
+      h += `<div class="row"><button class="btn" data-act="csvDevices" data-board="${P.id}" title="${esc(t('The devices in rail order, to enter in a manufacturer configurator (Hager Ready, Schneider eDesign, ABB) or to order'))}">${esc(t('Device list'))} CSV</button></div>`;
       h += `<details><summary>${esc(t('Single-line diagram'))}</summary><div class="panelsvg" style="overflow-x:auto">${singleLineSVG(project, an.plan, b, t)}</div></details>`;
     }
     h += `<div class="row"><button class="btn" data-act="resetPanel">${esc(t('Back to the suggested arrangement'))}</button></div>`;
@@ -419,6 +420,11 @@ export class SidePanel {
       if (act === 'new') { this.app.newDialog(); return; }
       if (act === 'csvSchedule') { this.app.download(`${st.project.name}-group-schedule.csv`, '﻿' + scheduleCSV(scheduleRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
       if (act === 'elevations') { this.app.elevations(ids[0]); return; }
+      if (act === 'csvDevices') {
+        const b = this.app.analysis.plan.boards.find((x) => x.panel.id === e.target.closest('[data-board]').dataset.board);
+        if (b) this.app.download(`${st.project.name}-${b.panel.name ?? 'panel'}-devices.csv`, '\ufeff' + deviceCSV(deviceRows(st.project, this.app.analysis.plan, b, t), t), 'text/csv');
+        return;
+      }
       if (act === 'csvWholesale') { this.app.download(`${st.project.name}-wholesale.csv`, '\ufeff' + wholesaleCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
       if (act === 'csvBom') { this.app.download(`${st.project.name}-shopping-list.csv`, '﻿' + bomCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
     }
