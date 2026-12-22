@@ -13,7 +13,7 @@ core  →  import ┐
 
 | Layer | Folder | Does | May import |
 |---|---|---|---|
-| core | `app/js/core/` | geometry (`geom.js`), the project model and settings (`model.js`), bathroom zones (`zones.js`), JSDoc types (`types.js`) | – |
+| core | `app/js/core/` | geometry (`geom.js`), the project model and settings (`model.js`), cleaning of projects from outside (`sanitize.js`), bathroom zones (`zones.js`), JSDoc types (`types.js`) | – |
 | import | `app/js/import/` | floor plan image → walls, openings, rooms, scale (`detect.js`); click-to-room (`rooms.js`); detection + labels → floor (`plan.js`); generated houses for tests and templates (`generate.js`) | core |
 | suggest | `app/js/suggest/` | rooms → furniture guesses (`furnish.js`), room edges with walls and neighbours (`roomgeo.js`), points, switches, window outlets (`points.js`), panel position and the whole run (`index.js`) | core |
 | analysis | `app/js/analysis/` | circuits and the consumer unit (`circuits.js`), conduit and data runs (`runs.js`), load and main fuse (`load.js`), rule checks (`checks.js`), cable capacity with grouping, loop impedance and short-circuit current, box entries (`protection.js`), material count and pricing (`bom.js`), labour hours (`labour.js`), penetrations and tight boxes for the other trades (`trades.js`); `index.js` drops points and panels marked *remove* and runs them in order | core, import, suggest |
@@ -44,13 +44,25 @@ project JSON ──suggestProject(project, rules)──▶ project with points a
 - `catalog/materials_se.yaml`: items with packs and prices per store, each with a source and a date; unverified
   values carry `verify: true`.
 
+## Project format
+
+Described in `core/model.js`. Every way in (file, link, autosave, undo) goes through `normalise`, which cleans the document
+(`sanitize.js`) and fills missing fields. A plan from a link is saved only after the first edit, so it does not replace the
+reader's own plan.
+
 ## Tools
 
 | Script | What it checks |
 |---|---|
-| `npm run check` | 300 generated houses with random settings plus the example: no exceptions, no rule errors with default settings, every point on a circuit, only catalogue items, pinned edits kept, stable re-runs; then the layers |
+| `npm test` | worked examples of the electrical rules, cleaning of untrusted projects, storage and share links, the report |
+| `npm run check` | 300 generated houses with random settings plus the example: no exceptions, no rule errors with default settings, every point in a group, only catalogue items, pinned edits kept, stable re-runs; then the layers |
 | `npm run snapshot` | summaries of the example and six houses against `tools/snapshots/` (`-- --update` to accept a change) |
-| `npm run detect` | generated houses drawn as images in varied styles (scale, wall thickness, windows, door arcs, furniture, dimension lines, text); the detection must find the rooms back |
-| `npm run example` | re-imports `docs/img/example-floorplan.png` (`-- --write` updates `app/examples/example.json`) |
-| `npm run i18n` | every UI text has a Swedish and a Dutch translation |
-| `npm run ui` | Playwright smoke test of the editor in English, Swedish and Dutch; fails on console errors |
+| `npm run detect` | generated houses drawn as images in varied styles; the detection must find the rooms back |
+| `npm run example` | re-imports `docs/img/example-floorplan.png`, a broker plan without dimensions; the scale follows from the doors, 0.9 m wide (`-- --write` updates `app/examples/example.json`) |
+| `npm run i18n` | every UI text has a Swedish and a Dutch translation (`-- -v` lists unused ones) |
+| `npm run ui` | the editor in Chromium, in English, Swedish and Dutch; fails on console errors |
+| `npm run vendor` | copies js-yaml to `app/vendor/` |
+
+## Not built
+
+Direct PDF export (the browser prints to PDF), KNX, and type checking of the JSDoc comments.
