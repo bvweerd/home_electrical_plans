@@ -1,5 +1,5 @@
 // npm run i18n: collect the UI texts (t('…') in app/js, data-t in app/index.html, labels of the types,
-// messages of the checks) and report what app/i18n/sv.json and nl.json lack or no longer need.
+// messages of the checks) and report what app/i18n/sv.json and nl.json lack, or hold without a source using it.
 //   node tools/i18n.mjs --list     print all keys as JSON (to start a translation)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,6 +48,8 @@ for (const e of Object.values(readYaml('rules/why.yaml'))) add(e.text);
 // the help dialog: [key, text] rows
 const dlg = fs.readFileSync(path.join(ROOT, 'app/js/ui/dialogs.js'), 'utf8');
 for (const m of dlg.matchAll(/\['((?:\\'|[^'])+)', '((?:\\'|[^'])+)'\],/g)) { add(m[1]); add(m[2]); }
+// texts that reach t() through a variable are not collected above, but they do stand in a source file
+const sources = [...files, ...['app/index.html', 'rules/labour.yaml', 'rules/why.yaml'].map((f) => path.join(ROOT, f))].map((f) => fs.readFileSync(f, 'utf8')).join('\n').replace(/\\'/g, "'");
 const all = [...keys].sort((a, b) => a.localeCompare(b));
 if (process.argv.includes('--list')) { console.log(JSON.stringify(Object.fromEntries(all.map((k) => [k, ''])), null, 1)); process.exit(0); }
 let bad = 0;
@@ -55,7 +57,7 @@ for (const lang of ['sv', 'nl']) {
   const f = path.join(ROOT, `app/i18n/${lang}.json`);
   const dict = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
   const miss = all.filter((k) => !dict[k]);
-  const extra = Object.keys(dict).filter((k) => !k.startsWith('//') && !keys.has(k));
+  const extra = Object.keys(dict).filter((k) => !k.startsWith('//') && !keys.has(k) && !sources.includes(k));
   // placeholders must survive the translation
   const ph = Object.entries(dict).filter(([k, v]) => !k.startsWith('//') && v && [...k.matchAll(/\{\w+\}/g)].some((m) => !v.includes(m[0])));
   console.log(`${lang}: ${all.length} texts · ${miss.length} missing · ${extra.length} unused · ${ph.length} with lost placeholders`);

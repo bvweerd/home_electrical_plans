@@ -94,10 +94,10 @@ export function wholesaleCSV(bom, catalog, t = ident) {
 export function labourHTML(lab, t = ident) {
   if (!lab) return '';
   const h = (v) => `${String(v).replace('.', ',')} h`;
-  return `<table class="bom"><thead><tr><th>${esc(t('Work'))}</th><th>${esc(t('Quantity'))}</th><th>${esc(t('min each'))}</th><th>${esc(t('Hours'))}</th><th>${esc(t('You may do it yourself'))}</th></tr></thead><tbody>`
+  return `<table class="bom"><thead><tr><th>${esc(t('Work'))}</th><th>${esc(t('Quantity'))}</th><th>${esc(t('min each'))}</th><th>${esc(t('Hours'))}</th><th>${esc(t('Own work, if your installer agrees'))}</th></tr></thead><tbody>`
     + lab.rows.map((r) => `<tr><td>${esc(t(r.label))}</td><td class="num">${r.qty}</td><td class="num">${r.per}</td><td class="num">${h(r.hours)}</td><td>${r.diy ? '✓' : ''}</td></tr>`).join('')
     + `</tbody><tfoot><tr><th colspan="3">${esc(t('Total'))}</th><td class="num"><b>${h(lab.hours)}</b></td><td>${h(lab.diyHours)}</td></tr></tfoot></table>`
     + `<table class="settings"><tr><td>${esc(t('Electrician, all work'))}</td><td>${h(lab.hours)} × ${lab.rate} kr = ${kr(lab.all.ex)} ${esc(t('excl. VAT'))} · ${kr(lab.all.inc)} ${esc(t('incl. VAT'))} · ${esc(t('after ROT'))} ${kr(lab.all.net)}</td></tr>`
     + `<tr><td>${esc(t('Electrician, if you do the preparation'))}</td><td>${h(lab.electricianHours)} · ${kr(lab.electrician.inc)} ${esc(t('incl. VAT'))} · ${esc(t('after ROT'))} ${kr(lab.electrician.net)}</td></tr></table>`
-    + `<p class="note">${esc(t('Estimate from practice norms (to verify; installers use the EBR cost catalogue or their own norms). Preparation you may do yourself: empty conduit, boxes, chasing, trenches and data cabling; connecting and pulling power cable is work for a registered company.'))}</p>`;
+    + `<p class="note">${esc(t('Estimate from practice norms (to verify; installers use the EBR cost catalogue or their own norms). Ticked work can be your own preparation only when the registered company agrees beforehand and checks it under its self-inspection programme; ask Elsäkerhetsverket when in doubt. Connecting and pulling power cable is always work for the company.'))}</p>`;
 }

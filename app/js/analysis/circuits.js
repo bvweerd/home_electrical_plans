@@ -320,4 +320,3 @@ function finishBoard(board, project, rules) {
 
 /** Cross-section in mm² of a cable designation like "3G1.5". */
 export const crossSection = (cable) => parseFloat(String(cable).split('G')[1] ?? '1.5');
-export const cores = (cable) => parseInt(String(cable).split('G')[0], 10) || 3;

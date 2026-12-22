@@ -1,8 +1,9 @@
 # Labour estimate (app/js/analysis/labour.js): minutes per unit of work, from the shopping list quantities.
 # Source: practice estimates, written 2026-12-15. verify: true for all: the industry reference is the EBR
-# cost catalogue (Energiföretagen, paid); an installer uses their own norms. diy: work a home owner may do
-# before the electrician comes (empty conduit, boxes, low-voltage data cabling); everything else is
-# elinstallationsarbete for a registered company (Elsäkerhetslagen 2016:732; Elsäkerhetsverket).
+# cost catalogue (Energiföretagen, paid); an installer uses their own norms. diy: work home owners
+# often do before the electrician comes (empty conduit, boxes, low-voltage data cabling), only by agreement with the
+# registered company: Elsäkerhetsverket's list of permitted own work does not name boxes or conduit. Everything
+# else is elinstallationsarbete for a registered company (Elsäkerhetslagen 2016:732).
 verify: true
 rate_sek_h: 750            # electrician, excl. VAT (practice 2026, verify locally)
 vat: 0.25
