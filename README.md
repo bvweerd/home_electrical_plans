@@ -28,45 +28,33 @@ Rulers, a grid and a scale bar show the size; a selected wall or door shows its 
 **Open the app:** <https://bvweerd.github.io/home_electrical_plans/app/> (runs in your browser; your project stays
 in your browser unless you save or share it).
 
-> **Status:** all phases of [the plan](docs/plan.md#9-phases) are built. Prices are indicative and values marked
-> `verify: true` still need checking against the paid standards.
-
-> **Legal note:** in Sweden, fixed electrical installation work must be done by a registered electrical
-> installation company (Elsäkerhetslagen 2016:732). This app is a *planning* tool: it helps you prepare a plan, a
-> material list and your own preparatory work (empty conduit, boxes) to discuss with your electrician. It does not
-> replace their design or their inspection. See [docs/swedish-standards.md](docs/swedish-standards.md#1-who-may-do-what).
+> **Legal note:** in Sweden, fixed electrical installation work must be done by a registered electrical installation
+> company (Elsäkerhetslagen 2016:732). This is a *planning* tool: a basis to discuss with your electrician, not a
+> replacement for their design or inspection. The app lists what it does not check. Values marked `verify: true` have not
+> been checked against the paid standards, and prices are indicative.
 
 ## Documentation
 
-- [CLAUDE.md](CLAUDE.md): working agreements for this repo
-- [docs/plan.md](docs/plan.md): what the app does, data model, phases
-- [docs/architecture.md](docs/architecture.md): layers, data flow and the test tools
-- [docs/swedish-standards.md](docs/swedish-standards.md): summary of the Swedish rules and standards, with sources
-- [docs/suggestion-rules.md](docs/suggestion-rules.md): the default rules the suggestion engine uses
-- [docs/example-floorplan.md](docs/example-floorplan.md): a worked example on a real floor plan
+- [docs/architecture.md](docs/architecture.md): layers, data flow, project format and test tools
+- [docs/swedish-standards.md](docs/swedish-standards.md): the Swedish rules and standards, with sources and confidence
+- [docs/suggestion-rules.md](docs/suggestion-rules.md): the defaults of the suggestion engine
 - [docs/glossary.md](docs/glossary.md): English, Swedish and Dutch terms
-- [catalog/](catalog/): starting catalogue of materials with Swedish store prices (indicative)
-- [rules/](rules/): room types, placement heights and circuit defaults used by the suggestion engine
+- [CLAUDE.md](CLAUDE.md): working agreements
 
-## Running locally
+## Development
+
+No build step. Serve the repo root and open <http://localhost:8000/app/>:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Run it in the repo root, then open <http://localhost:8000/app/>.
-
-## Checks
+Checks (Node 22 or later; the UI test also needs `npx playwright install chromium`):
 
 ```bash
-npm install
+npm ci
+npm test && npm run check && npm run snapshot && npm run i18n && npm run detect && npm run ui
 ```
-
-```bash
-npm run check && npm run snapshot && npm run detect && npm run i18n && npm run ui
-```
-
-See [docs/architecture.md](docs/architecture.md#tools) for what each one checks.
 
 ## License
 

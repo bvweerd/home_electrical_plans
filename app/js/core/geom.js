@@ -10,7 +10,6 @@ export const len = (a) => Math.hypot(a.x, a.y);
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export const norm = (a) => { const l = len(a) || 1; return { x: a.x / l, y: a.y / l }; };
-export const perp = (a) => ({ x: -a.y, y: a.x });
 export const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 export const round = (v, step = 0.01) => Math.round(v / step) * step;
 
