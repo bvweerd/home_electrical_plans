@@ -60,7 +60,7 @@ reader's own plan.
 | `npm run detect` | generated houses drawn as images in varied styles; the detection must find the rooms back |
 | `npm run example` | re-imports `docs/img/example-floorplan.png`, a broker plan without dimensions; the scale follows from the doors, 0.9 m wide (`-- --write` updates `app/examples/example.json`) |
 | `npm run i18n` | every UI text has a Swedish and a Dutch translation (`-- -v` lists unused ones) |
-| `npm run ui` | the editor in Chromium, in English, Swedish and Dutch; fails on console errors |
+| `npm run ui` | Playwright (`test/ui/`): the core tasks on a desktop and a phone, every screen in three languages and dark mode; fails on console errors, calls to other sites, serious axe findings and sideways overflow. The report with a trace goes to `tools/out/` |
 | `npm run vendor` | copies js-yaml to `app/vendor/` |
 
 ## Not built

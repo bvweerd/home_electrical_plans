@@ -761,5 +761,13 @@
  "Sources: SS 436 40 00 chapter 6 (verification); ELSÄK-FS 2017:3 (egenkontroll). The installer fills in and keeps this protocol.": "Källor: SS 436 40 00 kapitel 6 (verifiering); ELSÄK-FS 2017:3 (egenkontroll). Installatören fyller i och sparar protokollet.",
  "TT system: an earth electrode (jordtag) per building; the electrician measures its resistance (RA × IΔn ≤ 50 V). Everything before the first RCD in the panel needs double insulation or its own RCD.": "TT-system: ett jordtag per byggnad; elinstallatören mäter dess resistans (RA × IΔn ≤ 50 V). Allt före den första jordfelsbrytaren i centralen behöver dubbel isolering eller en egen jordfelsbrytare.",
  "Trip curve": "Utlösningskurva",
- "Trip time at IΔn at most 300 ms, at 5 × IΔn at most 40 ms (type S: at most 500 ms and 150 ms); the test button works.": "Utlösningstid vid IΔn högst 300 ms, vid 5 × IΔn högst 40 ms (typ S: högst 500 ms och 150 ms); testknappen fungerar."
+ "Trip time at IΔn at most 300 ms, at 5 × IΔn at most 40 ms (type S: at most 500 ms and 150 ms); the test button works.": "Utlösningstid vid IΔn högst 300 ms, vid 5 × IΔn högst 40 ms (typ S: högst 500 ms och 150 ms); testknappen fungerar.",
+  "Details": "Detaljer",
+  "Home electrical plans": "Elplaner för hemmet",
+  "Language": "Språk",
+  "Layers": "Lager",
+  "Prices": "Priser",
+  "Tools": "Verktyg",
+  "Zoom in": "Zooma in",
+  "Zoom out": "Zooma ut"
 }

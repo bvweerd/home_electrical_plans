@@ -23,8 +23,7 @@ test('a link that unpacks to an enormous document is refused', async () => {
 
 test('a plan from a link does not replace the saved plan until it is changed', () => {
   const st = new Store();
-  st.load(newProject('Mine'));
-  st.flush();
+  st.load(newProject('Mine')); // its save still waits when the link is opened
   st.load(newProject('From a link'), { shared: true });
   st.flush();
   assert.equal(saved(), 'Mine');

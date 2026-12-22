@@ -9,11 +9,14 @@ import { boardShort, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
 import { RATINGS, feedSettings } from '../analysis/circuits.js';
 import { pin, setWallLength } from './edit.js';
 import { explain } from '../core/why.js';
-import { t, language } from './i18n.js';
+import { t, language, linkLabels } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const opts = (map, cur, label = (v) => v.label ?? v) => Object.entries(map).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(t(label(v)))}</option>`).join('');
 const num = (v, d = 2) => (v == null ? '' : Math.round(v * 10 ** d) / 10 ** d);
+
+/** What a control in the panel stands for, to find it again after the panel was drawn again. */
+const sameControl = (x) => x.tagName + JSON.stringify(x.dataset) + (x.name ?? '');
 
 function field(label, html) { return `<div class="field"><label>${esc(t(label))}</label>${html}</div>`; }
 const input = (prop, v, type = 'text', extra = '') => `<input data-prop="${prop}" type="${type}" value="${esc(v ?? '')}" ${extra}>`;
@@ -25,26 +28,53 @@ export class SidePanel {
     Object.assign(this, { el, tabs, store, app });
     this.tab = 'props';
     this.bomMode = 'store';
-    tabs.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-tab]');
-      if (!b) return;
-      this.tab = b.dataset.tab;
-      for (const x of tabs.querySelectorAll('[data-tab]')) x.classList.toggle('on', x === b);
-      this.render();
+    tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) this.show(b.dataset.tab); });
+    tabs.addEventListener('keydown', (e) => {
+      const list = [...tabs.querySelectorAll('[data-tab]')], i = list.indexOf(e.target);
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: list.length - 1 }[e.key];
+      if (i < 0 || to == null) return;
+      e.preventDefault();
+      const b = list[(to + list.length) % list.length];
+      this.show(b.dataset.tab);
+      b.focus();
     });
-    el.addEventListener('change', (e) => this.onChange(e));
+    el.addEventListener('change', (e) => { this.changing = true; try { this.onChange(e); } finally { this.changing = false; } });
     el.addEventListener('click', (e) => this.onClick(e));
   }
 
-  show(tab) { this.tab = tab; for (const x of this.tabs.querySelectorAll('[data-tab]')) x.classList.toggle('on', x.dataset.tab === tab); this.render(); }
+  show(tab) {
+    this.tab = tab;
+    for (const x of this.tabs.querySelectorAll('[data-tab]')) {
+      const on = x.dataset.tab === tab;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-selected', on);
+      x.tabIndex = on ? 0 : -1;
+    }
+    this.el.setAttribute('aria-labelledby', `tab-${tab}`);
+    this.render();
+  }
 
+  /**
+   * Draw the panel again. During the change of a field this waits until the event is over, so that Tab reaches the
+   * next field first; that field gets the focus back in the new panel.
+   */
   render() {
+    if (this.changing) {
+      this.pending ??= setTimeout(() => { this.pending = null; this.draw(); }, 0);
+    } else this.draw();
+  }
+
+  draw() {
     if (!this.store.project) return;
     const fn = { props: () => this.props(), checks: () => this.checks(), groups: () => this.groups(), panel: () => this.panel(), bom: () => this.bom() }[this.tab];
-    // keep focus/scroll when re-rendering the same tab
-    const top = this.el.scrollTop;
-    this.el.innerHTML = fn();
+    // keep focus and scroll position when the same tab is drawn again
+    const top = this.el.scrollTop, had = document.activeElement;
+    const key = this.el.contains(had) && had !== this.el ? sameControl(had) : null;
+    // on a small screen the footer with the legal note gives its place to the drawing; the note stands here then
+    this.el.innerHTML = `${fn()}<p class="legal">${esc(t('Planning basis: fixed installation work must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). The electrician decides.'))}</p>`;
+    linkLabels(this.el);
     this.el.scrollTop = top;
+    if (key) [...this.el.querySelectorAll(had.tagName)].find((x) => sameControl(x) === key)?.focus({ preventScroll: true });
     const tc = this.tabs.querySelector('[data-tab=checks]');
     const an = this.app.analysis;
     if (an && tc) {
@@ -207,7 +237,7 @@ export class SidePanel {
     if (!an) return '';
     const rows = scheduleRows(this.store.project, an, t);
     let h = `<div class="row"><button class="btn" data-act="csvSchedule">CSV</button><button class="btn" data-act="csvPull">${esc(t('Pull list'))} CSV</button>${this.app.focusRun ? `<button class="btn" data-act="clearFocus">${esc(t('Show all routes'))}</button>` : ''}${this.app.focusRun && [...(this.app.analysis?.runs.circuits.get(this.app.focusRun)?.segments ?? []), ...(this.app.analysis?.runs.circuits.get(this.app.focusRun)?.switchSegs ?? [])].some((x) => x.edited) ? `<button class="btn" data-act="resetRoutes">${esc(t('Back to the suggested route'))}</button>` : ''}<span class="muted">${esc(t('Click a group to see its route and points; change protection, RCD or cable below.'))}</span></div>`;
-    h += `<div class="bomwrap">${scheduleHTML(rows, t)}</div>`;
+    h += `<div class="bomwrap" tabindex="0">${scheduleHTML(rows, t)}</div>`;
     const key = this.selGroup;
     const c = key && an.plan.boards.flatMap((b) => b.circuits).find((x) => x.key === key);
     if (c) {
@@ -220,7 +250,7 @@ export class SidePanel {
       const board = an.plan.boards.find((b) => b.circuits.includes(c));
       h += field('RCD', this.rcdSelect(board, c));
       if (c.poles !== 3 && board.phases !== 1) h += field('Phase', this.phaseSelect(c));
-      h += `<h3>${esc(t('Pull list'))}</h3><div class="bomwrap">${pullHTML(pullRows(this.store.project, an, t), t, { key: c.key })}</div>`;
+      h += `<h3>${esc(t('Pull list'))}</h3><div class="bomwrap" tabindex="0">${pullHTML(pullRows(this.store.project, an, t), t, { key: c.key })}</div>`;
       h += `<p class="muted">${esc(t('Group keys follow the rooms; if you change the rooms or the grouping, check overrides again.'))}</p>`;
     }
     h += `<h3>${esc(t('Cable list'))}</h3>${cableHTML(cableRows(an, t), t)}`;
@@ -232,13 +262,13 @@ export class SidePanel {
     const ov = c.override ?? {};
     const k = key ? ` data-key="${esc(key)}"` : '';
     const o = (v, label) => `<option value="${v}"${(ov.rcd ?? '') === v ? ' selected' : ''}>${esc(label)}</option>`;
-    return `<select data-ov="rcd"${k} title="${esc(t('RCD'))}">${o('', `${c.rcd ?? '—'} · ${t('auto')}`)}${board.rcds.map((r) => o(r.id, r.id)).join('')}${o(`JFB${board.rcds.length + 1}`, `JFB${board.rcds.length + 1} (${t('new')})`)}${o('RCBO', t('RCBO (own RCD)'))}${o('none', t('none'))}</select>`;
+    return `<select data-ov="rcd"${k} aria-label="${esc(t('RCD'))}">${o('', `${c.rcd ?? '—'} · ${t('auto')}`)}${board.rcds.map((r) => o(r.id, r.id)).join('')}${o(`JFB${board.rcds.length + 1}`, `JFB${board.rcds.length + 1} (${t('new')})`)}${o('RCBO', t('RCBO (own RCD)'))}${o('none', t('none'))}</select>`;
   }
 
   phaseSelect(c, key = '') {
     const ov = c.override ?? {};
     const k = key ? ` data-key="${esc(key)}"` : '';
-    return `<select data-ov="phase"${k}><option value="">${esc(c.phase ?? '')} · ${esc(t('auto'))}</option>${['L1', 'L2', 'L3'].map((p) => `<option${ov.phase === p ? ' selected' : ''}>${p}</option>`).join('')}</select>`;
+    return `<select data-ov="phase"${k} aria-label="${esc(t('Phase'))}"><option value="">${esc(c.phase ?? '')} · ${esc(t('auto'))}</option>${['L1', 'L2', 'L3'].map((p) => `<option${ov.phase === p ? ' selected' : ''}>${p}</option>`).join('')}</select>`;
   }
 
   panel() {
@@ -268,14 +298,14 @@ export class SidePanel {
           h += `<tr data-key="${esc(c.key)}"><td>${esc(c.numberLabel)}</td><td>${esc(t(c.label))}<br><small class="muted">${esc((c.rooms ?? []).join(', '))}</small></td>`;
           h += `<td>${c.kind === 'feed' ? esc(c.rcd) : this.rcdSelect(b, c, c.key)}</td>`;
           h += `<td>${fixedPhase || c.kind === 'feed' ? esc(c.phase ?? '') : this.phaseSelect(c, c.key)}</td>`;
-          h += `<td>${c.kind === 'feed' ? c.prot : `<select data-ov="prot" data-key="${esc(c.key)}">${RATINGS.map((a) => `<option${c.prot === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`}</td>`;
-          h += `<td class="nowrap"><button class="mini" data-act="moveGroup" data-dir="-1" data-key="${esc(c.key)}"${i === 0 ? ' disabled' : ''} title="${esc(t('Move up'))}">▲</button><button class="mini" data-act="moveGroup" data-dir="1" data-key="${esc(c.key)}"${i === blk.length - 1 ? ' disabled' : ''} title="${esc(t('Move down'))}">▼</button></td></tr>`;
+          h += `<td>${c.kind === 'feed' ? c.prot : `<select data-ov="prot" data-key="${esc(c.key)}" aria-label="${esc(t('Protection (A)'))}">${RATINGS.map((a) => `<option${c.prot === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`}</td>`;
+          h += `<td class="nowrap"><button class="mini" data-act="moveGroup" data-dir="-1" data-key="${esc(c.key)}"${i === 0 ? ' disabled' : ''} aria-label="${esc(t('Move up'))}">▲</button><button class="mini" data-act="moveGroup" data-dir="1" data-key="${esc(c.key)}"${i === blk.length - 1 ? ' disabled' : ''} aria-label="${esc(t('Move down'))}">▼</button></td></tr>`;
         });
       });
       h += `</tbody></table>`;
       h += `<div class="panelsvg">${panelLayoutSVG(an.plan, b, t)}</div>`;
       h += `<div class="row"><button class="btn" data-act="csvDevices" data-board="${P.id}" title="${esc(t('The devices in rail order, to enter in a manufacturer configurator (Hager Ready, Schneider eDesign, ABB) or to order'))}">${esc(t('Device list'))} CSV</button></div>`;
-      h += `<details><summary>${esc(t('Single-line diagram'))}</summary><div class="panelsvg" style="overflow-x:auto">${singleLineSVG(project, an.plan, b, t)}</div></details>`;
+      h += `<details><summary>${esc(t('Single-line diagram'))}</summary><div class="panelsvg" tabindex="0" style="overflow-x:auto">${singleLineSVG(project, an.plan, b, t)}</div></details>`;
     }
     h += `<div class="row"><button class="btn" data-act="resetPanel">${esc(t('Back to the suggested arrangement'))}</button></div>`;
     h += `<h3>${esc(t('Label for the door'))}</h3>${doorLabelHTML(rows, t)}`;
@@ -303,7 +333,7 @@ export class SidePanel {
     const sum = bomSummary(an.bom), kr = (v) => `${Math.round(v).toLocaleString('sv-SE')} kr`;
     const top = `<div class="costsum"><div><span class="muted">${esc(t('Material, cheapest store per item'))}</span><b>${kr(sum.sum)}</b>${sum.missing ? `<span class="verify">+ ${sum.missing} ${esc(t('without price'))}</span>` : ''}</div>`
       + (an.labour ? `<div><span class="muted">${esc(t('Electrician (estimate, after ROT)'))}</span><b>${kr(an.labour.all.net)}</b><span class="muted">${esc(t('if you do the preparation'))}: ${kr(an.labour.electrician.net)}</span></div>` : '') + '</div>';
-    return top + `<div class="row"><select data-bommode><option value="store"${this.bomMode === 'store' ? ' selected' : ''}>${esc(t('Per store'))}</option><option value="cheapest"${this.bomMode === 'cheapest' ? ' selected' : ''}>${esc(t('Cheapest per item'))}</option></select><button class="btn" data-act="csvBom">CSV</button><button class="btn" data-act="csvWholesale" title="${esc(t('Order list with E-numbers for an electrical wholesaler'))}">${esc(t('Wholesaler (E-nr)'))} CSV</button></div><div class="bomwrap">${bomHTML(an.bom, this.app.rules.catalog, t, { mode: this.bomMode, swedish: language() === 'sv' })}</div><h3>${esc(t('Labour estimate'))}</h3><div class="bomwrap">${labourHTML(an.labour, t)}</div>`;
+    return top + `<div class="row"><select data-bommode aria-label="${esc(t('Prices'))}"><option value="store"${this.bomMode === 'store' ? ' selected' : ''}>${esc(t('Per store'))}</option><option value="cheapest"${this.bomMode === 'cheapest' ? ' selected' : ''}>${esc(t('Cheapest per item'))}</option></select><button class="btn" data-act="csvBom">CSV</button><button class="btn" data-act="csvWholesale" title="${esc(t('Order list with E-numbers for an electrical wholesaler'))}">${esc(t('Wholesaler (E-nr)'))} CSV</button></div><div class="bomwrap" tabindex="0">${bomHTML(an.bom, this.app.rules.catalog, t, { mode: this.bomMode, swedish: language() === 'sv' })}</div><h3>${esc(t('Labour estimate'))}</h3><div class="bomwrap" tabindex="0">${labourHTML(an.labour, t)}</div>`;
   }
 
   // --- events --------------------------------------------------------------------------------------------

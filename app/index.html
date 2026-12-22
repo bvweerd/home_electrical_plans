@@ -18,7 +18,7 @@
     <div class="brand">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       <div>
-        <input id="projectName" class="pname" aria-label="Project name" data-t-title title="Project name">
+        <input id="projectName" class="pname" data-t-title title="Project name">
         <p data-t>Planning basis · Swedish practice</p>
       </div>
     </div>
@@ -36,42 +36,42 @@
       <button id="btnReport" class="btn" data-t>Report / print</button>
       <button id="btnDxf" class="btn" data-t-title title="This floor as DXF for CAD (walls, rooms, points, conduit routes)" data-t>DXF</button>
       <button id="btnHelp" class="btn icon" data-t-title title="Help: mouse and keys (?)">?</button>
-      <label class="lang"><select id="lang" aria-label="Language"></select></label>
+      <label class="lang"><select id="lang" data-t-title aria-label="Language"></select></label>
     </nav>
     <input type="file" id="fileOpen" accept=".json,application/json" hidden>
     <input type="file" id="fileImport" accept="image/*,.pdf,application/pdf" hidden>
   </header>
 
   <main class="layout">
-    <aside class="tools" id="tools" aria-label="Tools"></aside>
+    <aside class="tools" id="tools" data-t-title aria-label="Tools"></aside>
 
     <section class="stage">
       <div class="stagebar">
-        <div class="modes" id="modes" role="tablist" aria-label="Mode"></div>
+        <div class="modes" id="modes" role="group" data-t-title aria-label="Mode"></div>
         <div class="floorbar" id="floorbar"></div>
       </div>
       <div class="canvaswrap" id="canvaswrap">
-        <svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Floor plan"></svg>
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="application" data-t-title aria-label="Floor plan" aria-describedby="hint"></svg>
         <div class="hint" id="hint"></div>
         <div class="zoom">
-          <button class="btn icon" id="zoomIn" title="Zoom in">+</button>
-          <button class="btn icon" id="zoomOut" title="Zoom out">−</button>
+          <button class="btn icon" id="zoomIn" data-t-title title="Zoom in">+</button>
+          <button class="btn icon" id="zoomOut" data-t-title title="Zoom out">−</button>
           <button class="btn icon" id="zoomFit" data-t-title title="Fit to window">⤢</button>
         </div>
-        <div class="layers" id="layers"></div>
+        <div class="layers" id="layersBox"><button class="btn" id="layersToggle" aria-expanded="false" aria-controls="layers" data-t>Layers</button><div id="layers" role="group" data-t-title aria-label="Layers"></div></div>
       </div>
       <div class="status" id="status"></div>
     </section>
 
-    <aside class="side">
+    <aside class="side" data-t-title aria-label="Details">
       <div class="tabs" role="tablist" id="tabs">
-        <button role="tab" data-tab="props" class="on" data-t>Properties</button>
-        <button role="tab" data-tab="checks" data-t>Checks</button>
-        <button role="tab" data-tab="groups" data-t>Groups</button>
-        <button role="tab" data-tab="panel" data-t>Panel</button>
-        <button role="tab" data-tab="bom" data-t>Shopping list</button>
+        <button role="tab" id="tab-props" data-tab="props" aria-controls="tabbody" aria-selected="true" class="on" data-t>Properties</button>
+        <button role="tab" id="tab-checks" data-tab="checks" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Checks</button>
+        <button role="tab" id="tab-groups" data-tab="groups" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Groups</button>
+        <button role="tab" id="tab-panel" data-tab="panel" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Panel</button>
+        <button role="tab" id="tab-bom" data-tab="bom" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Shopping list</button>
       </div>
-      <div class="tabbody" id="tabbody"></div>
+      <div class="tabbody" id="tabbody" role="tabpanel" aria-labelledby="tab-props" tabindex="0"></div>
     </aside>
   </main>
 

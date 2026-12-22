@@ -10,13 +10,14 @@
     "snapshot": "node tools/snapshot.mjs",
     "example": "node tools/import-example.mjs",
     "i18n": "node tools/i18n.mjs",
-    "ui": "node tools/ui.mjs",
+    "ui": "playwright test",
     "detect": "node tools/detect-check.mjs",
     "vendor": "node tools/vendor.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
     "js-yaml": "5.6.1",
-    "playwright": "1.66.1",
     "pngjs": "7.0.0"
   },
   "license": "UNLICENSED"

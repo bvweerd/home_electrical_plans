@@ -1,0 +1,51 @@
+// Every screen, language and colour scheme: accessible (axe), no sideways overflow, no missing texts.
+import AxeBuilder from '@axe-core/playwright';
+import { test, expect, openExample, clickPlan, floor } from './app.mjs';
+
+async function check(page, what) {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect.soft(wide, `${what}: wider than the screen`).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect.soft(violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${what}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).slice(0, 5).join(' | ')}`)).toEqual([]);
+}
+
+for (const [lang, scheme] of [['en', 'light'], ['en', 'dark'], ['sv', 'light'], ['nl', 'light']]) {
+  test(`screens in ${lang}, ${scheme}`, async ({ page }) => {
+    test.setTimeout(90_000); // axe on nine screens
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`?lang=${lang}`);
+    await expect(page.locator('dialog')).toBeVisible();
+    await check(page, 'welcome');
+    await page.keyboard.press('Escape');
+    await check(page, 'start');
+    const p = (await floor(page)).points.find((x) => x.type === 'switch');
+    await clickPlan(page, p);
+    await check(page, 'point');
+    for (const name of ['checks', 'groups', 'panel', 'bom']) {
+      await page.locator(`#tab-${name}`).click();
+      await expect(page.locator(`#tab-${name}`)).toHaveAttribute('aria-selected', 'true');
+      await check(page, name);
+    }
+    for (const button of ['btnSettings', 'btnHelp']) {
+      await page.locator(`#${button}`).click();
+      await expect(page.locator('dialog')).toBeVisible();
+      await check(page, button);
+      await page.keyboard.press('Escape');
+    }
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    // names of the example and codes that are the same in every language
+    const same = /^(TN-C-S|TN-S|TT|Example: one-storey house|Kök|Entré|Matsal|Rum|Hall|WC|Dusch\/Tvätt|Sub-panel .*|[\d.,\s]+.*)$/;
+    const missing = await page.evaluate(async () => (await import('./js/ui/i18n.js')).missing());
+    if (lang !== 'en') expect(missing.filter((x) => !same.test(x))).toEqual([]);
+  });
+}
+
+test('drawing and side panel are both on the screen', async ({ page }) => {
+  await openExample(page);
+  const size = page.viewportSize();
+  for (const name of ['Floor plan', 'Details']) {
+    const box = await page.getByRole(name === 'Details' ? 'complementary' : 'application', { name }).boundingBox();
+    expect(box.y + box.height, name).toBeLessThanOrEqual(size.height + 1);
+    expect(box.height, name).toBeGreaterThan(200);
+  }
+});
