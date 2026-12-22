@@ -38,9 +38,13 @@
   "info bonding",
   "info isolator",
   "info legal",
+  "info not_checked",
   "info zone_ip",
   "info zone_ip",
-  "info zone_ip"
+  "info zone_ip",
+  "warn iz_group",
+  "warn iz_group",
+  "warn iz_group"
  ],
  "bom": [
   "consumer_unit 1",

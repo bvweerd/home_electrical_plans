@@ -20,7 +20,7 @@
   "C 3 C10 1P JFB1 L2 3G1.5 45.2m 5p Window outlets | kitchen, bedroom, living",
   "C 4 C10 1P JFB1 L1 3G1.5 5.4m 1p Worktop 2 | kitchen",
   "C 5–7 C16 3P JFB1 L1-L3 5G2.5 8.6m 1p Hob | kitchen",
-  "C 8 C10 1P JFB2 L2 3G1.5 10m 1p Tumble dryer | laundry",
+  "C 8 C16 1P JFB2 L2 3G2.5 10m 1p Tumble dryer | laundry",
   "C 9 C10 1P JFB2 L3 3G1.5 6.6m 1p Dishwasher | kitchen",
   "C 10 C10 1P JFB2 L3 3G1.5 9.4m 1p Washing machine | laundry",
   "C 11 C10 1P JFB2 L2 3G1.5 56m 12p Lighting and outlets | entrance, bedroom",
@@ -48,11 +48,16 @@
   "info feed_none",
   "info isolator",
   "info legal",
-  "info zone_ip"
+  "info not_checked",
+  "info zone_ip",
+  "warn ib",
+  "warn iz_group",
+  "warn iz_group"
  ],
  "bom": [
   "consumer_unit 1",
-  "mcb_1p_c10 13",
+  "mcb_1p_c10 12",
+  "mcb_1p_c16 1",
   "mcb_3p_c16 3",
   "rcbo_1pn_10a 3",
   "rcbo_1pn_16a 1",
@@ -62,8 +67,8 @@
   "spd_type2 1",
   "cable_ekk_5g10 11",
   "cable_ekk_5g6 9",
-  "pre_wired_conduit_16_3g15 451",
-  "pre_wired_conduit_16_3g25 11",
+  "pre_wired_conduit_16_3g15 441",
+  "pre_wired_conduit_16_3g25 21",
   "pre_wired_conduit_16_5g15 16",
   "pre_wired_conduit_20_5g25 9",
   "box_airtight 27",
@@ -94,16 +99,16 @@
   "isolator_25a_ip65 1"
  ],
  "totals": {
-  "bauhaus": "35959 kr + 7 unpriced",
-  "hornbach": "38387 kr + 2 unpriced",
+  "bauhaus": "35949 kr + 7 unpriced",
+  "hornbach": "38237 kr + 2 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "0 kr + 0 unpriced",
   "kjell": "1398 kr + 3 unpriced"
  },
  "cables": {
-  "3G1.5": 450.2,
+  "3G1.5": 440.2,
   "5G2.5": 8.6,
-  "3G2.5": 10.6,
+  "3G2.5": 20.6,
   "5G6": 8.8,
   "5G1.5": 15.2,
   "5G10": 10.6
