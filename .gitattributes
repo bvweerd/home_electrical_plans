@@ -1,0 +1,2 @@
+# Text files use LF everywhere, so the snapshot comparison is the same on Windows and Linux.
+* text=auto eol=lf
