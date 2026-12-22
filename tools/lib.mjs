@@ -2,11 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 import { PNG } from 'pngjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const readYaml = (rel) => yaml.load(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+export const readYaml = (rel) => load(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 export const readPng = (rel) => PNG.sync.read(fs.readFileSync(path.join(ROOT, rel)));
 export function loadData() {
   return {

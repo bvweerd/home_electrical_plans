@@ -319,7 +319,7 @@ items:
     unit: pcs
     offers:
       - {store: bauhaus, product: "Brandvarnare Nexa nätansluten inkl. long life-batteri", price: 269, seen: 2026-12-14, url: https://www.bauhaus.se/brandvarnare-nexa-natansluten-inkl-long-life-batteri}
-      - {store: clas, product: "Housegard optisk brandvarnare 230 V SA411S (seriekopplingsbar)", price: 399, seen: 2026-12-14, url: https://www.clasohlson.com/se/Housegard-optisk-brandvarnare-230-V,-SA411S/p/36-9536}
+      - {store: clas, product: "Housegard optisk brandvarnare 230 V SA411S (seriekopplingsbar)", price: 399, seen: 2026-12-14, url: "https://www.clasohlson.com/se/Housegard-optisk-brandvarnare-230-V,-SA411S/p/36-9536"}
   ev_charger:
     name: EV charger 11 kW (type 2, with 6 mA DC detection)
     name_sv: Laddbox 11 kW (typ 2, med 6 mA DC-skydd)
