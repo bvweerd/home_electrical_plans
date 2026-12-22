@@ -258,7 +258,7 @@ export class SidePanel {
       h += `</div><p class="muted">${b.modulesUsed} ${esc(t('modules used'))} · ${b.size - b.modulesUsed} ${esc(t('free'))}</p>`;
       if (P.kind === 'sub' && b.fedBy) h += this.feedForm(b);
       // groups per block
-      const names = [...b.rcds.map((r) => `${r.id} 40 A 30 mA`), t('RCBO (own RCD)'), t('Other')];
+      const names = [...b.rcds.map((r) => `${r.id} ${r.rating} A 30 mA`), t('RCBO (own RCD)'), t('Other')];
       h += `<table class="arrange"><thead><tr><th>${esc(t('Group'))}</th><th>${esc(t('Purpose'))}</th><th>${esc(t('RCD'))}</th><th>${esc(t('Phase'))}</th><th>A</th><th></th></tr></thead><tbody>`;
       b.blocks.forEach((blk, bi) => {
         if (!blk.length) return;

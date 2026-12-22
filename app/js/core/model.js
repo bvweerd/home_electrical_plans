@@ -9,6 +9,8 @@
 // Every object made by the suggestion engine has origin 'rule:<id>'. A user edit sets pinned: true;
 // a new suggestion run only replaces objects that are not pinned.
 
+import { sanitize, KINDS } from './sanitize.js';
+
 export const VERSION = 1;
 
 export const CONSTRUCTION = {
@@ -29,10 +31,10 @@ export function defaultSettings() {
     mainFuse: 20,                // A per phase
     phases: 3,
     earthing: 'TN-C-S',
-    zsSupply: null,
+    zsSupply: null,              // loop impedance at the main panel from the grid operator (Ω); null = rules default
     pvKw: 0,
     batteryKwh: 0,
-    batteryKw: 0,              // loop impedance at the main panel from the grid operator (Ω); null = rules default
+    batteryKw: 0,
     installMethod: 'auto',       // reference method of the cables: auto (from the construction) | A1 | B1 | C
     bundled: 0,                  // groups bunched together near the panel; 0 = estimate from the routes
     construction: 'timber',      // see CONSTRUCTION
@@ -73,19 +75,18 @@ export function newProject(name = 'New project') {
   return { version: VERSION, name, settings: defaultSettings(), buildings: [newBuilding()], overrides: {} };
 }
 
-/** Fill missing fields (older files, hand-written JSON). */
-export function normalise(p) {
+/** Clean a project from outside (see sanitize.js) and fill missing fields (older files, hand-written JSON). */
+export function normalise(input) {
+  const p = sanitize(input, defaultSettings());
   p.version ??= VERSION;
   p.name ??= 'Project';
-  p.settings = { ...defaultSettings(), ...(p.settings || {}) };
-  p.overrides ??= {};
-  p.buildings ??= [newBuilding()];
+  p.settings = { ...defaultSettings(), ...p.settings };
+  if (!p.buildings?.length) p.buildings = [newBuilding()];
   for (const b of p.buildings) {
-    b.id ??= uid('b'); b.kind ??= 'main'; b.offset ??= { x: 0, y: 0 }; b.floors ??= [newFloor()];
+    b.id ??= uid('b'); b.kind ??= 'main'; if (!b.floors.length) b.floors = [newFloor()];
     for (const f of b.floors) {
-      for (const k of ['walls', 'openings', 'rooms', 'fixtures', 'points', 'panels']) f[k] ??= [];
       f.id ??= uid('f'); f.level ??= 0;
-      for (const k of ['walls', 'openings', 'rooms', 'fixtures', 'points', 'panels']) for (const o of f[k]) o.id ??= uid(k[0]);
+      for (const k of KINDS) for (const o of f[k]) o.id ??= uid(k[0]);
     }
   }
   return p;
@@ -100,7 +101,7 @@ export function* floorsOf(project) {
 
 export function findById(project, id) {
   for (const { building, floor } of floorsOf(project)) {
-    for (const k of ['walls', 'openings', 'rooms', 'fixtures', 'points', 'panels']) {
+    for (const k of KINDS) {
       const o = floor[k].find((x) => x.id === id);
       if (o) return { building, floor, kind: k, obj: o };
     }
@@ -110,7 +111,7 @@ export function findById(project, id) {
 
 export function removeById(project, id) {
   for (const { floor } of floorsOf(project)) {
-    for (const k of ['walls', 'openings', 'rooms', 'fixtures', 'points', 'panels']) {
+    for (const k of KINDS) {
       const i = floor[k].findIndex((x) => x.id === id);
       if (i >= 0) {
         floor[k].splice(i, 1);
