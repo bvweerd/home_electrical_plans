@@ -1,9 +1,10 @@
 // Editor state: the project, the current building/floor, selection, undo/redo, autosave and share links.
 // Changes go through commit() so that every edit can be undone and is saved.
-import { normalise, clone } from '../core/model.js';
+import { normalise, clone, findById } from '../core/model.js';
 
 const KEY = 'hep.project.v1';
 const MAX_HISTORY = 100;
+const MAX_SHARE = 20e6; // bytes of JSON in a share link: far above any house, below what stalls the browser
 
 export class Store {
   constructor() {
@@ -20,14 +21,21 @@ export class Store {
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit(what) { for (const fn of this.listeners) fn(what); }
 
-  load(project, { keepHistory = false } = {}) {
-    this.project = normalise(project);
+  /**
+   * Open a project. The plan that was open can be brought back with Undo. shared: from a link, so it is not saved
+   * over the user's own plan until they change something (the link stays in the address bar until then).
+   */
+  load(project, { shared = false } = {}) {
+    const next = normalise(project);
+    const before = this.project ? JSON.stringify(this.project) : null;
+    this.project = next;
     const b = this.project.buildings[0];
     this.buildingId = b.id;
     this.floorId = b.floors[0].id;
     this.selected.clear();
-    if (!keepHistory) { this.undoStack = []; this.redoStack = []; }
-    this.save();
+    this.undoStack = before ? [before] : [];
+    this.redoStack = [];
+    if (!shared) this.save();
     this.emit('load');
   }
 
@@ -82,15 +90,7 @@ export class Store {
     this.emit('undo');
   }
 
-  find(id) {
-    for (const b of this.project.buildings) for (const f of b.floors) {
-      for (const k of ['walls', 'openings', 'rooms', 'fixtures', 'points', 'panels']) {
-        const o = f[k].find((x) => x.id === id);
-        if (o) return { building: b, floor: f, kind: k, obj: o };
-      }
-    }
-    return null;
-  }
+  find(id) { return findById(this.project, id); }
 
   select(ids, add = false) {
     if (!add) this.selected.clear();
@@ -100,11 +100,19 @@ export class Store {
 
   save() {
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => {
-      try { localStorage.setItem(KEY, JSON.stringify(this.project)); } catch { /* quota: background image too large */
-        try { const p = clone(this.project); for (const b of p.buildings) for (const f of b.floors) if (f.background) f.background.src = null; localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* ignore */ }
-      }
-    }, 300);
+    this.saveTimer = setTimeout(() => this.saveNow(), 300);
+  }
+
+  /** Write a waiting change at once (also when the page is closed). */
+  flush() { if (this.saveTimer) this.saveNow(); }
+
+  saveNow() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    try { localStorage.setItem(KEY, JSON.stringify(this.project)); } catch { /* quota: background image too large */
+      try { const p = clone(this.project); for (const b of p.buildings) for (const f of b.floors) if (f.background) f.background.src = null; localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* ignore */ }
+    }
+    this.onSaved?.();
   }
 
   static restore() {
@@ -114,12 +122,21 @@ export class Store {
 
 // --- share links: deflate + base64url in the URL hash (backgrounds left out) -----------------------------
 
-const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
-async function pipe(bytes, stream) {
-  const out = new Response(new Blob([bytes]).stream().pipeThrough(stream));
-  return new Uint8Array(await out.arrayBuffer());
+/** Send bytes through a (de)compression stream; stops with an error above max bytes. */
+async function pipe(bytes, stream, max = Infinity) {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const parts = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel(); throw new Error('too large'); }
+    parts.push(value);
+  }
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
 export async function encodeShare(project) {
@@ -134,8 +151,6 @@ export async function encodeShare(project) {
 
 export async function decodeShare(s) {
   const z = unb64url(s);
-  const bytes = await pipe(z, new DecompressionStream('deflate-raw'));
+  const bytes = await pipe(z, new DecompressionStream('deflate-raw'), MAX_SHARE);
   return JSON.parse(new TextDecoder().decode(bytes));
 }
-
-export { b64url };

@@ -5,6 +5,8 @@ import { floorFromImage } from '../import/plan.js';
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
 const PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 const TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js';
+const TESSERACT_WORKER = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js';
+const TESSERACT_CORE = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/';
 const MAX_SIDE = 2400;
 
 /** File → canvas (images directly, PDFs: first page at ~200 dpi). */
@@ -34,17 +36,22 @@ export async function fileToCanvas(file, { page = 1 } = {}) {
   return c;
 }
 
-/** OCR words with their centre in pixels. Returns [] if Tesseract cannot be loaded. */
+/** OCR words with their centre in pixels. Returns [] when the text recognition cannot be loaded or fails (offline). */
 export async function ocrLabels(canvas, onProgress = () => {}) {
-  let T;
-  try { T = (await import(TESSERACT)).default; } catch { return []; }
-  const worker = await T.createWorker(['swe', 'eng'], 1, { logger: (m) => m.progress != null && onProgress(m.status, m.progress) });
+  let worker = null;
   try {
+    const { createWorker } = (await import(TESSERACT)).default;
+    worker = await createWorker(['swe', 'eng'], 1, {
+      workerPath: TESSERACT_WORKER, corePath: TESSERACT_CORE, logger: (m) => m.progress != null && onProgress(m.status, m.progress),
+    });
     const { data } = await worker.recognize(canvas);
     const words = (data.words ?? []).filter((w) => w.confidence > 55 && /\p{L}/u.test(w.text));
     return words.map((w) => ({ text: w.text, x: (w.bbox.x0 + w.bbox.x1) / 2, y: (w.bbox.y0 + w.bbox.y1) / 2 }));
+  } catch (e) {
+    console.warn('Text recognition failed; the import goes on without room names.', e);
+    return [];
   } finally {
-    await worker.terminate();
+    await worker?.terminate();
   }
 }
 

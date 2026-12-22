@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home electrical plans</title>
   <meta name="description" content="Plan a Swedish home electrical installation from a floor plan: points, groups, consumer unit, Ethernet and a priced shopping list.">
+  <!-- Only own scripts and the pinned import libraries run, also in the report windows (they inherit this policy).
+       The hash is the import map below; test/vendor.test.mjs checks it. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ds/xfGuIxXwF8qepgi4Esavv72uQ28EK/vomRqBt+do=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/ https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/; worker-src 'self' blob: https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'">
   <link rel="stylesheet" href="css/app.css">
   <script type="importmap">
   { "imports": { "js-yaml": "./vendor/js-yaml.mjs" } }

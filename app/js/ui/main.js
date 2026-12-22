@@ -1,5 +1,5 @@
 // Entry point of the editor: loads the rules and catalogue, restores the project and wires the UI.
-import yaml from 'js-yaml';
+import { load as parseYaml } from 'js-yaml';
 import { Store, encodeShare, decodeShare } from './store.js';
 import { Canvas } from './canvas.js';
 import { SidePanel } from './panels.js';
@@ -62,19 +62,27 @@ class App {
   async start() {
     const params = new URLSearchParams(location.search);
     const lang = chooseLanguage(params.get('lang'), localStorage.getItem('hep.lang'), navigator.languages ?? []);
-    const [rooms, placement, catalog, why, labour] = await Promise.all(['../rules/room_types.yaml', '../rules/placement.yaml', '../catalog/materials_se.yaml', '../rules/why.yaml', '../rules/labour.yaml'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => yaml.load(s))));
+    const [rooms, placement, catalog, why, labour] = await Promise.all(['../rules/room_types.yaml', '../rules/placement.yaml', '../catalog/materials_se.yaml', '../rules/why.yaml', '../rules/labour.yaml'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => parseYaml(s))));
     this.rules = { rooms, placement, catalog, why, labour };
     await this.setLanguage(lang);
     this.buildTools();
     this.bindTop();
     // project: share link → autosave → welcome dialog with the example behind it
-    let p = null;
+    window.addEventListener('pagehide', () => this.store.flush());
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith('#p=')) location.reload(); });
+    try { const own = Store.restore(); if (own) this.store.load(own); } catch { /* damaged autosave: start again */ }
     if (location.hash.startsWith('#p=')) {
-      try { p = await decodeShare(location.hash.slice(3)); this.toast(t('Plan loaded from the link.')); } catch { this.toast(t('The link could not be read.')); }
-      history.replaceState(null, '', location.pathname + location.search);
+      const clearHash = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+      try {
+        const shared = await decodeShare(location.hash.slice(3));
+        const own = !!this.store.project;
+        this.store.load(shared, { shared: true });
+        this.store.onSaved = clearHash;
+        if (own) this.toast(t('Plan loaded from the link. Your own plan is still saved; it is only replaced when you change this one.'), 7000);
+        else this.toast(t('Plan loaded from the link.'));
+      } catch { clearHash(); this.toast(t('The link could not be read.')); }
     }
-    p ??= Store.restore();
-    if (p) { this.store.load(p); this.canvas.fit(); }
+    if (this.store.project) this.canvas.fit();
     else {
       await this.loadExample();
       this.newDialog({ first: true });
@@ -271,7 +279,7 @@ class App {
   async runImport(file) {
     const prog = this.dialogs.progress(t('Importing the floor plan'));
     try {
-      const { floor, det, labels } = await importPlan(file, this.rules, { onProgress: prog });
+      const { floor, det } = await importPlan(file, this.rules, { onProgress: prog });
       this.dialogs.close();
       const named = floor.rooms.filter((r) => r.name).length;
       if (this.importFresh || !this.store.project) {
@@ -290,7 +298,6 @@ class App {
       this.canvas.fit();
       this.toast(t('{w} walls, {o} doors and windows, {r} rooms found ({n} named). Check the scale with the Scale tool, then the room types.', { w: det.walls.length, o: det.openings.length, r: floor.rooms.length, n: named }), 7000);
       this.side.show('props');
-      void labels;
     } catch (e) {
       this.dialogs.close();
       console.error(e);
@@ -388,13 +395,7 @@ class App {
 
   report() {
     if (!this.analysis) return;
-    const html = reportHTML(this.store.project, this.analysis, this.rules, { t });
-    const w = window.open('', '_blank');
-    if (!w) { this.download(`${this.fileName(this.store.project.name)}.html`, html, 'text/html'); return; }
-    // backgrounds are not in the report; relative URLs resolve against the app
-    w.document.open();
-    w.document.write(html.replace('<head>', `<head><base href="${location.href.replace(/[^/]*$/, '')}">`).replace('<body>', `<body><p class="noprint"><button onclick="print()">${t('Print / save as PDF')}</button></p>`));
-    w.document.close();
+    this.openPrintable(this.fileName(this.store.project.name), reportHTML(this.store.project, this.analysis, this.rules, { t }));
   }
 
   /** Wall elevations of a room in a new window (to print or take to site). */
@@ -402,10 +403,18 @@ class App {
     const fd = this.store.find(roomId);
     if (!fd || fd.kind !== 'rooms') return;
     const title = `${t(this.store.project.name)} · ${t(fd.floor.name)} · ${fd.obj.name ?? t(fd.obj.type ?? '')}`;
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${REPORT_CSS}</style></head><body><p class="noprint"><button onclick="print()">${t('Print / save as PDF')}</button></p><h2>${escapeHtml(t('Wall elevations'))}</h2>${elevationsSvg(this.store.project, fd.floor, fd.obj, this.rules, { t, title })}</body></html>`;
+    this.openPrintable(this.fileName(title), `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${REPORT_CSS}</style></head><body><h2>${escapeHtml(t('Wall elevations'))}</h2>${elevationsSvg(this.store.project, fd.floor, fd.obj, this.rules, { t, title })}</body></html>`);
+  }
+
+  /** Show an HTML document in a new window with a print button; a download when the browser blocks the window. */
+  openPrintable(name, html) {
     const w = window.open('', '_blank');
-    if (!w) { this.download(`${title}.html`, html, 'text/html'); return; }
-    w.document.open(); w.document.write(html); w.document.close();
+    if (!w) { this.download(`${name}.html`, html, 'text/html'); return; }
+    // relative URLs resolve against the app; the button is wired from here because the policy blocks inline handlers
+    w.document.open();
+    w.document.write(html.replace('<head>', `<head><base href="${location.href.replace(/[^/]*$/, '')}">`).replace('<body>', `<body><p class="noprint"><button id="print">${t('Print / save as PDF')}</button></p>`));
+    w.document.close();
+    w.document.getElementById('print').onclick = () => w.print();
   }
 
   /** Show one group's conduit route on the plan (the others faded), with lengths; null shows all. */
