@@ -14,7 +14,7 @@
     "detect": "node tools/detect-check.mjs"
   },
   "devDependencies": {
-    "js-yaml": "4.1.0",
+    "js-yaml": "4.3.2",
     "playwright": "1.66.1",
     "pngjs": "7.0.0"
   },
