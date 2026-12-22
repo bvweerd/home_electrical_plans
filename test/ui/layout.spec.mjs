@@ -11,6 +11,7 @@ async function check(page, what) {
 
 for (const [lang, scheme] of [['en', 'light'], ['en', 'dark'], ['sv', 'light'], ['nl', 'light']]) {
   test(`screens in ${lang}, ${scheme}`, async ({ page }) => {
+    test.setTimeout(90_000); // axe on nine screens
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(`?lang=${lang}`);
     await expect(page.locator('dialog')).toBeVisible();
