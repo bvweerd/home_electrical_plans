@@ -5,6 +5,7 @@ import { dist, centroid, closestOnSegment, sub, dot, pointInPoly } from '../core
 import { roomAt } from '../import/rooms.js';
 import { guessRoomType } from '../suggest/index.js';
 import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin, jointAt, moveJoint, moveWall, followWalls, snapFloor, restoreFloor } from './edit.js';
+import { positionOf, nameOf, nudge, roundPosition, resizeOpening, resizeFixture, sidesOf, objectsByRoom } from './position.js';
 import { t } from './i18n.js';
 import { explain } from '../core/why.js';
 import { floorsOf } from '../core/model.js';
@@ -83,8 +84,8 @@ export class Canvas {
     const scene = renderFloor(store.project, b, f, { analysis: an, layers: this.layers, selected: store.selected, t, focus: this.app.focusRun ?? null, progress: this.mode === 'site' });
     const v = this.view;
     let overlay = '';
-    // a selected wall: its corner handles and the lengths of it and the walls against it; a selected door or
-    // window: its distances to the wall ends
+    // one selected object: its distances to the corners and its handles. A wall: its corner handles and the
+    // lengths of it and the walls against it
     if (store.selected.size === 1) {
       const id = [...store.selected][0];
       const w = f.walls.find((x) => x.id === id);
@@ -93,13 +94,8 @@ export class Canvas {
         for (const o of [w, ...near]) overlay += this.dim(o.a, o.b, o.thickness / 2 * v.k + 12, o === w);
         if (this.mode === 'plan') overlay += ['a', 'b'].map((k) => `<circle class="handle" data-handle="${k}" data-wall="${w.id}" cx="${w[k].x}" cy="${w[k].y}" r="${7 / v.k}" stroke-width="${2 / v.k}"/><text class="handle-label" x="${w[k].x + 9 / v.k}" y="${w[k].y - 9 / v.k}" font-size="${11 / v.k}" stroke-width="${3 / v.k}">${k.toUpperCase()}</text>`).join('');
       }
-      const o = f.openings.find((x) => x.id === id);
-      const ow = o && f.walls.find((x) => x.id === o.wallId);
-      if (ow) {
-        const L = dist(ow.a, ow.b), at = (s) => ({ x: ow.a.x + (ow.b.x - ow.a.x) * s / L, y: ow.a.y + (ow.b.y - ow.a.y) * s / L });
-        const off = ow.thickness / 2 * v.k + 12;
-        overlay += this.dim(ow.a, at(o.t - o.width / 2), off) + this.dim(at(o.t - o.width / 2), at(o.t + o.width / 2), off, true) + this.dim(at(o.t + o.width / 2), ow.b, off);
-      }
+      const fd = !w && store.find(id);
+      if (fd?.floor === f && MODES[this.mode].drag.includes(fd.kind)) overlay += this.positionOverlay(f, fd.kind, fd.obj);
     }
     if (this.draft?.pts?.length) {
       const pts = [...this.draft.pts, this.draft.cursor].filter(Boolean);
@@ -123,15 +119,40 @@ export class Canvas {
     this.svg.innerHTML = `<style>${DRAWING_CSS}</style><g transform="scale(${v.k}) translate(${-v.x} ${-v.y})">${grid}<g id="scene">${scene}</g><g id="overlay">${overlay}</g></g>${this.rulersSvg()}`;
   }
 
+  /** The distances of an object to the corners (the nearest one bold), and handles to change its size. */
+  positionOverlay(f, kind, o) {
+    const k = this.view.k, ow = kind === 'openings' ? f.walls.find((x) => x.id === o.wallId) : null;
+    let s = '';
+    for (const x of positionOf(f, kind, o)) {
+      const at = (d) => ({ x: x.from.x + x.dir.x * d, y: x.from.y + x.dir.y * d });
+      // beside the wall, on the side away from the room; free in a room: through the object
+      const out = x.normal ? (x.normal.x * -x.dir.y + x.normal.y * x.dir.x > 0 ? -1 : 1) * ((ow ? ow.thickness / 2 : 0.12) * k + 12) : 0;
+      s += this.dim(at(0), at(x.a), out, x.near === 'a') + this.dim(at(x.len - x.b), at(x.len), out, x.near === 'b');
+      if (ow) s += this.dim(at(x.a), at(x.len - x.b), out);
+    }
+    const handle = (side, q) => `<g class="handle size" data-size="${side}" data-of="${o.id}"><circle class="hit" cx="${q.x}" cy="${q.y}" r="${13 / k}"/><circle cx="${q.x}" cy="${q.y}" r="${6 / k}" stroke-width="${2 / k}"/></g>`;
+    // only when the object is large enough on the screen to be dragged between its handles
+    if (ow && o.width * k > 44) {
+      const L = dist(ow.a, ow.b), at = (d) => ({ x: ow.a.x + (ow.b.x - ow.a.x) * d / L, y: ow.a.y + (ow.b.y - ow.a.y) * d / L });
+      s += handle('a', at(o.t - o.width / 2)) + handle('b', at(o.t + o.width / 2));
+    }
+    if (kind === 'fixtures') {
+      const q = sidesOf(o);
+      if ((q.right.x - q.left.x) * k > 44) s += handle('left', q.left) + handle('right', q.right);
+      if ((q.bottom.y - q.top.y) * k > 44) s += handle('top', q.top) + handle('bottom', q.bottom);
+    }
+    return s;
+  }
+
   /** A dimension line from a to b, offset px to the left of a→b (screen px), with its length in metres. */
   dim(a, b, px, strong = false) {
     const k = this.view.k, L = dist(a, b);
-    if (L * k < 18) return '';
-    const n = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, o = px / k;
+    if (L < 0.005 || (!strong && L * k < 18)) return '';
+    const n = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }, o = px / k, side = px < 0 ? -1 : 1;
     const A = { x: a.x + n.x * o, y: a.y + n.y * o }, B = { x: b.x + n.x * o, y: b.y + n.y * o };
     let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
     if (ang > 90 || ang <= -90) ang += 180;
-    const m = { x: (A.x + B.x) / 2 + n.x * 7 / k, y: (A.y + B.y) / 2 + n.y * 7 / k };
+    const m = { x: (A.x + B.x) / 2 + n.x * 7 * side / k, y: (A.y + B.y) / 2 + n.y * 7 * side / k };
     const tick = (P) => `<line x1="${P.x - n.x * 4 / k}" y1="${P.y - n.y * 4 / k}" x2="${P.x + n.x * 4 / k}" y2="${P.y + n.y * 4 / k}"/>`;
     return `<g class="dim${strong ? ' strong' : ''}" stroke-width="${1 / k}"><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>${tick(A)}${tick(B)}`
       + `<text x="${m.x}" y="${m.y}" font-size="${11 / k}" text-anchor="middle" dominant-baseline="central" stroke-width="${3 / k}" transform="rotate(${ang} ${m.x} ${m.y})">${L.toFixed(2)}</text></g>`;
@@ -207,6 +228,8 @@ export class Canvas {
     s.addEventListener('pointerleave', () => { this.card(null); this.rulerCursor(null); });
     s.addEventListener('pointercancel', (e) => this.up(e));
     s.addEventListener('pointerup', (e) => this.up(e));
+    s.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow')) this.endNudge(); });
+    s.addEventListener('blur', () => this.endNudge());
     s.addEventListener('dblclick', (e) => this.dbl(e));
     s.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', (e) => this.key(e));
@@ -214,7 +237,8 @@ export class Canvas {
   }
 
   targetOf(e) {
-    const el = e.target.closest?.('[data-id],[data-handle]');
+    const el = e.target.closest?.('[data-id],[data-handle],[data-size]');
+    if (el?.dataset.size) return { size: el.dataset.size, id: el.dataset.of, ...this.store.find(el.dataset.of) };
     if (el?.dataset.handle) return { handle: el.dataset.handle, wallId: el.dataset.wall };
     // symbols and walls are thin lines: what is near the cursor wins over what lies under it (a room), so you
     // do not have to hit the line exactly. Only what the mode works on can be picked.
@@ -273,6 +297,7 @@ export class Canvas {
   }
 
   down(e) {
+    this.endNudge();
     if (this.cardEl) this.cardEl.hidden = true;
     this.svg.focus();
     const p = this.toWorld(e);
@@ -287,6 +312,12 @@ export class Canvas {
     const tool = this.tool;
     if (tool === 'select') {
       const tg = this.targetOf(e);
+      if (tg?.size) {
+        st.beginGesture();
+        this.drag = { size: tg.size, kind: tg.kind, obj: tg.obj };
+        this.svg.setPointerCapture(e.pointerId);
+        return;
+      }
       if (tg?.handle) {
         // a corner: every wall end there moves along
         const w = f.walls.find((x) => x.id === tg.wallId);
@@ -561,6 +592,12 @@ export class Canvas {
       this.render();
       return;
     }
+    if (this.drag?.size) {
+      const d = this.drag;
+      if (d.kind === 'openings') resizeOpening(st.floor, d.obj, d.size, p); else resizeFixture(d.obj, d.size, p);
+      this.redrawObject();
+      return;
+    }
     if (this.drag?.joint) {
       const f = st.floor, d = this.drag, mine = new Set(d.joint.map((j) => j.wall));
       restoreFloor(f, d.snap);
@@ -595,8 +632,9 @@ export class Canvas {
         if (!fd || fd.floor !== st.floor) continue;
         const pos = id === this.drag.primary ? p : { x: fd.obj.x + delta.x, y: fd.obj.y + delta.y };
         moveObject(fd.floor, fd.kind, fd.obj, pos, delta);
+        if (st.selected.size === 1) roundPosition(fd.floor, fd.kind, fd.obj);
       }
-      this.render();
+      this.redrawObject();
       return;
     }
     if (this.draft?.rect) { this.draft.rect.c = snapDraw(st.floor, p); this.render(); return; }
@@ -685,7 +723,7 @@ export class Canvas {
     if (this.drag?.pan) this.svg.classList.remove('panning');
     if (this.drag?.pan && this.drag.room && Math.hypot(e.clientX - this.drag.sx, e.clientY - this.drag.sy) < 6) st.select(this.drag.room);
     if (this.drag?.route) { const d = this.drag; this.drag = null; this.routeUp(d); this.render(); return; }
-    if (this.drag?.move || this.drag?.joint || this.drag?.wall) st.endGesture();
+    if (this.drag?.move || this.drag?.joint || this.drag?.wall || this.drag?.size) st.endGesture();
     if (this.drag?.move && !this.drag.moved && this.drag.cycle) st.select(this.drag.cycle);
     if (this.draft?.rect) {
       const { a, c } = this.draft.rect;
@@ -700,6 +738,80 @@ export class Canvas {
     this.drag = null;
   }
 
+  /** While an object moves: the drawing and the numbers in the side panel. */
+  redrawObject() {
+    this.render();
+    if (this.app.side.tab === 'props') this.app.side.render();
+  }
+
+  /** The objects that can be picked in this mode, in the order of the list in the side panel. */
+  objects() {
+    const f = this.store.floor, kinds = MODES[this.mode].pick.filter((k) => k !== 'rooms' && k !== 'walls');
+    const list = objectsByRoom(f, kinds).flatMap((g) => g.items.map((i) => i.obj.id));
+    return this.mode === 'plan' ? [...list, ...f.walls.map((w) => w.id), ...f.rooms.map((r) => r.id)] : list;
+  }
+
+  /** Bring an object into view when it is outside the drawing area. */
+  reveal(id) {
+    const fd = this.store.find(id);
+    if (!fd) return;
+    const o = fd.obj, w = fd.floor.walls.find((x) => x.id === o.wallId);
+    const p = o.poly ? centroid(o.poly) : fd.kind === 'walls' ? { x: (o.a.x + o.b.x) / 2, y: (o.a.y + o.b.y) / 2 } : fd.kind === 'openings' ? positionOf(fd.floor, 'openings', o)[0]?.from ?? w.a : o;
+    const v = this.view, r = this.svg.getBoundingClientRect(), x = (p.x - v.x) * v.k, y = (p.y - v.y) * v.k;
+    if (x > 40 && x < r.width - 40 && y > 40 && y < r.height - 40) return;
+    v.x = p.x - r.width / 2 / v.k; v.y = p.y - r.height / 2 / v.k;
+    this.render();
+  }
+
+  /** Say the selected object and its place to a screen reader. */
+  say() {
+    const st = this.store, fd = st.selected.size === 1 ? st.find([...st.selected][0]) : null;
+    if (!fd) return;
+    const n = nameOf(fd.floor, fd.kind, fd.obj, t);
+    const near = positionOf(fd.floor, fd.kind, fd.obj).map((x) => `${this.app.side.fromLabel(x, x.near)} ${x[x.near].toFixed(2)}`);
+    document.getElementById('say').textContent = [n.what, n.where, ...near].filter(Boolean).join(', ');
+  }
+
+  /**
+   * Keys that work while the drawing has the focus: Page Down/Up picks the next or previous object, the arrows
+   * move it (1 cm, with Shift 10 cm) or, with nothing selected, the view; Enter goes to its fields.
+   */
+  drawingKey(e) {
+    const st = this.store, step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (e.key === 'PageDown' || e.key === 'PageUp') {
+      const list = this.objects(), i = list.indexOf([...st.selected].at(-1)), d = e.key === 'PageDown' ? 1 : -1;
+      if (!list.length) return true;
+      const id = list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length];
+      st.select(id);
+      this.reveal(id);
+      this.say();
+      return true;
+    }
+    if (e.key === 'Enter' && this.tool === 'select' && st.selected.size) { this.app.side.show('props'); this.app.side.focusFirst(); return true; }
+    if (!step || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (!st.selected.size) {
+      this.view.x += step[0] * 60 / this.view.k; this.view.y += step[1] * 60 / this.view.k;
+      this.render();
+      return true;
+    }
+    if (!this.nudging) { this.nudging = true; st.beginGesture(); }
+    const m = e.shiftKey ? 0.1 : 0.01;
+    for (const id of st.selected) {
+      const fd = st.find(id);
+      if (fd?.floor === st.floor && MODES[this.mode].drag.includes(fd.kind)) nudge(fd.floor, fd.kind, fd.obj, { x: step[0] * m, y: step[1] * m });
+    }
+    this.redrawObject();
+    return true;
+  }
+
+  /** The arrow keys were released: one step in the undo list. */
+  endNudge() {
+    if (!this.nudging) return;
+    this.nudging = false;
+    this.store.endGesture();
+    this.say();
+  }
+
   dbl(e) {
     if (this.tool === 'wall') { this.draft = null; this.render(); }
   }
@@ -707,6 +819,8 @@ export class Canvas {
   key(e) {
     if (e.target.closest('input, textarea, select, dialog')) return;
     const st = this.store;
+    if (e.target === this.svg && this.drawingKey(e)) { e.preventDefault(); return; }
+    this.endNudge();
     if (e.key === ' ') { this.space = e.type === 'keydown'; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); st.redo(); return; }

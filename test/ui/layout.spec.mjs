@@ -49,3 +49,10 @@ test('drawing and side panel are both on the screen', async ({ page }) => {
     expect(box.height, name).toBeGreaterThan(200);
   }
 });
+
+test('page styles do not reach the drawing: its texts keep their size', async ({ page }) => {
+  await openExample(page);
+  const wrong = await page.evaluate(() => [...document.querySelectorAll('#canvas text[font-size]')]
+    .filter((x) => Math.abs(parseFloat(getComputedStyle(x).fontSize) - parseFloat(x.getAttribute('font-size'))) > 1e-3).map((x) => x.outerHTML));
+  expect(wrong).toEqual([]);
+});

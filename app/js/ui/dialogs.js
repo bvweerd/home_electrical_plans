@@ -1,7 +1,7 @@
 // Dialogs: new project (templates, example, import), settings, buildings and floors, number prompt, progress.
 import { CONSTRUCTION, WIRING, newProject, newFloor, uid } from '../core/model.js';
 import { generateHouse, rectBuilding } from '../import/generate.js';
-import { t, linkLabels } from './i18n.js';
+import { t, linkLabels, infoButton } from './i18n.js';
 import { STATUS, nextRevision } from '../output/documents.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -9,6 +9,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 export class Dialogs {
   constructor(dlg, form, app) {
     Object.assign(this, { dlg, form, app });
+    // a wrong value in a closed part: open it, or the browser cannot show what is wrong
+    form.addEventListener('invalid', (e) => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
   }
 
   open(html, onSubmit, { onOpen } = {}) {
@@ -45,6 +47,7 @@ export class Dialogs {
       ['Drag', 'Move the selection. Wall points snap to the nearest wall.'],
       ['Drag a wall', 'Floor plan: move it sideways; walls against it, rooms and points on it follow. Drag a corner handle to reshape. Doors and windows slide along their wall.'],
       ['Drag from the toolbar', 'Place a new point, furniture or panel where you drop it.'],
+      ['Drag a round handle', 'Change the width of a door or window, or the size of furniture.'],
       ['Shift + click', 'Add to or remove from the selection.'],
       ['Ctrl/⌘ + click', 'Link or unlink a switch and a light: select one, then Ctrl/⌘ + click the other.'],
       ['Alt + drag', 'Floor plan: move a room outline on its own.'],
@@ -54,6 +57,9 @@ export class Dialogs {
       ['R', 'Rotate furniture 90°.'],
       ['Ctrl/⌘ + Z / Y', 'Undo / redo.'],
       ['F · + · −', 'Fit the drawing · zoom in · zoom out. Scroll to zoom, drag the background or hold Space to pan.'],
+      ['Page Down / Up', 'On the drawing: select the next or previous object.'],
+      ['Arrow keys', 'On the drawing: move the selected object 1 cm, with Shift 10 cm. With nothing selected they move the view.'],
+      ['Enter · Esc', 'From the drawing to the fields of the selected object, and back.'],
       ['Esc', 'Back to Select.'],
     ];
     const html = `<h2>${esc(t('Help'))}</h2>
@@ -99,49 +105,55 @@ export class Dialogs {
 
   async settings(project) {
     const s = project.settings;
-    const sel = (name, map, cur) => `<select name="${name}">${Object.entries(map).map(([k, v]) => `<option value="${k}"${String(cur) === k ? ' selected' : ''}>${esc(t(v.label ?? v))}</option>`).join('')}</select>`;
+    const sel = (name, map, cur) => `<select name="${name}">${Object.entries(map).map(([k, v]) => `<option value="${k}"${String(cur) === k ? ' selected' : ''}>${esc(v.text ?? t(v.label ?? v))}</option>`).join('')}</select>`;
     const chk = (name, v) => `<input type="checkbox" name="${name}"${v ? ' checked' : ''}>`;
     const stores = Object.entries(this.app.rules.catalog.stores);
-    const html = `<h2>${esc(t('Settings'))}</h2>
-<fieldset><legend>${esc(t('House and supply'))}</legend>
-<div class="field"><label>${esc(t('Construction'))}</label>${sel('construction', CONSTRUCTION, s.construction)}</div>
-<div class="field"><label>${esc(t('Wiring method'))}</label>${sel('wiring', WIRING, s.wiring)}</div>
-<div class="field"><label>${esc(t('Ceiling height (m)'))}</label><input name="ceilingHeight" type="number" step="0.05" value="${s.ceilingHeight}"></div>
-<div class="field"><label>${esc(t('Main fuse (A)'))}</label>${sel('mainFuse', { 16: '16 A', 20: '20 A', 25: '25 A', 35: '35 A', 50: '50 A', 63: '63 A' }, s.mainFuse)}</div>
-<div class="field"><label>${esc(t('Phases'))}</label>${sel('phases', { 3: '3 (400 V)', 1: '1 (230 V)' }, s.phases)}</div>
-<div class="field"><label>${esc(t('Earthing system'))}</label>${sel('earthing', { 'TN-C-S': 'TN-C-S', 'TN-S': 'TN-S', TT: 'TT' }, s.earthing)}</div>
-</fieldset>
-<fieldset><legend>${esc(t('Dimensioning (for the electrician)'))}</legend>
-<div class="field"><label>${esc(t('Loop impedance at the meter, Zs (Ω)'))}</label><input name="zsSupply" type="number" step="0.01" min="0" placeholder="${esc(t('ask the grid operator'))}" value="${s.zsSupply ?? ''}"></div>
-<div class="field"><label>${esc(t('Installation method of the cables'))}</label>${sel('installMethod', { auto: 'From the construction', A1: 'A1: conduit in an insulated wall', B1: 'B1: conduit in or on a wall', C: 'C: cable clipped on a wall' }, s.installMethod ?? 'auto')}</div>
-<div class="field"><label>${esc(t('Groups bunched together near the panel'))}</label><input name="bundled" type="number" step="1" min="0" placeholder="${esc(t('0 = estimate'))}" value="${s.bundled || ''}"></div>
-</fieldset>
-<fieldset><legend>${esc(t('Solar PV and battery'))}</legend>
-<div class="field"><label>${esc(t('Solar PV inverter (kW)'))}</label><input name="pvKw" type="number" step="0.1" min="0" placeholder="${esc(t('none'))}" value="${s.pvKw || ''}"></div>
-<div class="field"><label>${esc(t('Home battery capacity (kWh)'))}</label><input name="batteryKwh" type="number" step="0.1" min="0" placeholder="${esc(t('none'))}" value="${s.batteryKwh || ''}"></div>
-<div class="field"><label>${esc(t('Home battery power (kW)'))}</label><input name="batteryKw" type="number" step="0.1" min="0" placeholder="${esc(t('none'))}" value="${s.batteryKw || ''}"></div>
-</fieldset>
-<fieldset><legend>${esc(t('Choices'))}</legend>
-<div class="field"><label>${esc(t('RCD strategy'))}</label>${sel('rcdStrategy', { grouped: 'Grouped RCDs (at least 2)', rcbo: 'RCBO per group' }, s.rcdStrategy)}</div>
-<div class="field"><label>${esc(t('Window outlets'))}</label>${sel('windowControl', { switch: 'Switch at the entrance', timer: 'Timer in the consumer unit', smart: 'Smart relay', none: 'Not switched' }, s.windowControl)}</div>
-<div class="field"><label>${esc(t('Outlet below the switch'))}</label>${sel('outletBelowSwitch', { none: 'Nowhere', kitchen_hall: 'Kitchen, hall and entrance', all: 'In every dry room' }, s.outletBelowSwitch)}</div>
-<div class="field"><label>${esc(t('Wired smoke alarms (230 V)'))}</label>${chk('smokeWired', s.smokeWired)}</div>
-<div class="field"><label>${esc(t('Ethernet (data outlets)'))}</label>${chk('data', s.data)}</div>
-<div class="field"><label>${esc(t('Wi-Fi access points (PoE)'))}</label>${chk('accessPoints', s.accessPoints)}</div>
-<div class="field"><label>${esc(t('EV charger'))}</label>${chk('ev', s.ev)}</div>
-<div class="field"><label>${esc(t('EV load balancing'))}</label>${chk('evLoadBalancing', s.evLoadBalancing)}</div>
-<div class="field"><label>${esc(t('Heat pump outdoor unit'))}</label>${sel('heatPump', { air_air: 'Air-to-air heat pump / air conditioner', air_water: 'Air-to-water heat pump', none: 'None' }, s.heatPump ?? 'none')}</div>
-</fieldset>
-<fieldset><legend>${esc(t('Drawings'))}</legend>
-<div class="field"><label>${esc(t('Status'))}</label>${sel('drawingStatus', STATUS, project.drawingStatus ?? 'planning')}</div>
-<div class="field"><label>${esc(t('New revision'))} ${esc(nextRevision(project))}</label><input name="revisionNote" placeholder="${esc(t('what changed (empty: no new revision)'))}"></div>
-${(project.revisions ?? []).length ? `<p class="muted">${(project.revisions ?? []).map((r) => `${esc(r.rev)} ${esc(r.date)}: ${esc(r.note)}`).join('<br>')}</p>` : ''}
-</fieldset>
-<fieldset><legend>${esc(t('Stores in the shopping list'))}</legend>
-${stores.map(([k, v]) => `<label style="margin-right:12px"><input type="checkbox" name="store_${k}"${s.stores.includes(k) ? ' checked' : ''}> ${esc(v.name)}</label>`).join('')}
-</fieldset>
-<p class="muted">${esc(t('Changes apply to the next suggestion run (press Suggest); your own edits are kept.'))}</p>
-<div class="buttons"><button class="btn" value="cancel" formnovalidate>${esc(t('Cancel'))}</button><button class="btn primary" value="ok">${esc(t('Save'))}</button></div>`;
+    const field = (label, control, info = '') => `<div class="field"><span class="fieldname"><label>${esc(t(label))}</label>${info ? infoButton(info) : ''}</span>${control}</div>`;
+    const number = (name, v, step, placeholder) => `<input name="${name}" type="number" step="${step}" min="0" placeholder="${esc(placeholder)}" value="${v || ''}">`;
+    const step = (title, html) => `<fieldset><legend>${esc(title)}</legend>${html}</fieldset>`;
+    // what is set in the closed part, so that nothing important hides there
+    const more = (html, now) => `<details class="more"><summary>${esc(t('More options'))} <span class="muted">${esc(now.filter(Boolean).join(' · '))}</span></summary>${html}</details>`;
+    const yes = (v) => (v ? t('yes') : t('no'));
+    const methods = { A1: 'A1: conduit in an insulated wall', B1: 'B1: conduit in or on a wall', C: 'C: cable clipped on a wall' };
+    const auto = this.app.rules.placement.protection.method[s.construction] ?? 'B1';
+    const strategy = { grouped: 'Grouped RCDs (at least 2)', rcbo: 'RCBO per group' };
+    const below = { none: 'Nowhere', kitchen_hall: 'Kitchen, hall and entrance', all: 'In every dry room' };
+    const html = `<h2>${esc(t('Settings'))}</h2>`
+      + step(t('1. House and supply'),
+        field('Construction', sel('construction', CONSTRUCTION, s.construction), t('Decides where conduits can run, how much the cables can carry and which boxes are on the shopping list.'))
+        + field('Main fuse (A)', sel('mainFuse', { 16: '16 A', 20: '20 A', 25: '25 A', 35: '35 A', 50: '50 A', 63: '63 A' }, s.mainFuse), t('On the grid contract or on the fuses at the meter.'))
+        + field('Phases', sel('phases', { 3: '3 (400 V)', 1: '1 (230 V)' }, s.phases))
+        + more(field('Wiring method', sel('wiring', WIRING, s.wiring))
+          + field('Ceiling height (m)', `<input name="ceilingHeight" type="number" step="0.05" min="1.8" max="6" required value="${s.ceilingHeight}">`)
+          + field('Earthing system', sel('earthing', { 'TN-C-S': 'TN-C-S', 'TN-S': 'TN-S', TT: 'TT' }, s.earthing), t('TN-C-S is usual in Swedish houses. The grid operator knows which one you have; with TT the house has its own earth electrode.')),
+        [t(WIRING[s.wiring]?.label ?? WIRING[s.wiring]), `${s.ceilingHeight} m`, s.earthing]))
+      + step(t('2. What you want in the house'),
+        field('EV charger', chk('ev', s.ev))
+        + field('Heat pump outdoor unit', sel('heatPump', { air_air: 'Air-to-air heat pump / air conditioner', air_water: 'Air-to-water heat pump', none: 'None' }, s.heatPump ?? 'none'))
+        + field('Ethernet (data outlets)', chk('data', s.data))
+        + field('Wi-Fi access points (PoE)', chk('accessPoints', s.accessPoints))
+        + field('Window outlets', sel('windowControl', { switch: 'Switch at the entrance', timer: 'Timer in the consumer unit', smart: 'Smart relay', none: 'Not switched' }, s.windowControl), t('Outlets at the windows for lamps, switched together.'))
+        + more(field('EV load balancing', chk('evLoadBalancing', s.evLoadBalancing), t('The charger lowers its power when the house uses much, so the main fuse does not blow.'))
+          + field('Wired smoke alarms (230 V)', chk('smokeWired', s.smokeWired))
+          + field('Outlet below the switch', sel('outletBelowSwitch', below, s.outletBelowSwitch)),
+        [`${t('EV load balancing')}: ${yes(s.evLoadBalancing)}`, `${t('Wired smoke alarms (230 V)')}: ${yes(s.smokeWired)}`, `${t('Outlet below the switch')}: ${t(below[s.outletBelowSwitch])}`]))
+      + step(t('3. Solar PV and battery'),
+        field('Solar PV inverter (kW)', number('pvKw', s.pvKw, 0.1, t('none')))
+        + field('Home battery capacity (kWh)', number('batteryKwh', s.batteryKwh, 0.1, t('none')))
+        + field('Home battery power (kW)', number('batteryKw', s.batteryKw, 0.1, t('none'))))
+      + step(t('4. For the electrician'),
+        field('RCD strategy', sel('rcdStrategy', strategy, s.rcdStrategy), t('With an RCBO per group a fault switches off only that group. Grouped RCDs cost less.'))
+        + field('Loop impedance at the meter, Zs (Ω)', number('zsSupply', s.zsSupply, 0.01, t('ask the grid operator')), t('Needed to check that the breakers switch off fast enough. Without it the checks use an assumed value.'))
+        + more(field('Installation method of the cables', sel('installMethod', { auto: { text: `${t('automatic')} (${methods[auto] ? t(methods[auto]) : auto})` }, ...methods }, s.installMethod ?? 'auto'))
+          + field('Groups bunched together near the panel', number('bundled', s.bundled, 1, t('0 = estimate'))),
+        [`${t('Installation method of the cables')}: ${s.installMethod && s.installMethod !== 'auto' ? s.installMethod : `${t('automatic')} (${auto})`}`, s.bundled ? `${t('Groups bunched together near the panel')}: ${s.bundled}` : '']))
+      + step(t('5. Drawings and shopping list'),
+        field('Status', sel('drawingStatus', STATUS, project.drawingStatus ?? 'planning'))
+        + `<div class="field"><label>${esc(t('New revision'))} ${esc(nextRevision(project))}</label><input name="revisionNote" placeholder="${esc(t('what changed (empty: no new revision)'))}"></div>`
+        + ((project.revisions ?? []).length ? `<p class="muted">${project.revisions.map((r) => `${esc(r.rev)} ${esc(r.date)}: ${esc(r.note)}`).join('<br>')}</p>` : '')
+        + `<div class="field" role="group" aria-label="${esc(t('Stores in the shopping list'))}"><span class="fieldname">${esc(t('Stores in the shopping list'))}</span><span>${stores.map(([k, v]) => `<label class="tick"><input type="checkbox" name="store_${k}"${s.stores.includes(k) ? ' checked' : ''}> ${esc(v.name)}</label>`).join('')}</span></div>`)
+      + `<p class="muted">${esc(t('Changes apply to the next suggestion run (press Suggest); your own edits are kept.'))}</p>
+<div class="buttons sticky"><button class="btn" value="cancel" formnovalidate>${esc(t('Cancel'))}</button><button class="btn primary" value="ok">${esc(t('Save'))}</button></div>`;
     return this.open(html, (fd) => {
       const out = {};
       for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch', 'heatPump', 'earthing', 'installMethod']) out[k] = fd.get(k);
