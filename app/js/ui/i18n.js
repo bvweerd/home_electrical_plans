@@ -67,3 +67,6 @@ export function linkLabels(root) {
     if (label && control && !label.contains(control)) { control.id ||= `f${++fields}`; label.htmlFor = control.id; }
   }
 }
+
+/** A button that shows an explanation below the field. */
+export const infoButton = (text) => `<details class="info"><summary aria-label="${t('Explanation')}" title="${t('Explanation')}">?</summary><p>${text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</p></details>`;
