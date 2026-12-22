@@ -35,6 +35,7 @@ for (const f of files) {
 for (const m of fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8').matchAll(/data-t(?:-title)?[^>]*?>([^<]+)</g)) add(m[1].trim());
 for (const m of fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8').matchAll(/data-t-title title="([^"]+)"/g)) add(m[1]);
 for (const m of fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8').matchAll(/title="([^"]+)" data-t/g)) add(m[1]);
+for (const m of fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8').matchAll(/data-t-title aria-label="([^"]+)"/g)) add(m[1]);
 for (const map of [POINT_TYPES, FIXTURE_TYPES, APPLIANCES, CONSTRUCTION]) for (const v of Object.values(map)) add(v.label);
 for (const v of [...Object.values(ROOM_TYPES), ...Object.values(WIRING)]) add(v);
 for (const [, l] of LEGEND) add(l);

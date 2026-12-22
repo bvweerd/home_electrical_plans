@@ -54,6 +54,7 @@ class App {
     this.dialogs = new Dialogs($('dlg'), $('dlgForm'), this);
     this.canvas = new Canvas($('canvas'), this.store, this);
     window.__canvas = this.canvas;
+    this.canvas.layers = new Set(MODE_INFO[this.canvas.mode].layers);
     this.side = new SidePanel($('tabbody'), $('tabs'), this.store, this);
     this.canvas.svg.classList.add(`mode-${this.canvas.mode}`);
     this.store.on((what) => this.changed(what));
@@ -98,6 +99,7 @@ class App {
     translateDom();
     const sel = $('lang');
     sel.innerHTML = Object.entries(LANGUAGES).map(([k, v]) => `<option value="${k}"${k === code ? ' selected' : ''}>${v}</option>`).join('');
+    document.title = t('Home electrical plans');
     if (this.store.project) { this.buildTools(); this.recompute(); }
   }
 
@@ -165,7 +167,7 @@ class App {
   /** The mode switch above the drawing: Floor plan · Points · Routes (keys 1, 2, 3). */
   modeBar() {
     const el = $('modes');
-    el.innerHTML = Object.entries(MODE_INFO).map(([k, m], i) => `<button role="tab" data-mode="${k}" class="${k === this.canvas.mode ? 'on' : ''}" aria-selected="${k === this.canvas.mode}" title="${t(m.label)} (${i + 1})"><kbd>${i + 1}</kbd>${t(m.label)}</button>`).join('');
+    el.innerHTML = Object.entries(MODE_INFO).map(([k, m], i) => `<button data-mode="${k}" class="${k === this.canvas.mode ? 'on' : ''}" aria-pressed="${k === this.canvas.mode}" title="${t(m.label)} (${i + 1})"><kbd>${i + 1}</kbd>${t(m.label)}</button>`).join('');
     el.onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) this.setMode(b.dataset.mode); };
   }
 
@@ -182,7 +184,11 @@ class App {
   }
 
   onTool(tool, arg) {
-    for (const b of $('tools').querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === tool && (!b.dataset.arg || b.dataset.arg === arg || tool === 'fixture:' || tool === 'panel:'));
+    for (const b of $('tools').querySelectorAll('[data-tool]')) {
+      const on = b.dataset.tool === tool && (!b.dataset.arg || b.dataset.arg === arg || tool === 'fixture:' || tool === 'panel:');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    }
     const hints = {
       select: {
         plan: 'Drag a wall to move it, its corners to reshape; doors and windows slide along their wall. Rooms follow.',
@@ -240,7 +246,13 @@ class App {
     };
     $('btnHelp').onclick = () => this.dialogs.help();
     window.addEventListener('keydown', (e) => { if (e.key === '?' && !e.target.closest('input, textarea, select, dialog')) this.dialogs.help(); });
-    $('lang').onchange = (e) => this.setLanguage(e.target.value);
+    $('lang').onchange = (e) => {
+      // the choice wins from ?lang= in the address, also after a reload
+      const u = new URL(location.href);
+      u.searchParams.delete('lang');
+      history.replaceState(null, '', u);
+      this.setLanguage(e.target.value);
+    };
     $('projectName').onchange = (e) => this.store.commit((p) => { p.name = e.target.value || t('Project'); });
     $('zoomIn').onclick = () => this.canvas.zoom(1.25);
     $('zoomOut').onclick = () => this.canvas.zoom(0.8);
@@ -249,6 +261,7 @@ class App {
     const L = [['grid', 'Grid'], ['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['links', 'Switch links'], ['runs', 'Conduit routes'], ['data', 'Data cables']];
     $('layers').innerHTML = L.map(([k, l]) => `<label><input type="checkbox" data-layer="${k}"${this.canvas.layers.has(k) ? ' checked' : ''}> <span data-t>${l}</span></label>`).join('');
     translateDom($('layers'));
+    $('layersToggle').onclick = (e) => { const open = $('layersBox').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', open); };
     $('layers').onchange = (e) => {
       const k = e.target.dataset.layer;
       if (e.target.checked) this.canvas.layers.add(k); else this.canvas.layers.delete(k);

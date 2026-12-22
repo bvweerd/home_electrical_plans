@@ -27,6 +27,7 @@ export class Store {
    */
   load(project, { shared = false } = {}) {
     const next = normalise(project);
+    this.flush(); // a waiting change belongs to the plan that goes away
     const before = this.project ? JSON.stringify(this.project) : null;
     this.project = next;
     const b = this.project.buildings[0];

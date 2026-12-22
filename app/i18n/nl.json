@@ -761,5 +761,13 @@
  "Sources: SS 436 40 00 chapter 6 (verification); ELSÄK-FS 2017:3 (egenkontroll). The installer fills in and keeps this protocol.": "Bronnen: SS 436 40 00 hoofdstuk 6 (verificatie); ELSÄK-FS 2017:3 (egenkontroll). De installateur vult dit protocol in en bewaart het.",
  "TT system: an earth electrode (jordtag) per building; the electrician measures its resistance (RA × IΔn ≤ 50 V). Everything before the first RCD in the panel needs double insulation or its own RCD.": "TT-stelsel: een aardelektrode (jordtag) per gebouw; de elektricien meet de weerstand (RA × IΔn ≤ 50 V). Alles vóór de eerste aardlekschakelaar in de kast heeft dubbele isolatie of een eigen aardlekschakelaar nodig.",
  "Trip curve": "Uitschakelkarakteristiek",
- "Trip time at IΔn at most 300 ms, at 5 × IΔn at most 40 ms (type S: at most 500 ms and 150 ms); the test button works.": "Uitschakeltijd bij IΔn hoogstens 300 ms, bij 5 × IΔn hoogstens 40 ms (type S: hoogstens 500 ms en 150 ms); de testknop werkt."
+ "Trip time at IΔn at most 300 ms, at 5 × IΔn at most 40 ms (type S: at most 500 ms and 150 ms); the test button works.": "Uitschakeltijd bij IΔn hoogstens 300 ms, bij 5 × IΔn hoogstens 40 ms (type S: hoogstens 500 ms en 150 ms); de testknop werkt.",
+  "Details": "Details",
+  "Home electrical plans": "Elektraplannen voor thuis",
+  "Language": "Taal",
+  "Layers": "Lagen",
+  "Prices": "Prijzen",
+  "Tools": "Gereedschap",
+  "Zoom in": "Inzoomen",
+  "Zoom out": "Uitzoomen"
 }

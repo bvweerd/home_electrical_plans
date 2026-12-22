@@ -26,7 +26,7 @@ export class Canvas {
   constructor(svg, store, app) {
     Object.assign(this, { svg, store, app });
     this.view = { x: 0, y: 0, k: 60 }; // screen px = (world − x) × k
-    this.layers = new Set(['grid', 'background', 'rooms', 'fixtures', 'points', 'labels', 'runs']);
+    this.layers = new Set(LAYERS);
     this.mode = 'points'; // plan | points | routes: what is clicked and dragged (see MODES)
     this.tool = 'select';
     this.toolArg = null;
@@ -273,6 +273,7 @@ export class Canvas {
   }
 
   down(e) {
+    if (this.cardEl) this.cardEl.hidden = true;
     this.svg.focus();
     const p = this.toWorld(e);
     // pan: middle/right button, or space held, or the pan tool
@@ -608,11 +609,12 @@ export class Canvas {
     this.cardEl ??= Object.assign(document.body.appendChild(document.createElement('div')), { className: 'hovercard', hidden: true });
     const el = this.cardEl;
     // no hover card for a finger: a tap has no hover, and the card would cover the drawing
+    // the side panel already shows the one that is selected
     const near = e && e.pointerType !== 'touch' && this.tool === 'select' && !this.drag ? this.pointsNear(e) : [];
     this.svg.classList.toggle('over-wall', !near.length && !!e && this.mode === 'plan' && this.tool === 'select' && !this.drag && !!this.nearestBuilt(e));
     const id = near[0] ?? null;
     this.svg.classList.toggle('over-point', !!id);
-    if (!id) { el.hidden = true; return; }
+    if (!id || (this.store.selected.size === 1 && this.store.selected.has(id))) { el.hidden = true; return; }
     const fd = this.store.find(id), o = fd.obj, f = fd.floor;
     const room = f.rooms.find((r) => r.id === o.roomId);
     const label = fd.kind === 'panels' ? t(o.name ?? 'Panel') : t(POINT_TYPES[o.type]?.label ?? o.type);

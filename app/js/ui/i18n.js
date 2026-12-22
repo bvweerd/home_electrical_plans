@@ -40,18 +40,30 @@ export function t(text, vars) {
   return s;
 }
 
-/** Translate the static HTML: elements with data-t (text), data-t-title, data-t-placeholder. */
+/** Translate the static HTML: elements with data-t (text), data-t-title (title or name for screen readers), data-t-placeholder. */
 export function translateDom(root = document) {
   for (const el of root.querySelectorAll('[data-t]')) {
     el.dataset.key ??= el.textContent.trim();
     el.textContent = t(el.dataset.key);
   }
   for (const el of root.querySelectorAll('[data-t-title]')) {
-    el.dataset.keyTitle ??= el.getAttribute('title');
-    el.setAttribute('title', t(el.dataset.keyTitle));
+    const name = el.hasAttribute('aria-label') && !el.hasAttribute('title') ? 'aria-label' : 'title';
+    el.dataset.keyTitle ??= el.getAttribute(name);
+    el.setAttribute(name, t(el.dataset.keyTitle));
+    // a button with only a sign, or a field without a label, is read by its title
+    if (name === 'title' && !/\p{L}/u.test(el.textContent)) el.setAttribute('aria-label', t(el.dataset.keyTitle));
   }
   for (const el of root.querySelectorAll('[data-t-placeholder]')) {
     el.dataset.keyPh ??= el.getAttribute('placeholder');
     el.setAttribute('placeholder', t(el.dataset.keyPh));
+  }
+}
+
+let fields = 0;
+/** Link the label of every .field to its control: a click on the label focuses it and screen readers read it. */
+export function linkLabels(root) {
+  for (const f of root.querySelectorAll('.field')) {
+    const label = f.querySelector('label:not([for])'), control = f.querySelector('input, select, textarea');
+    if (label && control && !label.contains(control)) { control.id ||= `f${++fields}`; label.htmlFor = control.id; }
   }
 }
