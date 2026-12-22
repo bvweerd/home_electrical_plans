@@ -26,3 +26,5 @@ jobs:
       - run: npm run snapshot
       - run: npm run i18n
       - run: npm run detect
+      - run: npx playwright install --with-deps chromium
+      - run: npm run ui

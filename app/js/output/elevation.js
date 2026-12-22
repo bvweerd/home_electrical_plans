@@ -1,7 +1,7 @@
 // Wall elevations (väggvyer) of one room: every wall face unrolled, with doors and windows, the boxes at their
 // height and their distance from the left corner, and the bathroom zones shaded. What the installer marks out
 // on site. SVG strings in metres, no DOM.
-import { POINT_TYPES, FIXTURE_TYPES } from '../core/types.js';
+import { POINT_TYPES, WET_ROOMS, FIXTURE_TYPES } from '../core/types.js';
 import { dot, sub, pointInPoly } from '../core/geom.js';
 import { zoneFn, isWetFixture } from '../core/zones.js';
 import { roomEdges } from '../suggest/roomgeo.js';
