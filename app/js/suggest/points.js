@@ -59,7 +59,7 @@ export class RoomPlanner {
   /** Is position s on edge e free for a new wall point at height h (spacing to other points, zones)? */
   freeAt(e, s, h, minSpacing = this.cl.min_outlet_spacing, types = null) {
     const p = posOn(e, s);
-    if (WET_ROOMS.has(this.room.type) && this.zone(p, h) > 0) return false;
+    if (this.zone(p, h) > 0) return false;
     for (const q of this.mine()) {
       if (q.h == null || (types && !types.includes(q.type))) continue;
       if (dist(p, q) < minSpacing && Math.abs((q.h ?? 0) - h) < 0.5) return false;
@@ -105,7 +105,7 @@ function latchPos(pl, e, op, extra = 0) {
   for (const s of cands) {
     if (s < 0.05 || s > e.len - 0.05) continue;
     if (e.openings.some((o) => o !== op && s > o.s0 - 0.05 && s < o.s1 + 0.05)) continue;
-    if (WET_ROOMS.has(pl.room.type) && pl.zone(posOn(e, s), pl.H.switch.default) > 0) continue;
+    if (pl.zone(posOn(e, s), pl.H.switch.default) > 0) continue;
     return s;
   }
   return null;
@@ -123,7 +123,7 @@ function cornerPos(pl, e, op) {
       const s = at === 'end' ? side.len - off : off;
       if (s < 0.05 || s > side.len - 0.05) continue;
       if (side.openings.some((o) => s > o.s0 - 0.05 && s < o.s1 + 0.05)) continue;
-      if (WET_ROOMS.has(pl.room.type) && pl.zone(posOn(side, s), pl.H.switch.default) > 0) continue;
+      if (pl.zone(posOn(side, s), pl.H.switch.default) > 0) continue;
       return { e: side, s };
     }
   }

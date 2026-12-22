@@ -69,6 +69,12 @@ export function closestOnSegment(p, a, b) {
   return { point: q, t, d: dist(p, q) };
 }
 
+/** Distance from a point to the outline of a polygon. */
+export const outlineDistance = (p, poly) => Math.min(...poly.map((q, i) => closestOnSegment(p, q, poly[(i + 1) % poly.length]).d));
+
+/** Do two rooms share a wall (outlines at most a wall thickness apart)? */
+export const adjacent = (a, b, gap = 0.6) => a.some((p) => outlineDistance(p, b) < gap) || b.some((p) => outlineDistance(p, a) < gap);
+
 /** Edges of a polygon as {a, b, i, len, dir, normal (pointing into the polygon)}. */
 export function edges(poly) {
   const cw = signedArea(poly) > 0;

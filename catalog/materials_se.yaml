@@ -101,6 +101,12 @@ items:
     group: cable
     unit: m
     offers: [{store: bauhaus, price: null}]
+  cable_ekk_5g25_feed:
+    name: Cable 5G25 (main feed, main fuse 63 A)
+    name_sv: Kabel 5G25 (servis/matning, huvudsäkring 63 A)
+    group: cable
+    unit: m
+    offers: [{store: wholesale, price: null}]
   cable_ground_n1xe_5g10:
     name: Ground cable N1XE-U 5G10 (feed to outbuilding)
     name_sv: Markkabel N1XE-U 5G10
@@ -346,6 +352,12 @@ items:
     wholesale: {enr: "2163661", product: "Hager CDA440R jordfelsbrytare 4P 40 A 30 mA typ A", seen: 2026-12-15, url: https://www.ahlsell.se/en/products/electric/panels-and-fuses-20-24/21-standard-components/residual-current-device/earth-fault-breakers/2163661}
     offers:
       - {store: hornbach, product: "Hager CDA440R", price: 1014.00, seen: 2026-12-14, url: https://www.hornbach.se/p/jordfelsbrytare-hager-cda440r-40a-30ma-4-polig/6487981/}
+  rcd_4p_63a_30ma:
+    name: RCD 4-pole 63 A 30 mA type A
+    name_sv: Jordfelsbrytare 4-polig 63 A 30 mA typ A
+    group: panel
+    unit: pcs
+    offers: [{store: wholesale, price: null}]
   rcd_4p_40a_30ma_b:
     name: RCD 4-pole 40 A 30 mA type B (EV, if the charger has no DC detection)
     name_sv: Jordfelsbrytare 4-polig 40 A 30 mA typ B

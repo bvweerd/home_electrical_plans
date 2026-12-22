@@ -217,7 +217,7 @@ export function computeRuns(project, plan, rules) {
   if (mainBoard && meter) {
     const a = where.get(mainBoard.panel.id);
     const L = routeLength(pos(project, meter.b, meter.f, meter.o), pos(project, a.b, a.f, mainBoard.panel)) * (1 + R.waste) + 1;
-    extraCables.push({ kind: 'main_feed', cable: s.mainFuse > 25 ? '5G16' : '5G10', length: Math.ceil(L * 10) / 10 });
+    extraCables.push({ kind: 'main_feed', cable: mainFeedCable(s.mainFuse), length: Math.ceil(L * 10) / 10 });
   }
   // data: star from the media cabinet (or the main panel)
   const data = [];
@@ -315,12 +315,18 @@ function switchWiring(project, plan, rules, where, circuits, extraCables) {
 }
 
 /**
+ * Cable from the meter to the main panel. A gG fuse needs a margin: In ≤ 1.45 / 1.6 × Iz (0.9 × Iz), here for
+ * three loaded conductors in an insulated wall: 10 mm² to 35 A, 16 mm² to 50 A, 25 mm² to 63 A. 35 A keeps the
+ * usual 16 mm². The grid operator and the electrician decide.
+ */
+export const mainFeedCable = (mainFuse) => (mainFuse > 50 ? '5G25' : mainFuse > 25 ? '5G16' : '5G10');
+
+/**
  * Voltage drop in % at the farthest point, at the protection current, cos φ = 1, copper. A group with one
  * point has the whole current at its end; on a group with several points the load is spread along the
- * run, which halves the drop (uniform load).
+ * run, which halves the drop (uniform load). rho: resistivity of the warm conductor (Ω mm²/m).
  */
-export function voltageDrop(c, run) {
-  const rho = 0.0175;
+export function voltageDrop(c, run, rho) {
   const A = crossSection(c.cable);
   const I = c.prot;
   const far = run.farthest ?? run.rawLength ?? run.length / 1.1;

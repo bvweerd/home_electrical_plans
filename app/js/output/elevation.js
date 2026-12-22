@@ -1,9 +1,9 @@
 // Wall elevations (väggvyer) of one room: every wall face unrolled, with doors and windows, the boxes at their
 // height and their distance from the left corner, and the bathroom zones shaded. What the installer marks out
 // on site. SVG strings in metres, no DOM.
-import { POINT_TYPES, WET_ROOMS, FIXTURE_TYPES } from '../core/types.js';
+import { POINT_TYPES, FIXTURE_TYPES } from '../core/types.js';
 import { dot, sub, pointInPoly } from '../core/geom.js';
-import { zoneFn } from '../core/zones.js';
+import { zoneFn, isWetFixture } from '../core/zones.js';
 import { roomEdges } from '../suggest/roomgeo.js';
 import { ceilingOf } from '../core/model.js';
 
@@ -15,8 +15,8 @@ const SHORT = { outlet: 'W', worktop_outlet: 'W', window_outlet: 'Wf', appliance
 /** One elevation per wall face of the room that is longer than 0.4 m. */
 export function roomElevations(project, floor, room, rules) {
   const H = ceilingOf(project, floor);
-  const wet = WET_ROOMS.has(room.type);
-  const zone = wet ? zoneFn(floor.fixtures.filter((x) => x.roomId === room.id || pointInPoly(x, room.poly)), rules) : null;
+  const wet = floor.fixtures.filter((x) => isWetFixture(x) && (x.roomId === room.id || pointInPoly(x, room.poly)));
+  const zone = wet.length ? zoneFn(wet, rules) : null;
   const pts = floor.points.filter((p) => p.h != null && POINT_TYPES[p.type]?.mount === 'wall' && (p.roomId === room.id || pointInPoly(p, room.poly)));
   const out = [];
   for (const e of roomEdges(floor, room)) {

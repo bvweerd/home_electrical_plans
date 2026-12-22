@@ -27,27 +27,46 @@ const loadOf = (p, phases = 3) => {
 /** Standard ratings (A) for breakers and fuses. */
 export const RATINGS = [6, 10, 13, 16, 20, 25, 32];
 
+/** Next standard RCD rating (A) that carries the fuse or breaker in front of it. */
+export const rcdRating = (rules, upstream) => rules.placement.rcd.ratings_a.find((a) => a >= upstream) ?? rules.placement.rcd.ratings_a.at(-1);
+
+/** Solar inverter or battery: the circuit carries generated power, not load. */
+export const isGenerator = (c) => c.appliance === 'pv_inverter' || c.appliance === 'battery';
+
+/** Demand (W) of a sub-panel: its groups with their diversity, an EV charger in full. */
+const feedDemand = (sub) => (sub?.circuits ?? []).reduce((t, c) => t + c.loadW * c.diversity, 0);
+
+/** Breaker and cable of an inverter from its output (W), for a cable in an insulated wall (the worst method). */
+function generatorCircuit(rules, W, phases) {
+  const I = phases === 3 ? W / (400 * Math.sqrt(3)) : W / 230;
+  const prot = RATINGS.find((a) => a >= 16 && a >= I) ?? RATINGS.at(-1);
+  const tab = rules.placement.protection.capacity[phases === 3 ? '3' : '2'].A1;
+  const A = Object.keys(tab).map(Number).sort((a, b) => a - b).find((k) => k >= 2.5 && k !== 4 && tab[k] >= prot);
+  return { prot, cable: `${phases === 3 ? 5 : 3}G${A}` };
+}
+
 /**
  * The feed to a sub-panel as set on its building (building.feed), with defaults:
  *   phases  'auto' (3-phase when the sub-panel has 3-phase groups or more than 3 kW demand) | 1 | 3
  *   prot    breaker in the main panel: the largest rating below the main fuse (selectivity), at most 20 A
  *           (3-phase) or 16 A (1-phase)
- *   rcd     'none' (fault protection by the breaker; 30 mA RCDs in the sub-panel) | 'rcd300s' (300 mA
- *           type S, selective, as fire/installation protection) | 'rcd30' (30 mA: not selective)
+ *   rcd     'none' (fault protection by the breaker; 30 mA RCDs in the sub-panel; default in a TN system) |
+ *           'rcd300s' (300 mA type S, selective; default in a TT system, where a breaker does not trip on an
+ *           earth fault) | 'rcd30' (30 mA: not selective)
  */
 export function feedSettings(building, settings, sub = null) {
   const f = building.feed ?? {};
   let phases = settings.phases === 1 ? 1 : f.phases === 1 || f.phases === 3 ? f.phases : null;
   if (phases == null) {
     const three = sub?.circuits.some((c) => c.poles === 3);
-    const demand = (sub?.circuits ?? []).reduce((t, c) => t + c.loadW * c.diversity, 0);
+    const demand = feedDemand(sub);
     phases = three || demand > 3000 ? 3 : 1;
   }
   const cap = phases === 3 ? 20 : 16;
   const below = RATINGS.filter((a) => a < settings.mainFuse && a <= cap);
   const prot = f.prot ?? below[below.length - 1] ?? 10;
   const cable = f.cable ?? (phases === 3 ? '5G10' : '3G6');
-  return { phases, auto: f.phases == null || f.phases === 'auto', prot, cable, rcd: f.rcd ?? 'none', ground: phases === 3 ? `N1XE-U ${cable}` : `N1XV-U ${cable}` };
+  return { phases, auto: f.phases == null || f.phases === 'auto', prot, cable, rcd: f.rcd ?? (settings.earthing === 'TT' ? 'rcd300s' : 'none'), ground: phases === 3 ? `N1XE-U ${cable}` : `N1XV-U ${cable}` };
 }
 
 function newCircuit(kind, label, cfg, extra = {}) {
@@ -92,7 +111,11 @@ export function planCircuits(project, rules) {
     const push = (c) => { board.circuits.push(c); for (const id of c.points) byPoint.set(id, c); return c; };
     const take = (c, { p, floor }) => {
       c.points.push(p.id); used.add(p.id);
-      c.loadW += loadOf(p, PH);
+      const W = loadOf(p, PH);
+      // a group chosen by the user: every appliance keeps its own diversity
+      if (c.kind === 'custom' && c.loadW + W > 0) c.diversity = (c.loadW * c.diversity + W * (APPLIANCES[p.appliance]?.diversity ?? R.general.diversity ?? 0.3)) / (c.loadW + W);
+      c.loadW += W;
+      c.peakW = Math.max(c.peakW ?? 0, W);
       const r = roomOf(p, floor);
       const name = r?.name ?? r?.type ?? (p.outdoor ? 'Outdoor' : '');
       if (name && !c.rooms.includes(name)) c.rooms.push(name);
@@ -115,8 +138,15 @@ export function planCircuits(project, rules) {
       const single = applianceFor(akey, PH);
       const ap = single ?? APPLIANCES[akey];
       const c = newCircuit('dedicated', ap.label, { prot: ap.prot, poles: ap.phases === 3 ? 3 : 1, cable: ap.cable, diversity: ap.diversity }, { appliance: akey, needsThreePhase: !single });
+      // an inverter from the settings: its own power; DC fault current needs a type B RCD, never a shared type A
+      const kW = akey === 'pv_inverter' ? s.pvKw : akey === 'battery' ? s.batteryKw : 0;
+      if (akey === 'pv_inverter' || akey === 'battery') {
+        if (kW > 0) Object.assign(c, generatorCircuit(rules, kW * 1000, c.poles));
+        c.rcd = 'RCBO'; c.rcdType = 'B';
+      }
       if (x.p.type === 'ev_charger') { c.rcd = 'RCBO'; c.rcdType = 'B or A + 6 mA DC'; c.kind = 'ev'; }
       take(c, x); push(c);
+      if (kW > 0) c.loadW = c.peakW = kW * 1000;
     }
     // window outlets
     const win = free().filter((x) => x.p.type === 'window_outlet');
@@ -174,18 +204,20 @@ export function planCircuits(project, rules) {
     if (!mainBoard) break;
     const fs = feedSettings(sub.building, s, sub);
     sub.phases = fs.phases;
-    const c = newCircuit('feed', 'Feed to sub-panel', { prot: fs.prot, poles: fs.phases === 3 ? 3 : 1, cable: fs.cable, diversity: 0.5 });
+    const c = newCircuit('feed', 'Feed to sub-panel', { prot: fs.prot, poles: fs.phases === 3 ? 3 : 1, cable: fs.cable });
     c.feed = fs;
     c.rcd = fs.rcd === 'rcd300s' ? '300 mA S' : fs.rcd === 'rcd30' ? '30 mA' : 'none (RCDs in the sub-panel)';
     c.rcdType = fs.rcd === 'rcd300s' ? 'A S' : 'A';
     c.loadW = sub.circuits.reduce((t, x) => t + x.loadW, 0);
+    c.diversity = c.loadW > 0 ? feedDemand(sub) / c.loadW : 0;
     c.rooms = [sub.building.name];
     c.subBoard = sub;
     mainBoard.circuits.push(c);
     sub.fedBy = c;
   }
 
-  for (const board of boards) finishBoard(board, project, rules);
+  // sub-panels first: the design current of a feed is that of the busiest phase behind it
+  for (const board of [...boards].sort((a, b) => (a.panel.kind === 'main') - (b.panel.kind === 'main'))) finishBoard(board, project, rules);
   return { boards, byPoint, warnings };
 }
 
@@ -224,7 +256,7 @@ function finishBoard(board, project, rules) {
   const auto = rest.length ? Math.max(rest.length >= 2 ? 2 : 1, Math.ceil(rest.length / 9)) : 0;
   const nR = Math.max(P.rcdCount ?? auto, fixedMax, rest.length ? 1 : 0);
   board.rcdsAuto = auto;
-  board.rcds = Array.from({ length: nR }, (_, i) => ({ id: `JFB${i + 1}`, rating: rules.placement.rcd.rcd_rating_a, ma: rules.placement.rcd.max_ma, type: 'A', poles: 4, circuits: [], demandW: 0 }));
+  board.rcds = Array.from({ length: nR }, (_, i) => ({ id: `JFB${i + 1}`, rating: rcdRating(rules, board.fedBy ? board.fedBy.prot : s.mainFuse), ma: rules.placement.rcd.max_ma, type: 'A', poles: 4, circuits: [], demandW: 0 }));
   const put = (r, c) => { r.circuits.push(c); r.demandW += c.demandW; c.rcd = r.id; };
   for (const c of rest) { const m = /^JFB(\d+)$/.exec(c.override?.rcd ?? ''); if (m) put(board.rcds[m[1] - 1], c); }
   // spread: big loads first to the least loaded RCD; wet rooms and kitchen split over RCDs
@@ -269,7 +301,8 @@ function finishBoard(board, project, rules) {
   for (const r of board.rcds) { mod += 4; items.push({ what: 'rcd', modules: 4, ref: r.id }); }
   for (const c of board.circuits) {
     if (c.kind === 'feed' && c.feed?.rcd !== 'none') { mod += 4; items.push({ what: 'rcd_feed', modules: 4, ref: c.key }); }
-    const m = c.rcd === 'RCBO' ? (c.poles === 3 ? 7 : 2) : c.poles === 3 ? 3 : 1;
+    // no combined device: a 4-pole RCD beside the breaker (3-phase groups and type B)
+    const m = c.rcd === 'RCBO' ? (c.poles === 3 ? 7 : c.rcdType === 'B' ? 5 : 2) : c.poles === 3 ? 3 : 1;
     mod += m; items.push({ what: c.rcd === 'RCBO' ? 'rcbo' : 'mcb', modules: m, ref: c.key });
   }
   if (P.kind === 'main' && s.windowControl === 'timer' && board.circuits.some((c) => c.kind === 'window')) {

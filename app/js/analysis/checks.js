@@ -1,19 +1,20 @@
 // Checks on a plan. Each message: { level: error | warn | info, code, text, params, ids, source }.
 // Texts are English keys with {placeholders} (translated in the UI). Checks warn; they never change the plan.
-import { WET_ROOMS, LIVING_ROOMS, isSwitch, POINT_TYPES, APPLIANCES } from '../core/types.js';
-import { pointInPoly, area } from '../core/geom.js';
-import { zoneFn } from '../core/zones.js';
-import { voltageDrop } from './runs.js';
-import { crossSection } from './circuits.js';
+import { LIVING_ROOMS, isSwitch, POINT_TYPES, APPLIANCES } from '../core/types.js';
+import { pointInPoly, area, outlineDistance, adjacent } from '../core/geom.js';
+import { zoneFn, isWetFixture, footprintDistance } from '../core/zones.js';
+import { voltageDrop, mainFeedCable } from './runs.js';
+import { ceilingOf } from '../core/model.js';
+import { crossSection, isGenerator } from './circuits.js';
 import { protection } from './protection.js';
 
 const SRC = {
   zones: 'SS 436 40 00 § 701',
   rcd: 'SS 436 40 00 § 411.3.3 (ed. 4)',
   ev: 'SS 436 40 00 § 722.531.2.3.4',
-  vd: 'SS 437 01 02 § 9 / SS 436 40 00 § 525 (verify)',
+  vd: 'SS 436 40 00 § 525 (4 % per ed. 2; verify)',
   load: 'SS 437 01 02 § 8 (simplified)',
-  smoke: 'Boverket (BBR) brandvarnare',
+  smoke: 'Boverket BFS 2024:7, ch. 2 § 34–35',
   count: 'SS 437 01 02 § 7 / Swedish practice',
   data: 'SS-EN 50173-1 (90 m permanent link)',
   worktop: 'Voltimum kök (≤ 1 m between worktop outlets)',
@@ -21,31 +22,77 @@ const SRC = {
   isolator: 'SS 436 40 00 § 537 (switching off for maintenance); manufacturer instructions',
   bonding: 'SS 436 40 00 § 411.3.1.2 and § 544.1',
   tt: 'SS 436 40 00 § 411.5 (TT system: fault protection by RCD)',
-  pv: 'SS 436 40 00 § 712; Energiföretagen, Anslutning av mikroproduktion (verify)',
+  pv: 'SS 436 40 00 § 712; notification forms of the grid operators',
+  sauna: 'SS 436 40 00 § 703 (verify)',
+  battery: 'Boverket BFS 2024:7; Storstockholms brandförsvar 2026',
+  outlet: 'Socket outlets are rated 16 A',
 };
+
+/** Said in the checks and in the report: what a registered electrician still has to judge. */
+export const NOT_CHECKED = 'Not checked by this app: electric room heating and the standard load calculation, selectivity between breakers, heating of cables during a short circuit, insulation around cables and high ambient temperature, lightning protection, arc-fault detection, the DC side of solar panels, and the existing installation. A registered electrician checks these before work starts.';
+
+const NEXT_SIZE = [6, 10, 16, 25];
+/** Main protective bonding conductor (mm² Cu): half the protective conductor of the supply, 6 to 25 mm². */
+export const bondingSize = (mainFuse) => NEXT_SIZE.find((a) => a >= crossSection(mainFeedCable(mainFuse)) / 2);
+
+/** Smoke alarms on one floor: at least one, the area, every bedroom, the distance to the walls. */
+function smokeChecks(b, f, rules, msg) {
+  const rooms = f.rooms.filter((r) => r.type !== 'outdoor');
+  if (!rooms.length) return;
+  const alarms = f.points.filter((p) => p.type === 'smoke');
+  const floor = f.name;
+  if (!alarms.length) { msg('warn', 'smoke', 'No smoke alarm on floor "{floor}".', { floor }, [], SRC.smoke); return; }
+  const total = rooms.reduce((t, r) => t + area(r.poly), 0), each = rules.placement.counts.smoke_m2;
+  if (alarms.length < Math.ceil(total / each - 1e-9)) msg('warn', 'smoke_area', 'Floor "{floor}": {n} smoke alarms for {m2} m²; one covers at most {each} m².', { floor, n: alarms.length, m2: Math.round(total), each }, alarms.map((p) => p.id), SRC.smoke);
+  const roomOf = (p) => rooms.find((r) => pointInPoly(p, r.poly));
+  // "outside the bedroom": in the bedroom, or in a room on the other side of one of its walls
+  const beside = (r, q) => q && (q === r || adjacent(q.poly, r.poly));
+  for (const r of rooms.filter((x) => x.type === 'bedroom')) {
+    if (!alarms.some((p) => beside(r, roomOf(p)))) msg('warn', 'smoke_bedroom', 'No smoke alarm in or just outside the bedroom "{name}".', { name: r.name ?? r.type }, [r.id], SRC.smoke);
+  }
+  const min = rules.placement.clearances.smoke_from_wall;
+  for (const p of alarms) {
+    const r = roomOf(p);
+    const d = r ? outlineDistance(p, r.poly) : min;
+    if (d < min - 0.005) msg('info', 'smoke_wall', 'Smoke alarm in "{name}": {d} m from the wall; place it at least {min} m from walls.', { name: r.name ?? r.type, d: Math.round(d * 100) / 100, min }, [p.id], SRC.smoke);
+  }
+  // directly above a stair to another floor
+  if (b.floors.length > 1) for (const x of f.fixtures.filter((q) => q.type === 'stairs')) {
+    if (!alarms.some((p) => footprintDistance(x, p) < 1.5)) msg('info', 'smoke_stairs', 'Floor "{floor}": place a smoke alarm above the stairs to the other floor.', { floor }, [], SRC.smoke);
+  }
+}
 
 export function runChecks(project, plan, runs, load, rules) {
   const out = [];
   const msg = (level, code, text, params = {}, ids = [], source = '') => out.push({ level, code, text, params, ids, source });
+  const s = project.settings;
 
+  const typeOf = new Map(project.buildings.flatMap((b) => b.floors.flatMap((f) => f.points.map((p) => [p.id, p.type]))));
   for (const b of project.buildings) {
     for (const f of b.floors) {
       for (const room of f.rooms) {
         const pts = f.points.filter((p) => p.roomId === room.id);
         const name = room.name ?? room.type;
         if (!room.type) msg('info', 'room_type', 'Room "{name}" has no type: suggestions use a guess.', { name }, [room.id]);
-        // wet rooms: zones
-        if (WET_ROOMS.has(room.type)) {
-          // zones end at walls: only the showers and baths of this room count
-          const zone = zoneFn(f.fixtures.filter((x) => x.roomId === room.id || pointInPoly(x, room.poly)), rules);
-          for (const p of pts) {
-            if (p.h == null || p.outdoor) continue;
-            const z = zone(p, p.h);
-            if (!z) continue;
-            if (['outlet', 'worktop_outlet', 'appliance', 'window_outlet'].includes(p.type) || isSwitch(p.type))
-              msg('error', 'zone', '{type} in bathroom zone {zone} in "{name}": not allowed.', { type: POINT_TYPES[p.type].label, zone: z, name }, [p.id], SRC.zones);
-            else if (p.type === 'fixed' || p.type === 'wall_light') msg('info', 'zone_ip', '{type} in zone {zone} in "{name}": needs IPX4 (IPX5 with water jets).', { type: POINT_TYPES[p.type].label, zone: z, name }, [p.id], SRC.zones);
-          }
+        // zones around every shower and bath, whatever the room is called; they end at the walls of the room
+        const wet = f.fixtures.filter((x) => isWetFixture(x) && (x.roomId === room.id || pointInPoly(x, room.poly)));
+        const zone = zoneFn(wet, rules);
+        for (const p of pts) {
+          if (p.outdoor) continue;
+          const z = zone(p, p.h ?? ceilingOf(project, f));
+          if (!z) continue;
+          const ownType = POINT_TYPES[p.type]?.label ?? p.type;
+          if (['outlet', 'worktop_outlet', 'appliance', 'window_outlet', 'cee', 'hob', 'data', 'tv'].includes(p.type) || isSwitch(p.type))
+            msg('error', 'zone', '{type} in bathroom zone {zone} in "{name}": not allowed.', { type: ownType, zone: z, name }, [p.id], SRC.zones);
+          else if (['fixed', 'wall_light', 'ceiling', 'under_cabinet'].includes(p.type)) msg('info', 'zone_ip', '{type} in zone {zone} in "{name}": needs IPX4 (IPX5 with water jets).', { type: ownType, zone: z, name }, [p.id], SRC.zones);
+        }
+        const panels = f.panels.filter((p) => p.roomId === room.id || pointInPoly(p, room.poly));
+        for (const p of panels) if (zone(p, p.h ?? 1.5)) msg('error', 'zone_panel', 'A panel stands in a bathroom zone in "{name}": not allowed. Move it to a dry room.', { name }, [p.id], SRC.zones);
+        if (['bathroom', 'bathroom_laundry'].includes(room.type) && !wet.length)
+          msg('warn', 'zone_unknown', 'No shower or bath is drawn in "{name}", so the bathroom zones are not checked. Draw it on the plan.', { name }, [room.id], SRC.zones);
+        if (room.type === 'sauna') {
+          const bad = [...pts.filter((p) => !p.outdoor && (isSwitch(p.type) || ['outlet', 'worktop_outlet', 'appliance', 'window_outlet', 'cee', 'data', 'tv'].includes(p.type))), ...panels];
+          if (bad.length) msg('error', 'sauna', 'Outlets, switches or a panel in the sauna "{name}": place them outside. Inside only the heater, its control and heat-resistant lighting.', { name }, bad.map((p) => p.id), SRC.sauna);
         }
         if (!['outdoor', 'stairs'].includes(room.type) && area(room.poly) > 1.2) {
           const lightPts = f.points.filter((p) => p.roomId === room.id && ['ceiling', 'wall_light'].includes(p.type));
@@ -64,23 +111,29 @@ export function runChecks(project, plan, runs, load, rules) {
         const inside = f.rooms.some((r) => pointInPoly({ x: p.x + Math.cos((p.angle ?? 0) * Math.PI / 180) * 0.05, y: p.y + Math.sin((p.angle ?? 0) * Math.PI / 180) * 0.05 }, r.poly));
         if (!inside && p.h != null) msg('warn', 'outside', '{type} is not inside a room.', { type: POINT_TYPES[p.type]?.label ?? p.type }, [p.id]);
       }
-      // smoke alarms per floor
-      if (f.rooms.length && !f.points.some((p) => p.type === 'smoke'))
-        msg('warn', 'smoke', 'No smoke alarm on floor "{floor}".', { floor: f.name }, [], SRC.smoke);
+      smokeChecks(b, f, rules, msg);
     }
   }
-  // circuits
+  // circuits; the voltage drop of a sub-panel's feed counts for every group behind it
+  const rho = rules.placement.protection.rho_hot;
+  const runOf = (c) => runs.circuits.get(c.key) ?? runs.feeds.find((x) => x.key === c.key);
   for (const board of plan.boards) {
+    const feedRun = board.fedBy && runOf(board.fedBy);
+    const feedDrop = feedRun ? voltageDrop(board.fedBy, feedRun, rho) : 0;
     for (const c of board.circuits) {
       const A = crossSection(c.cable);
       if ((A <= 1.5 && c.prot > 16) || (A <= 2.5 && c.prot > 20)) msg('error', 'cable', 'Group {n}: {prot} A on {cable} is too much.', { n: c.numberLabel, prot: c.prot, cable: c.cable }, c.points);
-      else if (A <= 1.5 && c.prot > 10) msg('warn', 'cable16', 'Group {n}: 16 A on 1.5 mm² only for some installation methods; check with the electrician.', { n: c.numberLabel }, c.points);
+      else if (A <= 1.5 && c.prot > 10) msg('warn', 'cable16', 'Group {n}: {prot} A on 1.5 mm² only for some installation methods; check with the electrician.', { n: c.numberLabel, prot: c.prot }, c.points);
+      if (c.prot > 16) {
+        const small = c.points.filter((id) => ['outlet', 'worktop_outlet', 'window_outlet', 'outdoor_outlet', 'appliance', 'cee'].includes(typeOf.get(id)));
+        if (small.length) msg('error', 'outlet16', 'Group {n}: 16 A outlets behind a {prot} A breaker: they can overheat. Use at most 16 A.', { n: c.numberLabel, prot: c.prot }, small, SRC.outlet);
+      }
       const maxLoad = c.prot * 230 * (c.poles === 3 ? 3 : 1);
-      if (c.loadW * c.diversity > maxLoad) msg('warn', 'overload', 'Group {n} ({label}): estimated load {w} W is above {max} W.', { n: c.numberLabel, label: c.label, w: Math.round(c.loadW * c.diversity), max: maxLoad }, c.points);
+      if (c.kind !== 'feed' && c.loadW * c.diversity > maxLoad) msg('warn', 'overload', 'Group {n} ({label}): estimated load {w} W is above {max} W.', { n: c.numberLabel, label: c.label, w: Math.round(c.loadW * c.diversity), max: maxLoad }, c.points);
       if (c.kind === 'general' && c.points.length > rules.placement.circuits.general.max_boxes) msg('warn', 'boxes', 'Group {n}: {k} boxes on one group.', { n: c.numberLabel, k: c.points.length }, c.points);
-      const r = runs.circuits.get(c.key) ?? runs.feeds.find((x) => x.key === c.key);
+      const r = runOf(c);
       if (r) {
-        const vd = voltageDrop(c, r);
+        const vd = voltageDrop(c, r, rho) + feedDrop;
         c.voltageDrop = Math.round(vd * 10) / 10;
         if (vd > rules.placement.limits.voltage_drop_pct) msg('warn', 'vd', 'Group {n}: voltage drop {vd} % at {L} m; use a larger cable.', { n: c.numberLabel, vd: c.voltageDrop, L: Math.round(r.length) }, c.points, SRC.vd);
       }
@@ -93,7 +146,8 @@ export function runChecks(project, plan, runs, load, rules) {
         const fd = c.feed;
         const n = c.numberLabel, name = c.rooms[0] ?? '';
         if (c.prot >= project.settings.mainFuse) msg('warn', 'feed_selective', 'Group {n} (feed to {name}): {prot} A is not below the main fuse {f} A, so a fault may blow the main fuse too. Choose a smaller breaker.', { n, name, prot: c.prot, f: project.settings.mainFuse }, [c.subBoard.panel.id], SRC.feed);
-        if (fd.rcd === 'rcd30') msg('warn', 'feed_rcd30', 'Group {n} (feed to {name}): a 30 mA RCD before the 30 mA RCDs in the sub-panel is not selective: one fault switches off the whole building. Use 300 mA type S or none.', { n, name }, [c.subBoard.panel.id], SRC.feed);
+        if (s.earthing === 'TT' && fd.rcd === 'none') msg('error', 'tt_feed', 'Group {n} (feed to {name}): no RCD in the main panel. In a TT system the breaker does not trip on an earth fault in this cable; choose the 300 mA type S RCD.', { n, name }, [c.subBoard.panel.id], SRC.tt);
+        else if (fd.rcd === 'rcd30') msg('warn', 'feed_rcd30', 'Group {n} (feed to {name}): a 30 mA RCD before the 30 mA RCDs in the sub-panel is not selective: one fault switches off the whole building. Use 300 mA type S or none.', { n, name }, [c.subBoard.panel.id], SRC.feed);
         else if (fd.rcd === 'rcd300s') msg('info', 'feed_rcd300', 'Group {n} (feed to {name}): 300 mA type S RCD as installation protection; the 30 mA RCDs for people stay in the sub-panel.', { n, name }, [c.subBoard.panel.id], SRC.feed);
         else msg('info', 'feed_none', 'Group {n} (feed to {name}): no RCD in the main panel; the breaker gives fault protection (the electrician measures the loop impedance). 30 mA RCDs in the sub-panel.', { n, name }, [c.subBoard.panel.id], SRC.feed);
       }
@@ -103,19 +157,35 @@ export function runChecks(project, plan, runs, load, rules) {
     if (board.panel.kind === 'sub' && !board.fedBy) msg('warn', 'sub_feed', 'Sub-panel without a feed from the main panel.', {}, [board.panel.id]);
   }
   // earthing and bonding
-  const s = project.settings;
   const main = plan.boards.find((b) => b.panel.kind === 'main');
-  if (main && main.panel.status !== 'existing') msg('info', 'bonding', 'Main protective bonding (skyddsutjämning): connect incoming metal water, district-heating and gas pipes to the main earthing terminal with at least 6 mm² Cu.', {}, [main.panel.id], SRC.bonding);
+  if (main && main.panel.status !== 'existing') msg('info', 'bonding', 'Main protective bonding (skyddsutjämning): connect incoming metal water, district-heating and gas pipes to the main earthing terminal with at least {A} mm² Cu (half the protective conductor of the supply).', { A: bondingSize(s.mainFuse) }, [main.panel.id], SRC.bonding);
   if (s.earthing === 'TT') {
-    msg('info', 'tt_electrode', 'TT system: an earth electrode (jordtag) per building; the electrician measures its resistance (RA × IΔn ≤ 50 V).', {}, [], SRC.tt);
-    for (const board of plan.boards) for (const c of board.circuits) if (!c.rcd && c.kind !== 'feed') msg('error', 'tt_rcd', 'Group {n} ({label}): without an RCD in a TT system; fault protection needs one.', { n: c.numberLabel, label: c.label }, c.points, SRC.tt);
+    msg('info', 'tt_electrode', 'TT system: an earth electrode (jordtag) per building; the electrician measures its resistance (RA × IΔn ≤ 50 V). Everything before the first RCD in the panel needs double insulation or its own RCD.', {}, [], SRC.tt);
+    for (const board of plan.boards) for (const c of board.circuits) if ((!c.rcd || c.rcd === 'none') && c.kind !== 'feed') msg('error', 'tt_rcd', 'Group {n} ({label}): without an RCD in a TT system; fault protection needs one.', { n: c.numberLabel, label: c.label }, c.points, SRC.tt);
   }
   // solar PV and battery
   if ((s.pvKw ?? 0) > 0) {
     const has = project.buildings.some((b) => b.floors.some((f) => f.points.some((p) => p.appliance === 'pv_inverter')));
     if (!has) msg('warn', 'pv_point', 'Solar PV of {kw} kW in the settings, but no inverter connection is placed.', { kw: s.pvKw }, [], SRC.pv);
-    if (s.phases === 1 && s.pvKw > 3.68) msg('warn', 'pv_phase', 'Solar PV of {kw} kW on a single-phase supply: grid operators usually allow up to 16 A (3.7 kW) on one phase.', { kw: s.pvKw }, [], SRC.pv);
+    if (s.phases === 1 && s.pvKw > rules.placement.limits.pv_single_phase_kw) msg('warn', 'pv_phase', 'Solar PV of {kw} kW on a single-phase supply: grid operators usually advise at most {max} kW on one phase.', { kw: s.pvKw, max: rules.placement.limits.pv_single_phase_kw }, [], SRC.pv);
     msg('info', 'pv', 'Solar PV: notify the grid operator before installation (föranmälan, installationsmedgivande); DC isolator and labels by the installer.', {}, [], SRC.pv);
+  }
+  const generators = plan.boards.flatMap((b) => b.circuits).filter(isGenerator);
+  if (generators.length) {
+    const amps = Math.round(generators.reduce((t, c) => t + c.loadW / (c.poles === 3 ? 400 * Math.sqrt(3) : 230), 0) * 10) / 10;
+    if (amps > s.mainFuse) msg('warn', 'pv_main_fuse', 'Inverters together give up to {a} A per phase, more than the main fuse {f} A: ask the grid operator, or limit the output.', { a: amps, f: s.mainFuse }, generators.flatMap((c) => c.points), SRC.pv);
+    msg('info', 'generator_rcd', 'Inverter: an RCD in its circuit must be type B, unless the manufacturer states that the inverter cannot feed DC fault current.', {}, generators.flatMap((c) => c.points), SRC.pv);
+  }
+  if ((s.batteryKwh ?? 0) > rules.placement.limits.battery_fire_cell_kwh) msg('warn', 'battery_large', 'Home battery of {kwh} kWh: above {max} kWh it needs a fire compartment of its own with smoke ventilation.', { kwh: s.batteryKwh, max: rules.placement.limits.battery_fire_cell_kwh }, [], SRC.battery);
+  for (const b of project.buildings) for (const f of b.floors) for (const p of f.points.filter((x) => x.appliance === 'battery')) {
+    const room = f.rooms.find((r) => r.id === p.roomId);
+    if (room && !['technical', 'garage', 'outbuilding', 'storage', 'laundry', 'outdoor'].includes(room.type)) msg('warn', 'battery_place', 'Home battery in "{name}": not in a living space or an escape route. The fire service prefers outdoors or a separate building; otherwise a technical room.', { name: room.name ?? room.type }, [p.id], SRC.battery);
+  }
+  // an outbuilding without its own panel: its cable in the ground is not planned
+  for (const b of project.buildings) {
+    if (plan.boards.some((x) => x.building === b)) continue;
+    const ids = b.floors.flatMap((f) => f.points.filter((p) => plan.byPoint.has(p.id)).map((p) => p.id));
+    if (ids.length) msg('warn', 'outbuilding_direct', '"{name}" has no sub-panel: its groups run from the main panel. The cables in the ground are not in this plan or the shopping list; place a sub-panel.', { name: b.name }, ids, SRC.feed);
   }
   for (const w of plan.warnings) if (w.code === 'no_panel') msg('error', 'no_panel', 'No consumer unit placed: run the suggestions or place one.', {}, []);
   // kitchen worktop spacing
@@ -131,6 +201,7 @@ export function runChecks(project, plan, runs, load, rules) {
   out.push(...protection(project, plan, runs, rules));
   // data link length
   for (const d of runs.data) if (d.length > rules.placement.limits.data_link_m) msg('error', 'data_len', 'Data cable of {L} m is longer than 90 m.', { L: d.length }, [d.point], SRC.data);
+  msg('info', 'not_checked', NOT_CHECKED, {}, [], '');
   msg('info', 'legal', 'Planning basis only: fixed installation work must be done by a registered electrical installation company.', {}, [], 'Elsäkerhetslagen (2016:732)');
   return out;
 }

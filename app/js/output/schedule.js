@@ -38,7 +38,7 @@ export function scheduleRows(project, analysis, t = ident) {
         prot: `${c.curve ?? 'C'}${c.prot}`,
         poles: c.poles === 3 ? '3P' : '1P',
         rcd: c.rcd ?? '',
-        rcdType: c.rcd === 'RCBO' ? (c.kind === 'ev' ? 'B / A+6 mA DC' : 'A') : '',
+        rcdType: c.rcd === 'RCBO' ? (c.kind === 'ev' ? 'B / A+6 mA DC' : c.rcdType) : '',
         phase: c.phase ?? '',
         cable: run?.ground ?? c.cable,
         length: run?.length ?? c.length ?? null,

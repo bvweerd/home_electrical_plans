@@ -2,7 +2,7 @@
 // installation method and the bunching (Ib ≤ In ≤ Iz), the loop impedance at the far end and whether the breaker
 // still trips magnetically there, the short-circuit current at each panel against the breaking capacity, and the
 // conduits per box. Estimates for a planning basis; the electrician measures (egenkontroll).
-import { crossSection } from './circuits.js';
+import { crossSection, isGenerator } from './circuits.js';
 
 const angle = (s) => Math.atan2(s.b.y - s.a.y, s.b.x - s.a.x);
 
@@ -36,13 +36,15 @@ export function protection(project, plan, runs, rules) {
     box: 'Practice (knock-outs of the box)',
   };
   const zsSupply = Number(s.zsSupply) > 0 ? Number(s.zsSupply) : P.zs_supply_ohm;
+  // a three-phase fault carries more current than one between a phase and neutral
+  const ikMaxK = P.u_max_factor * (s.phases === 1 ? 1 : P.ik3_factor);
   const loop = (cable, L) => 2 * L * P.rho_hot / crossSection(cable);
   // loop impedance at each panel: the main panel from the supply, a sub-panel through its feed
   const main = plan.boards.find((b) => b.panel.kind === 'main');
   for (const board of plan.boards) {
     const feed = board.fedBy ? runs.feeds.find((f) => f.key === board.fedBy.key) : null;
     board.zs = board === main || !feed ? zsSupply : zsSupply + loop(board.fedBy.cable, feed.length);
-    board.ikMax = Math.round(P.u0 / board.zs);
+    board.ikMax = Math.round((P.u0 * ikMaxK) / board.zs);
     if (board.ikMax > P.breaking_capacity_ka * 1000)
       msg('warn', 'ik_max', '{name}: short-circuit current about {ik} A, above the {ka} kA breaking capacity of standard breakers.', { name: board.panel.name ?? 'Consumer unit', ik: board.ikMax, ka: P.breaking_capacity_ka }, [board.panel.id], SRC.ik);
   }
@@ -51,7 +53,14 @@ export function protection(project, plan, runs, rules) {
     // bundles: groups whose first conduit leaves the panel in the same direction. A group loaded to at most 30 %
     // of its own rating does not count for the others (IEC 60364-5-52, note to Table B.52.17).
     const first = new Map();
-    const ibOf = (c) => (c.demandW ?? 0) / (c.poles === 3 ? 400 * Math.sqrt(3) : 230);
+    // design current: a single appliance runs at its rated power; a feed at the busiest phase of its sub-panel
+    const ibOf = (c) => {
+      if (c.kind === 'feed') {
+        const made = c.subBoard.circuits.filter(isGenerator).reduce((t, x) => t + x.loadW, 0);
+        return Math.max(Math.max(...Object.values(c.subBoard.phaseW)) / 230, made / (c.poles === 3 ? 400 * Math.sqrt(3) : 230));
+      }
+      return Math.max(c.demandW ?? 0, c.peakW ?? 0) / (c.poles === 3 ? 400 * Math.sqrt(3) : 230);
+    };
     const light = (c) => ibOf(c) <= P.light_load_share * (capacity(rules, c.cable, method0, c.poles === 3 ? 3 : 2) ?? Infinity);
     for (const c of board.circuits) {
       const sg = runs.circuits.get(c.key)?.segments[0];
@@ -73,8 +82,10 @@ export function protection(project, plan, runs, rules) {
       const feed = c.kind === 'feed' ? runs.feeds.find((f) => f.key === c.key) : null;
       const r = feed ?? runs.circuits.get(c.key);
       const outdoorFeed = feed && c.subBoard?.panel && feed.trench > 0;
-      const method = c.override?.method ?? (outdoorFeed ? P.method.ground : method0);
       const loaded = c.poles === 3 ? 3 : 2;
+      // a feed lies in the ground and in the walls at both ends: the lower capacity counts
+      const methods = c.override?.method ? [c.override.method] : outdoorFeed ? [P.method.ground, method0] : [method0];
+      const method = methods.sort((a, b) => (capacity(rules, c.cable, a, loaded) ?? 0) - (capacity(rules, c.cable, b, loaded) ?? 0))[0];
       const iz0 = capacity(rules, c.cable, method, loaded);
       const n = c.kind === 'feed' ? 1 : bundle(c);
       const factor = groupingFactor(rules, n);
@@ -83,16 +94,17 @@ export function protection(project, plan, runs, rules) {
       const far = r ? (r.farthest ?? r.rawLength ?? r.length) : 0;
       const zs = Math.round((board.zs + loop(c.cable, far)) * 100) / 100;
       const ia = (P.trip_multiple[c.curve] ?? 10) * c.prot;
-      const zsMax = Math.round(P.u0 / ia * 100) / 100;
-      const ikMin = Math.round(P.u0 / zs);
+      const zsMax = Math.floor((P.u0 * P.u_min_factor / ia) * 100) / 100;
+      const ikMin = Math.round((P.u0 * P.u_min_factor) / zs);
       const rcd = c.rcd && c.rcd !== 'none';
       c.protection = { method, loaded, iz0, grouping: n, factor, iz, ib, zs, zsMax, ikMin, rcd };
       const ids = c.kind === 'feed' ? [c.subBoard?.panel.id].filter(Boolean) : c.points;
+      if (iz0 == null) msg('warn', 'iz_unknown', 'Group {n}: no current-carrying capacity known for {cable}; the electrician checks this cable.', { n: c.numberLabel, cable: c.cable }, ids, SRC.iz);
       // only the bunching makes it too small: the electrician judges how far the conduits really run together
       if (iz != null && c.prot > iz + 0.05 && iz0 >= c.prot)
-        msg('info', 'iz_group', 'Group {n}: {cable} is enough on its own ({iz0} A), but with {g} groups together (factor {f}) about {iz} A, less than the {prot} A breaker. Check how far the conduits run together near the panel; spread them if needed.', { n: c.numberLabel, cable: c.cable, iz0, iz, g: n, f: factor, prot: c.prot }, ids, SRC.iz);
+        msg('warn', 'iz_group', 'Group {n}: {cable} is enough on its own ({iz0} A), but with {g} groups together (factor {f}) about {iz} A, less than the {prot} A breaker. Check how far the conduits run together near the panel; spread them if needed.', { n: c.numberLabel, cable: c.cable, iz0, iz, g: n, f: factor, prot: c.prot }, ids, SRC.iz);
       else if (iz != null && c.prot > iz + 0.05)
-        msg('warn', 'iz', 'Group {n}: {cable} carries about {iz} A here (method {m}, {g} groups together, factor {f}); less than the {prot} A breaker. Spread the conduits or use a larger cable.', { n: c.numberLabel, cable: c.cable, iz, m: method, g: n, f: factor, prot: c.prot }, ids, SRC.iz);
+        msg('error', 'iz', 'Group {n}: {cable} carries about {iz} A here (method {m}), less than the {prot} A breaker: it can overheat before the breaker trips. Use a larger cable or a smaller breaker.', { n: c.numberLabel, cable: c.cable, iz: iz0, m: method, prot: c.prot }, ids, SRC.iz);
       if (ib > c.prot) msg('warn', 'ib', 'Group {n}: design current about {ib} A is above the {prot} A breaker.', { n: c.numberLabel, ib, prot: c.prot }, ids, SRC.iz);
       if (zs > zsMax) {
         if (rcd) msg('warn', 'zs_rcd', 'Group {n}: loop impedance about {zs} Ω at {L} m is above {max} Ω for {curve}{prot}: the RCD disconnects an earth fault, but a short circuit may not trip the breaker quickly. Use a larger cable or a B curve.', { n: c.numberLabel, zs, L: Math.round(far), max: zsMax, curve: c.curve, prot: c.prot }, ids, SRC.zs);

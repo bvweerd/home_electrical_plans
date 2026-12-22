@@ -8,14 +8,14 @@ collects what is publicly confirmed, plus common Swedish practice, **with the co
   but the electrician or the standard has the final word.
 - ❓ **to verify**: not found in a reliable source; we need the standard text before relying on it.
 
-Research date: 2026-12-14. Sources are listed at the end of each section.
+Research date: 2026-12-14; checked again against online sources 2026-12-22. Sources are listed at the end of each section.
 
 ---
 
 ## 1. Who may do what
 
 - ✅ Fixed electrical installation work must be done by a **registered electrical installation company**
-  (*registrerat elinstallationsföretag*). Elsäkerhetslagen (2016:732) § 27; doing it without registration is a
+  (*registrerat elinstallationsföretag*). Elsäkerhetslagen (2016:732) §§ 25 and 27; doing it without registration is a
   crime **even if the work is done correctly**, with fines or up to one year in prison (§ 48).
 - ✅ Elsäkerhetsverket runs **Koppla säkert** (on elsakerhetsverket.se), a search tool that tells you whether a given job
   may be done by a private person.
@@ -53,7 +53,9 @@ Sources: [Elsäkerhetsverket FAQ](https://www.elsakerhetsverket.se/fragor-och-sv
 | **SS-EN 60445** | Marking of terminals and conductors (colours) | ✅ |
 | **IEC 60617 / SS-EN 60617** | Graphical symbols for diagrams (online database at IEC) | ✅ |
 | **SS-ISO 14617-15** | Graphical symbols for installation diagrams and network maps | ✅ (being replaced by SS-ISO 14617-2:2025) |
-| **BBR** (Boverket) | Building rules: accessibility (reach heights), fire | 🟡 for heights |
+| **BFS 2024:7** (Boverket; replaces the fire part of BBR) | Smoke alarms (ch. 2 § 34–35), home batteries above 20 kWh | ✅ in force from 2025-07-01 |
+| **ELSÄK-FS 2022:1** (Elsäkerhetsverket) | Installations must follow good practice; SS 436 40 00 is one way to show it | ✅ in force from 2022-12-01, replaces 2008:1 |
+| **ELSÄK-FS 2017:3** (Elsäkerhetsverket) | Installation work and the installer's self-inspection programme | ✅ |
 
 Sources: [SIS: SS 436 40 00 utg 4:2023](https://www.sis.se/en/produkter/electrical-engineering/electricians--electrical-installations/ss-436-40-00-utg-42023/),
 [SIS: R1:2024](https://isi.sis.se/en/produkter/construction-materials-and-building/installations-in-buildings/electricity-supply-systems/ss-436-40-00-utg-42023r12024),
@@ -90,8 +92,8 @@ options (Annex B). The exact counts per room were **not** publicly available; th
 
 | Item | Value | Confidence |
 |---|---|---|
-| Living room: TV/media place | **6 outlets** at the TV place | ✅ (Voltimum on the 2014 edition) |
-| Hall / entrance | **3 outlets** (charging place; e.g. 1 always live + 2 on a timer) | ✅ (Voltimum on the 2014 edition) |
+| Living room: TV/media place | **6 outlets** at the TV place | 🟡 (one source: Voltimum on the 2014 edition) |
+| Hall / entrance | **3 outlets** (charging place; e.g. 1 always live + 2 on a timer) | 🟡 (one source: Voltimum on the 2014 edition) |
 | Edition 2 vs edition 1 | Somewhat more outlets per room; old 200 mm height limit for ordinary wall outlets removed | ✅ (SEK) |
 | Every furnishable wall | At least one outlet on each wall section between doors/openings | 🟡 |
 | Rule of thumb | About one outlet per 4 m of wall | 🟡 (older practice) |
@@ -141,7 +143,8 @@ Sources: [Voltimum: Placering av eluttag och strömställare (2014)](https://con
 | Lighting + outlets per room/zone | 10 A (B or C curve) | 1.5 mm² (3G1.5) | 🟡 Swedish standard practice |
 | Heavier outlet circuits (kitchen worktop, workshop) | 16 A | 2.5 mm² | 🟡 |
 | Cooker/hob (*spis*) | 3×16 A, one group number | 5G2.5 | 🟡 |
-| Oven, dishwasher, washing machine, tumble dryer | 10 A each (16 A if the appliance asks) | 1.5 (2.5) mm² | 🟡 |
+| Dishwasher, washing machine | 10 A each (16 A if the appliance asks) | 1.5 (2.5) mm² | 🟡 |
+| Oven, tumble dryer | 16 A each (2500 W = 10.9 A) | 2.5 mm² | 🟡 |
 | Water heater (*varmvattenberedare*, VVB) 3 kW | 3×10 A or 1×16 A, depending on the heater | 5G1.5 / 3G2.5 | 🟡 |
 | EV charger 11 kW | 3×16 A, own circuit | 5G2.5–5G6 depending on length (voltage drop) | 🟡 |
 | Sub-panel in outbuilding | 3×16–25 A | 5G4–5G10 depending on length and load | 🟡 |
@@ -151,8 +154,9 @@ Netherlands). The app follows that, with separate circuits for large appliances.
 
 Conductor colours (SS-EN 60445) ✅: phases brown, black, grey; neutral blue; protective earth green-yellow.
 
-Voltage drop 🟡: plan for ≤ 4 % from the meter to the farthest point (SS 437 01 02 § 9 and SS 436 40 00 § 525 give
-the figures: verify). The app computes it per circuit.
+Voltage drop 🟡: plan for ≤ 4 % from the main panel to the farthest point. SS 436 40 00 ed. 2 § 525 recommended 4 %
+(3 % for lighting) including the main feed ([Voltimum 2011](https://content.voltimum.com/se/12814/Voltimum_Elseminarium_ht_2011_fordelningsteknik.pdf));
+edition 4 not verified.
 
 Surge protection (*överspänningsskydd*) 🟡: SS 436 40 00 § 443 requires a risk assessment; a type 2 SPD in the
 consumer unit is common in new installations. Default: on.

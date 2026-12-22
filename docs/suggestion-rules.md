@@ -35,10 +35,10 @@ cable each).
 | Worktop outlet | 1150 mm | 1050–1250 | 🟡 |
 | Window outlet | sill − 100 mm | | 🟡 |
 | Data outlet | as wall outlet | | 🟡 |
-| Bedside outlet | 250 mm (700 mm optional, above the bedside table) | | 🟡 |
+| Bedside outlet | 700 mm, above the bedside table (250 mm also common) | | 🟡 |
 | TV place | 250 mm + 1 at 1100–1300 mm for wall-mounted TV | | 🟡 |
 | Mirror outlet (bathroom) | 1100 mm, beside the mirror | | 🟡 |
-| Hob connection | 500 mm behind the base cabinet | | 🟡 |
+| Hob connection | 300 mm, beside or behind the plinth | | 🟡 |
 | Washing machine | 1100–1300 mm, outside zone 2 | | 🟡 |
 | Outdoor outlet | 1000 mm | | 🟡 |
 
@@ -61,12 +61,12 @@ cable each).
 | General circuits | 10 A, 1.5 mm² (förtrådat rör 3G1.5), lighting + outlets per room/zone | 🟡 |
 | Max points per general circuit | 12 boxes / est. 2.3 kW | 🟡 (engine setting) |
 | Worktop outlets | 2 circuits of 10 A (or 16 A, 2.5 mm²) | 🟡 |
-| Own circuit | hob (3×16 A), oven, dishwasher, fridge/freezer, washing machine, dryer, water heater, heat pump, EV charger, each outbuilding, outdoor | 🟡 |
+| Own circuit | hob (3×16 A), oven and dryer (16 A, 2.5 mm²), dishwasher, fridge/freezer, washing machine, water heater, heat pump, EV charger, each outbuilding, outdoor | 🟡 |
 | RCD | everything behind 30 mA; ≥ 2 RCDs for general circuits; RCBO for EV, outdoors, outbuildings | ✅ (≤ 32 A outlets) / 🟡 split |
 | EV | type B RCD or type A + 6 mA DC detection (often in the charger) | ✅ |
-| Phase balance | assign circuits so phase loads differ ≤ 20 % | 🟡 |
+| Phase balance | assign circuits so phase loads differ ≤ 25 % | 🟡 |
 | Spare | ≥ 30 % spare modules in the panel, 2 spare circuits | 🟡 |
-| Voltage drop | ≤ 4 % | 🟡 verify |
+| Voltage drop | ≤ 4 % including the feed to a sub-panel | 🟡 SS 436 40 00 ed. 2 § 525 via Voltimum; ed. 4: verify |
 | SPD | type 2 surge protection in the main panel | 🟡 |
 
 ## 5. Runs
@@ -89,9 +89,11 @@ Found while running the engine over hundreds of generated houses (`npm run check
   around the corner. For wet rooms the switch may go outside the door, but only when no place inside is free.
 - **Room edges** are split where walls meet, so every edge has one wall and one neighbour (needed to find the door
   side of each room).
-- **Bathroom zones** only count showers and baths in the same room; a zone does not reach through a wall.
-- **Voltage drop** uses the distance to the farthest point of the circuit at the circuit's rated current, halved
-  when the load is spread over several points.
+- **Bathroom zones** count the showers and baths of the same room, whatever its type; a zone does not reach through a
+  wall. A bathroom without a drawn shower or bath gives a warning: nothing was checked.
+- **Voltage drop** uses the distance to the farthest point of the circuit at the breaker's rating with a warm
+  conductor (0.0225 Ω mm²/m), halved when the load is spread over several points, plus the drop in the feed of the
+  sub-panel.
 - **Load estimate** multiplies the summed group demand by a simultaneity factor of 0.7 (verify; the electrician
   calculates the real demand per SS 437 01 02 § 8).
 
@@ -134,7 +136,8 @@ Set per building in the Panel tab. Defaults (🟡 practice):
   single-phase.
 - **Breaker in the main panel:** the largest rating *below* the main fuse (so a fault does not blow the main fuse),
   at most 20 A (3-phase) or 16 A (1-phase). Cable 5G10 / 3G6; ground cable N1XE-U / N1XV-U in conduit.
-- **RCD in the main panel:** none by default. The breaker gives fault protection in the TN system (the electrician
+- **RCD in the main panel:** none by default in a TN system, 300 mA type S by default in a TT system (there a
+  breaker does not trip on an earth fault; none is an error). In TN the breaker gives fault protection (the electrician
   measures the loop impedance) and the sub-panel has its own main switch and 30 mA RCDs. A **300 mA type S**
   (selective, delayed) RCD may be added as fire/installation protection; it is selective against the 30 mA RCDs
   downstream and does not replace them
@@ -179,16 +182,25 @@ Not usual on Swedish drawings, which show points and group numbers; the app draw
 
 - **Cable capacity** (`rules/placement.yaml` → `protection`): IEC 60364-5-52 tables for the installation method
   (A1 timber, B1 masonry/concrete, C surface, D1 ground) × the grouping factor of the groups that leave the panel
-  in the same direction. Groups loaded at most 30 % of their capacity do not count (IEC rule). A warning when the
-  cable alone is too small for the breaker; an info message when only the bunching makes it too small (how far the
-  conduits really run together is for the electrician to judge).
+  in the same direction. Groups loaded at most 30 % of their capacity do not count (IEC rule). An error when the
+  cable alone is too small for the breaker; a warning when only the bunching makes it too small (how far the
+  conduits really run together is for the electrician to judge). A feed in the ground takes the lower value of the
+  ground and the walls at its ends.
+- **Design current**: a single appliance counts at its rated power, a feed at the busiest phase of its sub-panel with
+  the EV charger in full. Socket outlets are 16 A: a larger breaker is an error.
+- **RCD and main feed**: RCDs of 40 A, or 63 A with a main fuse above 40 A; main feed 10 mm² to 25 A, 16 mm² to 50 A,
+  25 mm² to 63 A.
 - **Loop impedance**: Zs at the meter (setting, default 0.35 Ω, ask the grid operator) + 2·L·ρ/A of the group (and
-  of the feed to a sub-panel); compared with U0 / (trip multiple × In). With an RCD: a warning; without: an error.
-- **Main protective bonding** (*skyddsutjämning*): an info message and 10 m of 6 mm² green-yellow + 2 pipe clamps
+  of the feed to a sub-panel); compared with 0.95 × U0 / (trip multiple × In).
+  The largest short-circuit current at a panel counts a three-phase fault (2 × 1.1 × U0 / Zs). With an RCD: a warning; without: an error.
+- **Main protective bonding** (*skyddsutjämning*): half the protective conductor of the main feed, at least 6 mm²; 10 m + 2 pipe clamps
   in the shopping list with a new main panel (SS 436 40 00 § 411.3.1.2, § 544.1).
-- **TT system**: an earth rod and 5 m of 16 mm² per building with a panel; an error for a group without an RCD.
+- **TT system**: an earth rod and 5 m of 16 mm² per building with a panel; an error for a group or a feed without an RCD.
 - **Solar PV and home battery** (settings in kW/kWh): a fixed connection beside the consumer unit for the inverter
-  and for the battery (practice), dedicated 16 A groups; a warning for more than 3.7 kW on a single-phase supply
-  (grid operators' usual limit, verify); both are listed in the grid notification.
+  (practice); the battery goes to a technical room, garage, storage or laundry if there is one. Own group, breaker and
+  cable from the power, own type B RCD. Warnings: more than 3 kW on a single-phase supply, more than the main fuse, a
+  battery in a living space or escape route, a battery above 20 kWh. Both are listed in the grid notification.
+- **Smoke alarms** (BFS 2024:7): one per floor, one per 60 m², in or just outside every bedroom, 0.5 m from walls, above
+  a stair to another floor.
 - **Low-voltage points**: doorbell push button, alarm point and fibre entry get an empty conduit to the media
   cabinet like data outlets, without Cat 6 cable.

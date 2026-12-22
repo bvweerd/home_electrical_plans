@@ -33,22 +33,22 @@ clearances:
   furnishable_wall_min: 1.2      # a wall section this long gets at least one outlet
   window_outlet_from_frame: 0.2
   hob_sink_keepout: 0.35         # no worktop outlet within this distance of the hob/sink centre
-  smoke_from_wall: 0.5           # Boverket / räddningstjänst: ceiling, ≥ 0.5 m from walls
+  smoke_from_wall: 0.5           # BFS 2024:7 ch. 2 § 34–35: ceiling, ≥ 0.5 m from walls
 
 counts:
   wall_length_per_outlet: 3.75   # Voltimum kök (SS 437 01 46 tradition): number of outlets = L / 3.75, L = wall length incl. openings
   worktop_spacing_max: 1.0       # Voltimum kök: worktop outlets at most 1 m apart
   ceiling_per_hall_length: 4.0
   living_second_ceiling_m2: 25
-  smoke_m2: 60                   # Boverket: one alarm covers about 60 m²
+  smoke_m2: 60                   # BFS 2024:7 ch. 2 § 34–35: one alarm covers at most 60 m²
   ap_m2: 70
 
 outlet_below_switch:             # Voltimum kök: a single outlet immediately below the switch at the entrance door
   rooms: [kitchen, hall, entrance]
   height: 0.25
 
-bathroom_zones:                  # SS 436 40 00 § 701 (confirmed values; zone 2 width for walk-in showers: verify)
-  zone1_radius: 1.2
+bathroom_zones:                  # SS 436 40 00 § 701; zone 2 beside a shower without a tray is kept as a margin
+  zone1_radius: 1.2              # from the shower head; the centre of the drawn shower stands for it
   zone2_extra: 0.6
   zone_height: 2.25
   ip: {zone0: IPX7, zone1: IPX4, zone2: IPX4, water_jets: IPX5}
@@ -65,7 +65,7 @@ circuits:
 
 rcd:
   max_ma: 30
-  rcd_rating_a: 40
+  ratings_a: [40, 63]              # the first one ≥ the main fuse (or the feed breaker) in front of it
   # RCBO (personskyddsautomat) per group for these kinds/appliances: a fault there does not switch off the
   # rest, and the rest does not switch off the freezer. Practice (Hager PSA folder; Byggahus), not a rule.
   rcbo_for: [ev, outdoor, fridge, freezer, fridge_freezer, water_heater, heat_pump_air_air, heat_pump_air_water]
@@ -77,8 +77,10 @@ panel:
   modules_per_row: 12
 
 limits:
-  voltage_drop_pct: 4            # verify: SS 437 01 02 § 9 / SS 436 40 00 § 525
+  voltage_drop_pct: 4            # SS 436 40 00 ed. 2 § 525 via Voltimum 2011 (a recommendation; ed. 4: verify)
   phase_imbalance_pct: 25
+  pv_single_phase_kw: 3          # grid operators' notification forms (Ellevio, Umeå Energi); Säker Sol
+  battery_fire_cell_kwh: 20      # BFS 2024:7: above this a fire compartment of its own
   simultaneity: 0.7              # verify: practice factor on the summed group demand (the electrician uses SS 437 01 02 § 8)
   data_link_m: 90
 
@@ -99,7 +101,7 @@ protection:
       A1: {1.5: 14.5, 2.5: 19.5, 4: 26, 6: 34, 10: 46, 16: 61, 25: 80}
       B1: {1.5: 17.5, 2.5: 24, 4: 32, 6: 41, 10: 57, 16: 76, 25: 101}
       C:  {1.5: 19.5, 2.5: 27, 4: 36, 6: 46, 10: 63, 16: 85, 25: 112}
-      D1: {1.5: 22, 2.5: 29, 4: 37, 6: 46, 10: 60, 16: 79, 25: 101}
+      D1: {1.5: 22, 2.5: 29, 4: 37, 6: 46, 10: 60, 16: 78, 25: 99}
     "3":
       A1: {1.5: 13.5, 2.5: 18, 4: 24, 6: 31, 10: 42, 16: 56, 25: 73}
       B1: {1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68, 25: 89}
@@ -122,6 +124,11 @@ protection:
   # Copper resistivity at operating temperature (70 °C): 0.0225 Ω mm²/m (0.0178 at 20 °C × 1.26).
   rho_hot: 0.0225
   u0: 230
+  # Supply voltage at a fault: 5 % low for tripping, 10 % high for the largest short-circuit current
+  # (EN 60909 voltage factors, the safe side; verify). A three-phase fault gives up to twice the phase-to-neutral one.
+  u_min_factor: 0.95
+  u_max_factor: 1.1
+  ik3_factor: 2
   # Magnetic trip of MCBs as a multiple of In (SS-EN 60898-1): B 3–5, C 5–10, D 10–20; the upper value counts.
   trip_multiple: {B: 5, C: 10, D: 20}
   breaking_capacity_ka: 6        # common MCB rating (6 kA, SS-EN 60898-1)
