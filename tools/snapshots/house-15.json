@@ -1,6 +1,6 @@
 {
  "rooms": [
-  "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 switch2×2 window_outlet×2",
+  "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 smoke×1 switch2×2 window_outlet×2",
   "House/Ground floor/wc: ceiling×1 outlet×1 switch×1 wall_light×1",
   "House/Ground floor/laundry: appliance×2 ceiling×1 fixed×1 outlet×1 switch2×2",
   "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 switch×1",
@@ -23,7 +23,7 @@
   "C 5 C10 1P JFB1 L3 3G1.5 24.7m 5p Wet rooms | laundry",
   "C 6 C10 1P JFB1 L2 3G1.5 14.7m 2p Worktop 2 | kitchen",
   "C 7–9 C16 3P JFB1 L1-L3 5G2.5 11m 1p Hob | kitchen",
-  "C 10 C10 1P JFB2 L2 3G1.5 11.5m 1p Tumble dryer | laundry",
+  "C 10 C16 1P JFB2 L2 3G2.5 11.5m 1p Tumble dryer | laundry",
   "C 11 C10 1P JFB2 L3 3G1.5 10.3m 1p Dishwasher | kitchen",
   "C 12 C10 1P JFB2 L3 3G1.5 10.9m 1p Washing machine | laundry",
   "C 13 C10 1P JFB2 L2 3G1.5 54.7m 12p Lighting and outlets | hall, bedroom",
@@ -44,19 +44,22 @@
   "info bonding",
   "info isolator",
   "info legal",
-  "info zone_ip"
+  "info not_checked",
+  "info zone_ip",
+  "warn iz_group"
  ],
  "bom": [
   "consumer_unit 1",
-  "mcb_1p_c10 15",
+  "mcb_1p_c10 14",
+  "mcb_1p_c16 1",
   "mcb_3p_c16 1",
   "rcbo_1pn_10a 2",
   "rcbo_1pn_16a 1",
   "rcd_4p_40a_30ma 2",
   "spd_type2 1",
   "cable_ekk_5g10 13",
-  "pre_wired_conduit_16_3g15 525",
-  "pre_wired_conduit_16_3g25 12",
+  "pre_wired_conduit_16_3g15 513",
+  "pre_wired_conduit_16_3g25 23",
   "pre_wired_conduit_16_5g15 33",
   "pre_wired_conduit_20_5g25 11",
   "box_ceiling 12",
@@ -78,22 +81,22 @@
   "media_cabinet 1",
   "poe_switch 1",
   "patch_panel 1",
-  "smoke_alarm 2",
+  "smoke_alarm 3",
   "cable_yg_6 10",
   "earth_clamp 2",
   "isolator_25a_ip65 1"
  ],
  "totals": {
-  "bauhaus": "26410 kr + 8 unpriced",
-  "hornbach": "29360 kr + 1 unpriced",
+  "bauhaus": "26450 kr + 8 unpriced",
+  "hornbach": "29516 kr + 1 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "0 kr + 2 unpriced",
   "kjell": "1398 kr + 3 unpriced"
  },
  "cables": {
-  "3G1.5": 524.1,
+  "3G1.5": 512.6,
   "5G2.5": 11,
-  "3G2.5": 11.1,
+  "3G2.5": 22.6,
   "5G1.5": 32.3,
   "5G10": 12.2
  }

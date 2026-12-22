@@ -57,7 +57,7 @@ export function deviceRows(project, plan, board, t = ident) {
     else if (it.what === 'rcd_feed' && c) { const k = c.feed?.rcd === 'rcd300s'; device = t('RCD (jordfelsbrytare)'); rating = `4P 40 A ${k ? '300 mA S' : '30 mA'}`; groups = c.numberLabel; purpose = t(c.label ?? ''); }
     else if (c) {
       device = it.what === 'rcbo' ? t('RCBO (personskyddsautomat)') : t('MCB (dvärgbrytare)');
-      rating = `${it.what === 'rcbo' ? '1P+N' : c.poles === 3 ? '3P' : '1P'} ${c.curve ?? 'C'}${c.prot}${it.what === 'rcbo' ? ' 30 mA' : ''}`;
+      rating = `${it.what === 'rcbo' && c.poles !== 3 && c.rcdType !== 'B' ? '1P+N' : c.poles === 3 ? '3P' : '1P'} ${c.curve ?? 'C'}${c.prot}${it.what === 'rcbo' ? ` + 30 mA ${t('type')} ${c.rcdType}` : ''}`;
       groups = c.numberLabel; purpose = `${t(c.label ?? '')}${c.rooms?.length ? ` (${c.rooms.join(', ')})` : ''}`;
     }
     return { pos: `${row + 1}.${col + 1}`, device, rating, modules: it.modules, groups, purpose };
@@ -101,7 +101,7 @@ export function panelLayoutSVG(plan, board, t = ident) {
   }
   // spare
   const spare = board.size - board.modulesUsed;
-  s += `<text x="12" y="${H - 10}" font-size="8" fill="#5f6368">${esc(t('Spare modules'))}: ${spare} · ${esc(t('RCD'))}: ${board.rcds.length} × 40 A 30 mA</text>`;
+  s += `<text x="12" y="${H - 10}" font-size="8" fill="#5f6368">${esc(t('Spare modules'))}: ${spare} · ${esc(t('RCD'))}: ${board.rcds.length} × ${board.rcds[0]?.rating ?? 40} A 30 mA</text>`;
   return s + '</svg>';
 }
 

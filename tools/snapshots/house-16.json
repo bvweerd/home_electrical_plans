@@ -15,7 +15,7 @@
  ],
  "schedule": [
   "C 1 C10 1P RCBO L3 3G1.5 4.2m 1p Washing machine | laundry",
-  "C 2 C10 1P RCBO L2 3G1.5 3.5m 1p Tumble dryer | laundry",
+  "C 2 C16 1P RCBO L2 3G2.5 3.5m 1p Tumble dryer | laundry",
   "C 3 C10 1P RCBO L2 3G1.5 9m 1p Fridge/freezer | kitchen",
   "C 4 C10 1P RCBO L3 3G1.5 12.6m 1p Dishwasher | kitchen",
   "C 5–7 C16 3P RCBO L1-L3 5G2.5 13.6m 1p Hob | kitchen",
@@ -40,21 +40,22 @@
   "info bonding",
   "info isolator",
   "info legal",
+  "info not_checked",
   "info zone_ip"
  ],
  "bom": [
   "consumer_unit 1",
   "contactor_din 1",
   "mcb_3p_c16 1",
-  "rcbo_1pn_10a 15",
-  "rcbo_1pn_16a 1",
+  "rcbo_1pn_10a 14",
+  "rcbo_1pn_16a 2",
   "rcd_4p_40a_30ma 1",
   "spd_type2 1",
   "timer_din 1",
   "cable_channel 266",
   "cable_ekk_5g10 11",
-  "cable_ekk_3g15 393",
-  "cable_ekk_3g25 13",
+  "cable_ekk_3g15 390",
+  "cable_ekk_3g25 16",
   "cable_ekk_5g15 13",
   "cable_ekk_5g25 14",
   "box_ceiling 10",
@@ -80,16 +81,16 @@
   "isolator_25a_ip65 1"
  ],
  "totals": {
-  "bauhaus": "21954 kr + 8 unpriced",
-  "hornbach": "31771 kr + 1 unpriced",
+  "bauhaus": "22250 kr + 8 unpriced",
+  "hornbach": "31907 kr + 1 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "6392 kr + 0 unpriced",
   "kjell": "1398 kr + 3 unpriced"
  },
  "cables": {
-  "3G1.5": 392.7,
+  "3G1.5": 389.2,
+  "3G2.5": 16,
   "5G2.5": 13.6,
-  "3G2.5": 12.5,
   "5G1.5": 12.8,
   "5G10": 10.3
  }

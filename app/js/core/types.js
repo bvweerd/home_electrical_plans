@@ -76,7 +76,7 @@ export const APPLIANCES = {
   hood: { label: 'Cooker hood', W: 250, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 0.5, h: 2.2, fixed: true },
   hob: { label: 'Hob', W: 7400, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 0.5, single: { W: 4600, prot: 20, cable: '3G6' } },
   washing_machine: { label: 'Washing machine', W: 2000, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 0.5, h: 1.2 },
-  tumble_dryer: { label: 'Tumble dryer', W: 2500, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 0.5, h: 1.2 },
+  tumble_dryer: { label: 'Tumble dryer', W: 2500, phases: 1, dedicated: true, prot: 16, cable: '3G2.5', diversity: 0.5, h: 1.2 },
   water_heater: { label: 'Water heater', W: 3000, phases: 3, dedicated: true, prot: 10, cable: '5G1.5', diversity: 1, h: 1.5, fixed: true, single: { W: 3000, prot: 16, cable: '3G2.5' } },
   heat_pump: { label: 'Heat pump', W: 3000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 1.5, fixed: true, single: { W: 3000, prot: 16, cable: '3G2.5' } },
   // outdoor units on the façade, behind a lockable safety switch (säkerhetsbrytare) beside the unit

@@ -49,5 +49,5 @@ meter: {text: "Electricity meter where the supply enters the building.", source:
 panel.main: {text: "Consumer unit near the supply entry, in a dry room with free space in front.", source: "SS 437 01 02 § 5"}
 panel.sub: {text: "Sub-panel in the outbuilding, fed from the consumer unit.", source: "SS 436 40 00"}
 panel.media: {text: "Media cabinet near the consumer unit: the centre of the data cabling.", source: "SS-EN 50173"}
-smoke: {text: "Smoke alarm: at least one per floor, outside the bedrooms, about one per 60 m².", source: "BBR 5:254"}
+smoke: {text: "Smoke alarm: at least one per floor, outside the bedrooms, about one per 60 m².", source: "BFS 2024:7"}
 furnish: {text: "Furniture or fixture placed so the points can be planned around it; not an electrical item.", source: practice}

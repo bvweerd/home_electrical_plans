@@ -20,6 +20,7 @@ for (const f of files) {
   const src = fs.readFileSync(f, 'utf8');
   for (const m of src.matchAll(lit)) if (!m[2].includes('${')) add(m[2].replace(/\\'/g, "'"));
   // messages of the checks: msg(level, code, 'text', …)
+  for (const m of src.matchAll(/export const NOT_CHECKED = '((?:\\'|[^'])+)'/g)) add(m[1]);
   for (const m of src.matchAll(/msg\('\w+', '\w+', '((?:\\'|[^'])+)'/g)) add(m[1].replace(/\\'/g, "'"));
   // labels translated later: field('Label', …), and { key: 'Text' } maps on lines with opts(/sel(/t({ or in
   // the hints, short-name and group maps

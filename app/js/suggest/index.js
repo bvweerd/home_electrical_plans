@@ -1,7 +1,7 @@
 // Suggestion engine: furnish rooms, place points, consumer unit, media cabinet, meter, smoke alarms, access
 // points and outdoor points. Pinned and user-made objects are kept; a new run replaces only unpinned
 // suggestions ("origin: rule:…").
-import { area, centroid, dist, manhattan, pointInPoly, add, mul } from '../core/geom.js';
+import { area, centroid, dist, manhattan, pointInPoly, add, mul, adjacent } from '../core/geom.js';
 import { uid, floorsOf } from '../core/model.js';
 import { WET_ROOMS, APPLIANCES, isLowVoltage } from '../core/types.js';
 import { furnishRoom } from './furnish.js';
@@ -85,14 +85,13 @@ function windowControl(project, building, rules) {
 
 function smokeAlarms(project, floor, rules) {
   if (floor.points.some((p) => p.type === 'smoke' && p.pinned)) return;
-  const fromWall = rules.placement.clearances.smoke_from_wall;
   const total = floor.rooms.reduce((s, r) => s + area(r.poly), 0);
   const placed = [];
   const put = (room, why) => {
     const c = centroid(room.poly);
     const p = { ...c };
     if (!pointInPoly(p, room.poly)) return;
-    if (placed.some((q) => dist(q, p) < 3)) return;
+    if (why !== 'bedroom' && placed.some((q) => dist(q, p) < 3)) return;
     placed.push(floor.points.push(ceilingPoint('smoke', p, room, { rule: `smoke.${why}`, wired: project.settings.smokeWired })) && p);
   };
   // outside the bedrooms: the circulation rooms
@@ -108,7 +107,11 @@ function smokeAlarms(project, floor, rules) {
     if (placed.length >= need) break;
     put(r, 'coverage');
   }
-  void fromWall;
+  // every bedroom has an alarm inside or just outside it (a room on the other side of one of its walls)
+  for (const r of floor.rooms.filter((x) => x.type === 'bedroom')) {
+    if (floor.points.some((p) => p.type === 'smoke' && floor.rooms.some((q) => pointInPoly(p, q.poly) && (q === r || adjacent(q.poly, r.poly))))) continue;
+    put(r, 'bedroom');
+  }
 }
 
 function accessPoints(project, floor, rules) {
@@ -277,13 +280,17 @@ function heatPump(project, rules) {
 
 /**
  * Solar PV inverter and home battery (settings.pvKw, settings.batteryKw): fixed connections on the wall of the
- * consumer unit or nearby (practice: short AC cable, the inverter in a dry, ventilated room).
+ * consumer unit or nearby (practice: short AC cable, the inverter in a dry, ventilated room). The battery goes
+ * to a technical room, garage, storage or laundry when the floor has one.
  */
 /** Only the inverter and battery connections again (after their settings change); other objects stay. */
 export function suggestGeneration(project) {
   for (const { floor } of floorsOf(project)) floor.points = floor.points.filter((p) => !(isSuggestion(p) && (p.appliance === 'pv_inverter' || p.appliance === 'battery')));
   pvAndBattery(project);
 }
+
+/** Rooms for a home battery, best first: not in a living space or an escape route. */
+const BATTERY_ROOMS = ['technical', 'garage', 'storage', 'laundry'];
 
 function pvAndBattery(project) {
   const s = project.settings;
@@ -294,7 +301,9 @@ function pvAndBattery(project) {
   if (!panel) return;
   for (const [appliance, on] of want) {
     if (!on || project.buildings.some((b) => b.floors.some((f) => f.points.some((p) => p.appliance === appliance && !isSuggestion(p))))) continue;
-    const room = at.rooms.find((r) => r.id === panel.roomId);
+    const rank = (r) => (BATTERY_ROOMS.includes(r.type) ? BATTERY_ROOMS.indexOf(r.type) : 99);
+    const better = appliance === 'battery' ? at.rooms.filter((r) => rank(r) < 99).sort((a, b) => rank(a) - rank(b))[0] : null;
+    const room = better ?? at.rooms.find((r) => r.id === panel.roomId);
     if (!room) continue;
     // nearest free wall spot: same wall as the panel first, ≥ 0.6 m from the panel and other points
     let best = null;
@@ -303,7 +312,7 @@ function pvAndBattery(project) {
         if (e.openings.some((o) => sp > o.s0 - 0.2 && sp < o.s1 + 0.2)) continue;
         const q = posOn(e, sp);
         if (dist(q, panel) < 0.6 || at.points.some((x) => x.roomId === room.id && x.h != null && dist(x, q) < 0.5)) continue;
-        const cost = e.i === panel.edge ? Math.abs(sp - panel.s) : 3 + dist(q, panel);
+        const cost = room.id === panel.roomId && e.i === panel.edge ? Math.abs(sp - panel.s) : 3 + dist(q, panel);
         if (!best || cost < best.cost) best = { e, sp, q, cost };
       }
     }

@@ -35,7 +35,7 @@ export function revisionsHTML(project, t = ident) {
 
 /**
  * Inspection and test protocol: a visual inspection checklist and one row per group with the calculated limits
- * and empty fields for the measurements. SS 436 40 00 chapter 6 (HD 60364-6); ELSÄK-FS 2022:3 egenkontroll.
+ * and empty fields for the measurements. SS 436 40 00 chapter 6 (HD 60364-6); ELSÄK-FS 2017:3 egenkontroll.
  */
 export function protocolHTML(project, analysis, t = ident) {
   const visual = [
@@ -55,7 +55,8 @@ export function protocolHTML(project, analysis, t = ident) {
   const rcds = [];
   for (const board of analysis.plan.boards) {
     for (const r of board.rcds ?? []) rcds.push(`<tr><td>${esc(boardShort(analysis.plan, board))} ${esc(r.id)}</td><td>${esc(`${r.ma} mA ${t('type')} ${r.type}`)}</td>${blank.repeat(4)}</tr>`);
-    for (const c of board.circuits.filter((x) => x.rcd === 'RCBO')) rcds.push(`<tr><td>${esc(boardShort(analysis.plan, board))} ${esc(c.numberLabel)} RCBO</td><td>30 mA</td>${blank.repeat(4)}</tr>`);
+    for (const c of board.circuits.filter((x) => x.kind === 'feed' && x.feed.rcd !== 'none')) rcds.push(`<tr><td>${esc(boardShort(analysis.plan, board))} ${esc(c.numberLabel)}</td><td>${esc(c.rcd)} ${esc(t('type'))} A</td>${blank.repeat(4)}</tr>`);
+    for (const c of board.circuits.filter((x) => x.rcd === 'RCBO')) rcds.push(`<tr><td>${esc(boardShort(analysis.plan, board))} ${esc(c.numberLabel)} RCBO</td><td>${esc(`30 mA ${t('type')} ${c.rcdType}`)}</td>${blank.repeat(4)}</tr>`);
   }
   const s = project.settings;
   return `<div class="protocol">
@@ -66,9 +67,9 @@ export function protocolHTML(project, analysis, t = ident) {
 <p class="note">${esc(t('Insulation resistance at 500 V DC: at least 1 MΩ. Zs measured must stay below the maximum. Continuity of the protective conductor: a low reading, compare with the cable length. Polarity: phase switched.'))}</p>
 <table class="schedule"><thead><tr><th>${esc(t('Group'))}</th><th>${esc(t('Purpose'))}</th><th>${esc(t('Protection'))}</th><th>${esc(t('Cable'))}</th><th>RCD</th><th>Zs max (Ω)</th><th>Zs ${esc(t('calc.'))} (Ω)</th><th>R PE (Ω)</th><th>Riso (MΩ)</th><th>Zs ${esc(t('measured'))} (Ω)</th><th>${esc(t('Polarity'))}</th><th>${esc(t('OK'))}</th></tr></thead><tbody>${groups.join('')}</tbody></table>
 <h3>${esc(t('RCD tests'))}</h3>
-<p class="note">${esc(t('Trip time at IΔn at most 300 ms, at 5 × IΔn at most 40 ms; the test button works.'))}</p>
+<p class="note">${esc(t('Trip time at IΔn at most 300 ms, at 5 × IΔn at most 40 ms (type S: at most 500 ms and 150 ms); the test button works.'))}</p>
 <table class="schedule"><thead><tr><th>RCD</th><th>${esc(t('Rating'))}</th><th>t ${esc(t('at'))} IΔn (ms)</th><th>t ${esc(t('at'))} 5×IΔn (ms)</th><th>${esc(t('Test button'))}</th><th>${esc(t('OK'))}</th></tr></thead><tbody>${rcds.join('')}</tbody></table>
-<p class="note">${esc(t('Sources: SS 436 40 00 chapter 6 (verification); ELSÄK-FS 2022:3 (egenkontroll). The installer fills in and keeps this protocol.'))}</p></div>`;
+<p class="note">${esc(t('Sources: SS 436 40 00 chapter 6 (verification); ELSÄK-FS 2017:3 (egenkontroll). The installer fills in and keeps this protocol.'))}</p></div>`;
 }
 
 /**
@@ -86,7 +87,7 @@ export function notificationRows(project, analysis, t = ident) {
   // generation and storage from the settings, with the protection of their circuit when it is placed
   const circ = (key) => analysis.plan.boards.flatMap((b) => b.circuits).find((c) => c.appliance === key);
   const prot = (c) => (c ? `${c.curve ?? 'C'}${c.prot}` : '');
-  const phases = (c, kw) => (c ? (c.poles === 3 ? 3 : 1) : s.phases === 1 || kw <= 3.68 ? 1 : 3);
+  const phases = (c, kw) => (c ? (c.poles === 3 ? 3 : 1) : s.phases === 1 || kw <= 3 ? 1 : 3);
   if (Number(s.pvKw) > 0) { const c = circ('pv_inverter'); rows.push({ what: t('Solar panels (micro-production)'), kw: Number(s.pvKw), phases: phases(c, Number(s.pvKw)), prot: prot(c), gen: true }); }
   if (Number(s.batteryKwh) > 0 || Number(s.batteryKw) > 0) {
     const c = circ('battery');

@@ -1,10 +1,11 @@
 // Shopping list (BOM): counts from points, panels and runs → catalogue items → packs/rolls and prices per
 // store. Only catalogue items: an unknown item is reported, never guessed.
 import { CONSTRUCTION } from '../core/model.js';
+import { bondingSize } from './checks.js';
 
 const CABLE_ITEM = {
-  conduit: { '3G6': 'cable_n1xv_3g6', '3G1.5': 'pre_wired_conduit_16_3g15', '5G1.5': 'pre_wired_conduit_16_5g15', '3G2.5': 'pre_wired_conduit_16_3g25', '5G2.5': 'pre_wired_conduit_20_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16' },
-  surface: { '3G6': 'cable_n1xv_3g6', '3G1.5': 'cable_ekk_3g15', '5G1.5': 'cable_ekk_5g15', '3G2.5': 'cable_ekk_3g25', '5G2.5': 'cable_ekk_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16' },
+  conduit: { '3G6': 'cable_n1xv_3g6', '3G1.5': 'pre_wired_conduit_16_3g15', '5G1.5': 'pre_wired_conduit_16_5g15', '3G2.5': 'pre_wired_conduit_16_3g25', '5G2.5': 'pre_wired_conduit_20_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16', '5G25': 'cable_ekk_5g25_feed', '3G10': 'cable_n1xv_3g10' },
+  surface: { '3G6': 'cable_n1xv_3g6', '3G1.5': 'cable_ekk_3g15', '5G1.5': 'cable_ekk_5g15', '3G2.5': 'cable_ekk_3g25', '5G2.5': 'cable_ekk_5g25', '5G6': 'cable_ekk_5g6', '5G10': 'cable_ekk_5g10', '5G16': 'cable_ekk_5g16', '5G25': 'cable_ekk_5g25_feed', '3G10': 'cable_n1xv_3g10' },
 };
 const GROUND_ITEM = { 'N1XE-U 5G10': 'cable_ground_n1xe_5g10', 'N1XE-U 5G6': 'cable_ground_n1xe_5g6', 'N1XE-U 5G16': 'cable_ground_n1xe_5g16', 'N1XV-U 3G6': 'cable_n1xv_3g6', 'N1XV-U 3G10': 'cable_n1xv_3g10' };
 
@@ -57,7 +58,7 @@ export function countMaterials(project, plan, runs) {
   if (doorbells) add('doorbell_chime', 1, 'one chime for all push buttons; bell transformer or battery per chime');
   // main protective bonding (skyddsutjämning): incoming metal pipes to the main earthing terminal
   const newMain = plan.boards.some((b) => b.panel.kind === 'main' && b.panel.status !== 'existing');
-  if (newMain) { add('cable_yg_6', 10, 'main protective bonding: water, district heating, gas'); add('earth_clamp', 2, 'main protective bonding'); }
+  if (newMain) { add(bondingSize(s.mainFuse) > 6 ? 'cable_yg_16' : 'cable_yg_6', 10, 'main protective bonding: water, district heating, gas'); add('earth_clamp', 2, 'main protective bonding'); }
   // TT: own earth electrode (jordtag) per building with a panel
   const ttBuildings = new Set(plan.boards.filter((b) => b.panel.status !== 'existing').map((b) => b.building));
   if (s.earthing === 'TT' && ttBuildings.size) {
@@ -99,15 +100,18 @@ export function countMaterials(project, plan, runs) {
   // panels
   for (const board of plan.boards) {
     if (board.panel.status !== 'existing') add(board.panel.kind === 'main' ? 'consumer_unit' : 'consumer_unit_small', 1, `${board.size} modules`);
-    add('rcd_4p_40a_30ma', board.rcds.length, 'RCDs');
+    for (const r of board.rcds) add(`rcd_4p_${r.rating}a_30ma`, 1, 'RCDs');
     if (board.panel.kind === 'main' && board.layout.some((l) => l.what === 'spd')) add('spd_type2', 1);
     for (const c of board.circuits) {
       if (c.kind === 'feed' && c.feed?.rcd === 'rcd300s') add('rcd_4p_40a_300ma_s', 1, 'feed to the sub-panel: selective installation protection');
       if (c.kind === 'feed' && c.feed?.rcd === 'rcd30') add('rcd_4p_40a_30ma', 1, 'feed to the sub-panel');
+      // the catalogue lists curve C; another curve is named on the line
+      const why = c.curve && c.curve !== 'C' ? `group ${c.numberLabel}: curve ${c.curve}` : undefined;
       if (c.rcd === 'RCBO') {
-        if (c.poles === 3) { add(c.kind === 'ev' ? 'rcd_4p_40a_30ma_b' : 'rcd_4p_40a_30ma', 1, c.kind === 'ev' ? 'EV: type B, or type A if the charger has 6 mA DC detection' : 'RCD for a 3-phase circuit'); add(`mcb_3p_c${c.prot}`, 1); }
-        else add(`rcbo_1pn_${c.prot}a`, 1);
-      } else add(c.poles === 3 ? `mcb_3p_c${c.prot}` : `mcb_1p_c${c.prot}`, 1);
+        if (c.poles === 3) { const typeB = c.kind === 'ev' || c.rcdType === 'B'; add(typeB ? 'rcd_4p_40a_30ma_b' : 'rcd_4p_40a_30ma', 1, c.kind === 'ev' ? 'EV: type B, or type A if the charger has 6 mA DC detection' : typeB ? 'inverter: type B, or type A if the manufacturer excludes DC fault current' : 'RCD for a 3-phase circuit'); add(`mcb_3p_c${c.prot}`, 1, why); }
+        else if (c.rcdType === 'B') { add('rcd_4p_40a_30ma_b', 1, 'inverter: type B, or type A if the manufacturer excludes DC fault current'); add(`mcb_1p_c${c.prot}`, 1, why); }
+        else add(`rcbo_1pn_${c.prot}a`, 1, why);
+      } else add(c.poles === 3 ? `mcb_3p_c${c.prot}` : `mcb_1p_c${c.prot}`, 1, why);
     }
     if (board.layout.some((l) => l.what === 'timer')) { add('timer_din', 1); add('contactor_din', 1); }
   }

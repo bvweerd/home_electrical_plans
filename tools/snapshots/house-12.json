@@ -7,7 +7,7 @@
   "House/Ground floor/laundry: appliance×2 ceiling×1 fixed×1 outlet×2 switch×1",
   "House/Ground floor/bathroom: ceiling×1 fixed×1 outlet×1 switch×1 wall_light×1",
   "House/Ground floor/kitchen: appliance×2 ceiling×1 data×1 fixed×1 hob×1 outlet×2 switch×1 switch2×2 under_cabinet×1 window_outlet×1 worktop_outlet×4",
-  "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 switch×1 window_outlet×3"
+  "House/Ground floor/bedroom: ceiling×1 data×1 outlet×4 smoke×1 switch×1 window_outlet×3"
  ],
  "panels": [
   "House/main@laundry",
@@ -20,7 +20,7 @@
   "C 4 C10 1P JFB1 L3 3G1.5 35.9m 8p Lighting and outlets | kitchen",
   "C 5 C10 1P JFB1 L2 3G1.5 47.5m 10p Wet rooms | laundry, bathroom",
   "C 6–8 C16 3P JFB1 L1-L3 5G2.5 12.6m 1p Hob | kitchen",
-  "C 9 C10 1P JFB2 L2 3G1.5 3.5m 1p Tumble dryer | laundry",
+  "C 9 C16 1P JFB2 L2 3G2.5 3.5m 1p Tumble dryer | laundry",
   "C 10 C10 1P JFB2 L3 3G1.5 13.6m 1p Dishwasher | kitchen",
   "C 11 C10 1P JFB2 L3 3G1.5 4.2m 1p Washing machine | laundry",
   "C 12 C10 1P JFB2 L3 3G1.5 34.9m 6p Lighting and outlets | bedroom",
@@ -41,19 +41,23 @@
   "info bonding",
   "info isolator",
   "info legal",
-  "info zone_ip"
+  "info not_checked",
+  "info zone_ip",
+  "warn iz_group",
+  "warn iz_group"
  ],
  "bom": [
   "consumer_unit 1",
-  "mcb_1p_c10 14",
+  "mcb_1p_c10 13",
+  "mcb_1p_c16 1",
   "mcb_3p_c16 1",
   "rcbo_1pn_10a 2",
   "rcbo_1pn_16a 1",
   "rcd_4p_40a_30ma 2",
   "spd_type2 1",
   "cable_ekk_5g10 10",
-  "pre_wired_conduit_16_3g15 418",
-  "pre_wired_conduit_16_3g25 14",
+  "pre_wired_conduit_16_3g15 415",
+  "pre_wired_conduit_16_3g25 17",
   "pre_wired_conduit_16_5g15 24",
   "pre_wired_conduit_20_5g25 13",
   "box_airtight 24",
@@ -75,22 +79,22 @@
   "media_cabinet 1",
   "poe_switch 1",
   "patch_panel 1",
-  "smoke_alarm 2",
+  "smoke_alarm 3",
   "cable_yg_6 10",
   "earth_clamp 2",
   "isolator_25a_ip65 1"
  ],
  "totals": {
-  "bauhaus": "26716 kr + 7 unpriced",
-  "hornbach": "26982 kr + 2 unpriced",
+  "bauhaus": "26756 kr + 7 unpriced",
+  "hornbach": "27138 kr + 2 unpriced",
   "byggmax": "0 kr + 0 unpriced",
   "jula": "0 kr + 0 unpriced",
   "kjell": "1398 kr + 3 unpriced"
  },
  "cables": {
-  "3G1.5": 417.7,
+  "3G1.5": 414.2,
   "5G2.5": 12.6,
-  "3G2.5": 13.2,
+  "3G2.5": 16.7,
   "5G1.5": 23.6,
   "5G10": 9.8
  }

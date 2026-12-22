@@ -215,7 +215,8 @@ export class SidePanel {
       h += `<h3>${esc(t('Group'))} ${esc(c.numberLabel)}: ${esc(t(c.label))}</h3>`;
       h += field('Label', `<input data-ov="label" value="${esc(ov.label ?? '')}" placeholder="${esc(t(c.label))}">`);
       h += field('Protection (A)', `<select data-ov="prot"><option value="">${esc(t('automatic'))} (${c.prot})</option>${RATINGS.map((a) => `<option${ov.prot === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
-      h += field('Cable', `<select data-ov="cable"><option value="">${esc(t('automatic'))} (${c.cable})</option>${['3G1.5', '3G2.5', '3G6', '5G1.5', '5G2.5', '5G6', '5G10'].map((a) => `<option${ov.cable === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
+      h += field('Trip curve', `<select data-ov="curve"><option value="">${esc(t('automatic'))} (${c.curve})</option>${['B', 'C'].map((a) => `<option${ov.curve === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
+      h += field('Cable', `<select data-ov="cable"><option value="">${esc(t('automatic'))} (${c.cable})</option>${['3G1.5', '3G2.5', '3G6', '5G1.5', '5G2.5', '5G6', '5G10', '5G16'].map((a) => `<option${ov.cable === a ? ' selected' : ''}>${a}</option>`).join('')}</select>`);
       const board = an.plan.boards.find((b) => b.circuits.includes(c));
       h += field('RCD', this.rcdSelect(board, c));
       if (c.poles !== 3 && board.phases !== 1) h += field('Phase', this.phaseSelect(c));
@@ -290,7 +291,7 @@ export class SidePanel {
     h += field('Phases', `<select data-feed="${bld.id}" data-fprop="phases"${s.phases === 1 ? ' disabled' : ''}>${o('', f.phases, `${t('automatic')} (${fs.phases})`)}${o(1, f.phases, '1 (230 V)')}${o(3, f.phases, '3 (400 V)')}</select>`);
     h += field('Breaker in the main panel (A)', `<select data-feed="${bld.id}" data-fprop="prot">${o('', f.prot, `${t('automatic')} (${fs.prot})`)}${RATINGS.map((a) => o(a, f.prot, `${a}${a >= s.mainFuse ? ` (≥ ${t('main fuse')})` : ''}`)).join('')}</select>`);
     h += field('Cable', `<select data-feed="${bld.id}" data-fprop="cable">${o('', f.cable, `${t('automatic')} (${fs.cable})`)}${(fs.phases === 3 ? ['5G6', '5G10', '5G16'] : ['3G6', '3G10']).map((c) => o(c, f.cable, c)).join('')}</select>`);
-    h += field('RCD in the main panel', `<select data-feed="${bld.id}" data-fprop="rcd">${o('', f.rcd, t('none (30 mA in the sub-panel)'))}${o('rcd300s', f.rcd, t('300 mA type S (selective)'))}${o('rcd30', f.rcd, t('30 mA (not selective)'))}</select>`);
+    h += field('RCD in the main panel', `<select data-feed="${bld.id}" data-fprop="rcd">${o('', f.rcd, `${t('automatic')} (${t(s.earthing === 'TT' ? '300 mA type S (selective)' : 'none (30 mA in the sub-panel)')})`)}${o('none', f.rcd, t('none (30 mA in the sub-panel)'))}${o('rcd300s', f.rcd, t('300 mA type S (selective)'))}${o('rcd30', f.rcd, t('30 mA (not selective)'))}</select>`);
     h += `</div><p class="muted">${esc(t('Ground cable'))}: ${esc(fs.ground)}. ${esc(t('The sub-panel has its own main switch and 30 mA RCDs. A 300 mA type S RCD in the main panel is allowed as extra fire protection; it does not replace the 30 mA RCDs.'))}</p>`;
     return h;
   }
