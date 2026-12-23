@@ -220,13 +220,17 @@ function placePanels(project, building, rules) {
   }
 }
 
-/** EV charger: on the garage/outbuilding façade if there is one, otherwise beside the main entrance. */
+/**
+ * EV charger: on the garage/outbuilding façade if there is one, otherwise beside the main entrance; no free façade
+ * there: on another one of the building. None at all: the check `ev_missing` says so.
+ */
 function evCharger(project, rules) {
   if (!project.settings.ev) return;
   if (project.buildings.some((b) => b.floors.some((f) => f.points.some((p) => p.type === 'ev_charger' && !isSuggestion(p))))) return;
   const host = project.buildings.find((b) => b.kind === 'garage') ?? project.buildings.find((b) => b.kind === 'main');
   const floor = host.floors[0];
-  const rooms = host.kind === 'garage' ? floor.rooms : [mainEntranceRoom(floor)].filter(Boolean);
+  const first = host.kind === 'garage' ? null : mainEntranceRoom(floor);
+  const rooms = [first, ...floor.rooms.filter((r) => r !== first && r.type !== 'outdoor')].filter(Boolean);
   for (const room of rooms) {
     const E = roomEdges(floor, room);
     for (const e of E.filter((x) => x.exterior)) {

@@ -17,13 +17,20 @@ export class Dialogs {
     this.form.innerHTML = html;
     linkLabels(this.form);
     return new Promise((resolve) => {
-      const done = (val) => { this.dlg.close(); this.form.onsubmit = null; this.form.onclick = null; resolve(val); };
+      const done = (val) => { this.dlg.close(); this.form.onsubmit = null; this.form.onclick = null; this.form.onkeydown = null; resolve(val); };
       this.form.onsubmit = (e) => {
         e.preventDefault();
         const btn = e.submitter;
         if (btn?.value === 'cancel') return done(null);
         const r = onSubmit?.(new FormData(this.form), btn?.value);
         if (r !== false) done(r ?? true);
+      };
+      // Enter in a field: the browser presses the first button of the form, which is Cancel. Press the main one.
+      this.form.onkeydown = (e) => {
+        const main = this.form.querySelector('button.primary[value]');
+        if (e.key !== 'Enter' || e.isComposing || !main || !e.target.matches('input:not([type="checkbox"], [type="radio"], [type="file"])')) return;
+        e.preventDefault();
+        this.form.requestSubmit(main);
       };
       this.form.onclick = (e) => {
         const card = e.target.closest('[data-choice]');

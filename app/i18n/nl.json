@@ -822,5 +822,6 @@
  "Walls": "Muren",
  "With an RCBO per group a fault switches off only that group. Grouped RCDs cost less.": "Met een aardlekautomaat per groep schakelt bij een fout alleen die groep uit. Gedeelde aardlekschakelaars kosten minder.",
  "yes": "ja",
- "no": "nee"
+ "no": "nee",
+ "An EV charger is asked for in the settings, but there is none on the plan: no free wall of 0.6 m outside was found, or it was removed. Place it yourself.": "In de instellingen is een laadpaal gevraagd, maar hij staat niet op het plan: er is geen vrije buitenmuur van 0,6 m gevonden, of hij is verwijderd. Plaats hem zelf."
 }

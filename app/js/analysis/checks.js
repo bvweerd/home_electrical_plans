@@ -193,6 +193,7 @@ export function runChecks(project, plan, runs, load, rules) {
   if (load) {
     if (load.worst > load.mainFuse) msg('error', 'main_fuse', 'Estimated load {a} A on the busiest phase is above the main fuse {f} A.', { a: load.worst, f: load.mainFuse }, [], SRC.load);
     else if (load.worst > 0.8 * load.mainFuse) msg('warn', 'main_fuse_near', 'Estimated load {a} A is close to the main fuse {f} A.', { a: load.worst, f: load.mainFuse }, [], SRC.load);
+    if (project.settings.ev && project.buildings.some((b) => b.floors.some((f) => f.points.length)) && !project.buildings.some((b) => b.floors.some((f) => f.points.some((p) => p.type === 'ev_charger')))) msg('warn', 'ev_missing', 'An EV charger is asked for in the settings, but there is none on the plan: no free wall of 0.6 m outside was found, or it was removed. Place it yourself.');
     if (load.evA > 0 && project.settings.evLoadBalancing && load.evWithBalancingA < load.evA) msg('info', 'ev_balancing', 'EV charger: with load balancing about {a} A per phase is left for charging.', { a: load.evWithBalancingA }, [], SRC.load);
     if (load.evA > 0 && !project.settings.evLoadBalancing && load.totalA > load.mainFuse) msg('error', 'ev_fuse', 'EV charger without load balancing exceeds the main fuse.', {}, [], SRC.load);
     if (project.settings.phases !== 1 && load.imbalancePct > rules.placement.limits.phase_imbalance_pct) msg('info', 'imbalance', 'Phase loads differ by {p} %.', { p: load.imbalancePct }, []);

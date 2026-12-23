@@ -244,3 +244,10 @@ test('designs saved before these rules still open, also through a share link', a
   assert.ok(!a.bom.unknown.length);
   assert.ok(codes(a).includes('not_checked'));
 });
+
+test('an EV charger that is asked for and is not on the plan is reported', () => {
+  const points = [outlet('o', 1, 0)];
+  assert.ok(codes(run({ settings: { ev: true }, points }), 'warn').includes('ev_missing'));
+  assert.ok(!codes(run({ settings: { ev: true }, points: [...points, { id: 'ev', type: 'ev_charger', x: 0, y: 1, h: 1.2, angle: 0, roomId: 'hall', outdoor: true }] })).includes('ev_missing'));
+  assert.ok(!codes(run({ points })).includes('ev_missing'));
+});
