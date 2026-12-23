@@ -24,7 +24,8 @@ const NUMBERS = new Set(['x', 'y', 'h', 'w', 'd', 't', 'width', 'thickness', 'si
   'sockets', 'ports', 'rcdCount', 'modules', 'side', 'prot', 'phases', 'order', 'version']);
 // a number a house cannot have would stall the analysis (an RCD count of a thousand million, a wall to the moon)
 const MOST = { rcdCount: 24, modules: 288, ports: 48, sockets: 24 }, FAR = 1e5;
-const TEXTS = new Set(['name', 'label', 'circuit', 'note', 'rev', 'date', 'origin']);
+const TEXTS = new Set(['name', 'label', 'circuit', 'note', 'rev', 'date', 'origin',
+  'address', 'property', 'company', 'person', 'registration']);
 const IDS = new Set(['id', 'wallId', 'roomId']);
 const TOKEN = /^[\w.,+:#/() ×-]{0,60}$/;
 const IMAGE = /^(data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]*|\.\.\/docs\/img\/[\w-]+\.png)$/;
@@ -124,9 +125,10 @@ function cleanSettings(s, defaults) {
 
 export function sanitize(p, defaults = {}) {
   if (!isObject(p) || (p.buildings !== undefined && !Array.isArray(p.buildings))) throw new NotAProject('not a project');
-  const { settings, buildings, overrides, revisions, ...rest } = p;
+  const { settings, buildings, overrides, revisions, details, ...rest } = p;
   const out = { ...fields(rest), settings: cleanSettings(settings, defaults), overrides: map(overrides, (k) => k, (x) => fields(x)) };
   if (buildings) out.buildings = buildings.filter(isObject).map(cleanBuilding);
+  if (isObject(details)) out.details = fields(details);
   if (revisions) out.revisions = list(revisions).filter(isObject).map((r) => fields(r));
   return out;
 }

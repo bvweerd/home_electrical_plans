@@ -171,7 +171,6 @@
  "Let suggestions replace them": "Laat voorstellen deze vervangen",
  "Level": "Niveau",
  "Lighting and outlets": "Verlichting en contactdozen",
- "Link copied (without the background image).": "Link gekopieerd (zonder achtergrondafbeelding).",
  "Living room": "Woonkamer",
  "Load estimate": "Belastingschatting",
  "Loop box to box (genomgående)": "Doorlussen van doos naar doos (genomgående)",
@@ -725,7 +724,6 @@
  "Electrician (estimate, after ROT)": "Elektricien (schatting, na ROT)",
  "if you do the preparation": "als je het voorbereidende werk doet",
  "Suggested: {n} points in {g} groups. Everything can be changed.": "Voorgesteld: {n} punten in {g} groepen. Alles kan worden aangepast.",
- "The browser did not allow copying. Select the link and copy it (Ctrl/⌘ + C). The background image is not included.": "De browser stond kopiëren niet toe. Selecteer de link en kopieer hem (Ctrl/⌘ + C). De achtergrondafbeelding zit er niet bij.",
  "\"{name}\" has no sub-panel: its groups run from the main panel. The cables in the ground are not in this plan or the shopping list; place a sub-panel.": "\"{name}\" heeft geen onderverdeler: de groepen lopen vanaf de hoofdkast. De kabels in de grond staan niet in dit plan of op de boodschappenlijst; plaats een onderverdeler.",
  "A panel stands in a bathroom zone in \"{name}\": not allowed. Move it to a dry room.": "Een groepenkast staat in een badkamerzone in \"{name}\": niet toegestaan. Verplaats hem naar een droge ruimte.",
  "Floor \"{floor}\": place a smoke alarm above the stairs to the other floor.": "Verdieping \"{floor}\": plaats een rookmelder boven de trap naar de andere verdieping.",
@@ -840,5 +838,15 @@
  "Suggest for this room": "Voorstellen voor deze ruimte",
  "Choose the type of the room first.": "Kies eerst het type van de ruimte.",
  "Suggested for this room: {n} points. The other rooms did not change.": "Voorgesteld voor deze ruimte: {n} punten. De andere ruimtes zijn niet veranderd.",
- "Its window outlets are not on the switch for the window outlets yet.": "De raamcontactdozen hier zitten nog niet op de schakelaar voor de raamcontactdozen."
+ "Its window outlets are not on the switch for the window outlets yet.": "De raamcontactdozen hier zitten nog niet op de schakelaar voor de raamcontactdozen.",
+ "Link copied (without the background image, the address and the names).": "Link gekopieerd (zonder achtergrondafbeelding, adres en namen).",
+ "The browser did not allow copying. Select the link and copy it (Ctrl/⌘ + C). The background image, the address and the names are not included.": "De browser stond kopiëren niet toe. Selecteer de link en kopieer hem (Ctrl/⌘ + C). De achtergrondafbeelding, het adres en de namen zitten er niet bij.",
+ "Address": "Adres",
+ "Installer": "Installateur",
+ "Property designation (fastighetsbeteckning)": "Kadastrale aanduiding (fastighetsbeteckning)",
+ "Installer: company": "Installateur: bedrijf",
+ "Installer: person": "Installateur: persoon",
+ "Registration or authorisation number": "Registratie- of erkenningsnummer",
+ "6. Address and installer": "6. Adres en installateur",
+ "Printed on the protocol and the drawings, and kept in a saved file; a copied link leaves them out.": "Staan op het protocol en de tekeningen en in een opgeslagen bestand; een gekopieerde link laat ze weg."
 }

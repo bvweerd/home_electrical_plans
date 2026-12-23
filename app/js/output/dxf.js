@@ -3,6 +3,7 @@
 // flipped). Layers: WALLS, OPENINGS, ROOMS, POINTS, PANELS, RUNS, DATA, TEXT. No DOM.
 const n = (v) => (Math.round(v * 10000) / 10000).toString();
 import { runParts } from '../analysis/runs.js';
+import { detailLines } from './drawing.js';
 
 // R12 files are not UTF-8: non-ASCII characters (å, ä, ö, ·) go as \U+XXXX, which CAD programs read.
 const ascii = (s) => String(s).replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => `\\U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
@@ -64,6 +65,7 @@ export function floorDxf(project, building, floor, analysis, { t = (s) => s } = 
   for (const d of analysis?.runs?.data ?? []) for (const pt of runParts(d)) if (pt.floorId === floor.id && pt.path?.length > 1) poly('DATA', local(pt.path), false);
   const maxY = Math.max(0, ...floor.walls.flatMap((w) => [w.a.y, w.b.y]));
   text('TEXT', { x: 0, y: maxY + 1 }, 0.25, `${project.name} · ${building.name} · ${floor.name} · ${t('Planning basis, not an installation drawing')}`);
+  detailLines(project, t).forEach((s, i) => text('TEXT', { x: 0, y: maxY + 1.4 + 0.4 * i }, 0.25, s));
   g(0, 'ENDSEC'); g(0, 'EOF');
   return out.join('\n') + '\n';
 }

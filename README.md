@@ -26,7 +26,7 @@ panels; link switches to lights) and **Routes** (click a point or a route to see
 Rulers, a grid and a scale bar show the size; a selected wall or door shows its dimensions.
 
 **Open the app:** <https://bvweerd.github.io/home_electrical_plans/app/> (runs in your browser; your project stays
-in your browser unless you save or share it).
+in your browser unless you save or share it; a share link leaves out the address and the names).
 
 > **Legal note:** in Sweden, fixed electrical installation work must be done by a registered electrical installation
 > company (Elsäkerhetslagen 2016:732). This is a *planning* tool: a basis to discuss with your electrician, not a

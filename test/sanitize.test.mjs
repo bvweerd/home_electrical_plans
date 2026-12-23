@@ -50,6 +50,7 @@ test('a project written by the app passes unchanged', () => {
 test('markup in any value of a project never reaches the drawing or the report as markup', () => {
   const payload = '"><img src=x onerror=alert(1)>';
   const base = house();
+  base.details = { address: 'Storgatan 1', property: 'Lunden 4:12', company: 'El AB', person: 'Kim', registration: '77' };
   base.revisions = [{ rev: 'A', date: '2026-01-01', note: 'first' }];
   base.buildings[0].floors[0].background = { src: 'data:image/png;base64,AAAA', x: 0, y: 0, scale: 50, w: 100, h: 100, opacity: 0.3 };
   const all = [...places(base)].length;

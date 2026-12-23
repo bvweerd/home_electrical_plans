@@ -4,7 +4,7 @@ import { ROOM_TYPES } from '../core/types.js';
 import { area, bbox, centroid } from '../core/geom.js';
 import { generateHouse, rectBuilding } from '../import/generate.js';
 import { t, linkLabels, infoButton } from './i18n.js';
-import { STATUS, nextRevision } from '../output/documents.js';
+import { STATUS, DETAILS, nextRevision } from '../output/documents.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -181,6 +181,9 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
         + `<div class="field"><label>${esc(t('New revision'))} ${esc(nextRevision(project))}</label><input name="revisionNote" placeholder="${esc(t('what changed (empty: no new revision)'))}"></div>`
         + ((project.revisions ?? []).length ? `<p class="muted">${project.revisions.map((r) => `${esc(r.rev)} ${esc(r.date)}: ${esc(r.note)}`).join('<br>')}</p>` : '')
         + `<div class="field" role="group" aria-label="${esc(t('Stores in the shopping list'))}"><span class="fieldname">${esc(t('Stores in the shopping list'))}</span><span>${stores.map(([k, v]) => `<label class="tick"><input type="checkbox" name="store_${k}"${s.stores.includes(k) ? ' checked' : ''}> ${esc(v.name)}</label>`).join('')}</span></div>`)
+      + step(t('6. Address and installer'),
+        Object.entries(DETAILS).map(([k, label]) => field(label, `<input name="details_${k}" maxlength="120" autocomplete="off" value="${esc(project.details?.[k] ?? '')}">`)).join('')
+        + `<p class="muted">${esc(t('Printed on the protocol and the drawings, and kept in a saved file; a copied link leaves them out.'))}</p>`)
       + `<p class="muted">${esc(t('Changes apply to the next suggestion run (press Suggest); your own edits are kept.'))}</p>
 <div class="buttons sticky"><button class="btn" value="cancel" formnovalidate>${esc(t('Cancel'))}</button><button class="btn primary" value="ok">${esc(t('Save'))}</button></div>`;
     return this.open(html, (fd) => {
@@ -193,6 +196,7 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
       for (const k of ['smokeWired', 'data', 'accessPoints', 'ev', 'evLoadBalancing']) out[k] = fd.get(k) === 'on';
       out.stores = stores.map(([k]) => k).filter((k) => fd.get(`store_${k}`) === 'on');
       out.drawingStatus = fd.get('drawingStatus');
+      out.details = Object.fromEntries(Object.keys(DETAILS).map((k) => [k, String(fd.get(`details_${k}`) ?? '').trim()]).filter(([, v]) => v));
       out.revisionNote = String(fd.get('revisionNote') ?? '').trim();
       return out;
     });
@@ -247,7 +251,7 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
 
   /** The share link to copy by hand, when the browser refuses the clipboard. */
   showLink(url) {
-    const html = `<h2>${esc(t('Copy this link'))}</h2><p class="muted">${esc(t('The browser did not allow copying. Select the link and copy it (Ctrl/⌘ + C). The background image is not included.'))}</p>
+    const html = `<h2>${esc(t('Copy this link'))}</h2><p class="muted">${esc(t('The browser did not allow copying. Select the link and copy it (Ctrl/⌘ + C). The background image, the address and the names are not included.'))}</p>
 <div class="field"><input name="link" readonly value="${esc(url)}" style="width:100%"></div>
 <div class="buttons"><button class="btn primary" value="ok">${esc(t('Close'))}</button></div>`;
     return this.open(html, null, { onOpen: (form) => { const i = form.querySelector('input'); i.focus(); i.select(); } });

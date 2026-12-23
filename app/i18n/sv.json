@@ -171,7 +171,6 @@
  "Let suggestions replace them": "Låt förslagen ersätta dem",
  "Level": "Nivå",
  "Lighting and outlets": "Belysning och uttag",
- "Link copied (without the background image).": "Länken kopierad (utan bakgrundsbild).",
  "Living room": "Vardagsrum",
  "Load estimate": "Lastberäkning",
  "Loop box to box (genomgående)": "Genomgående från dosa till dosa",
@@ -725,7 +724,6 @@
  "Electrician (estimate, after ROT)": "Elektriker (uppskattning, efter ROT)",
  "if you do the preparation": "om du gör förarbetet",
  "Suggested: {n} points in {g} groups. Everything can be changed.": "Föreslaget: {n} punkter i {g} grupper. Allt kan ändras.",
- "The browser did not allow copying. Select the link and copy it (Ctrl/⌘ + C). The background image is not included.": "Webbläsaren tillät inte kopiering. Markera länken och kopiera den (Ctrl/⌘ + C). Bakgrundsbilden ingår inte.",
  "\"{name}\" has no sub-panel: its groups run from the main panel. The cables in the ground are not in this plan or the shopping list; place a sub-panel.": "\"{name}\" har ingen undercentral: grupperna går från huvudcentralen. Kablarna i marken finns inte i planen eller inköpslistan; placera en undercentral.",
  "A panel stands in a bathroom zone in \"{name}\": not allowed. Move it to a dry room.": "En central står i en badrumszon i \"{name}\": inte tillåtet. Flytta den till ett torrt rum.",
  "Floor \"{floor}\": place a smoke alarm above the stairs to the other floor.": "Våning \"{floor}\": placera en brandvarnare ovanför trappan till den andra våningen.",
@@ -840,5 +838,15 @@
  "Suggest for this room": "Föreslå för detta rum",
  "Choose the type of the room first.": "Välj rummets typ först.",
  "Suggested for this room: {n} points. The other rooms did not change.": "Föreslaget för detta rum: {n} punkter. De andra rummen ändrades inte.",
- "Its window outlets are not on the switch for the window outlets yet.": "Rummets fönsteruttag är ännu inte kopplade till strömbrytaren för fönsteruttagen."
+ "Its window outlets are not on the switch for the window outlets yet.": "Rummets fönsteruttag är ännu inte kopplade till strömbrytaren för fönsteruttagen.",
+ "Link copied (without the background image, the address and the names).": "Länken kopierad (utan bakgrundsbild, adress och namn).",
+ "The browser did not allow copying. Select the link and copy it (Ctrl/⌘ + C). The background image, the address and the names are not included.": "Webbläsaren tillät inte kopiering. Markera länken och kopiera den (Ctrl/⌘ + C). Bakgrundsbilden, adressen och namnen ingår inte.",
+ "Address": "Adress",
+ "Installer": "Installatör",
+ "Property designation (fastighetsbeteckning)": "Fastighetsbeteckning",
+ "Installer: company": "Installatör: företag",
+ "Installer: person": "Installatör: person",
+ "Registration or authorisation number": "Registrerings- eller auktorisationsnummer",
+ "6. Address and installer": "6. Adress och installatör",
+ "Printed on the protocol and the drawings, and kept in a saved file; a copied link leaves them out.": "Skrivs ut på protokollet och ritningarna och finns med i en sparad fil; en kopierad länk utelämnar dem."
 }

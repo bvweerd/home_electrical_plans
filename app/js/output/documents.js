@@ -13,6 +13,16 @@ export const STATUS = {
   asbuilt: 'As built (relationsritning)',
 };
 
+/** Where the installation is and who makes it (project.details): free text, printed on the protocol and in the title blocks. */
+export const DETAILS = {
+  address: 'Address',
+  property: 'Property designation (fastighetsbeteckning)',
+  company: 'Installer: company',
+  person: 'Installer: person',
+  registration: 'Registration or authorisation number',
+};
+const filled = (v) => (v ? `<td>${esc(v)}</td>` : blank);
+
 /** The current revision letter: '–' before the first revision. */
 export const revision = (project) => project.revisions?.at(-1)?.rev ?? '–';
 
@@ -60,10 +70,11 @@ export function protocolHTML(project, analysis, t = ident) {
     for (const c of board.circuits.filter((x) => x.kind === 'feed' && x.feed.rcd !== 'none')) rcds.push(`<tr><td>${esc(boardShort(analysis.plan, board))} ${esc(c.numberLabel)}</td><td>${esc(c.rcd)} ${esc(t('type'))} A</td>${blank.repeat(4)}</tr>`);
     for (const c of board.circuits.filter((x) => x.rcd === 'RCBO')) rcds.push(`<tr><td>${esc(boardShort(analysis.plan, board))} ${esc(c.numberLabel)} RCBO</td><td>${esc(`30 mA ${t('type')} ${c.rcdType}`)}</td>${blank.repeat(4)}</tr>`);
   }
-  const s = project.settings;
+  const s = project.settings, d = project.details ?? {};
   return `<div class="protocol">
-<table class="settings"><tr><td>${esc(t('Installation'))}</td><td>${esc(project.name)}</td></tr><tr><td>${esc(t('Supply'))}</td><td>${s.phases === 1 ? '1' : '3'}~ ${s.mainFuse} A ${esc(s.earthing)} · Zs ${esc(t('at the meter'))}: ${s.zsSupply ?? '……'} Ω</td></tr>
-<tr><td>${esc(t('Installer (company, registration)'))}</td><td class="fill"></td></tr><tr><td>${esc(t('Instrument (make, serial number, calibrated)'))}</td><td class="fill"></td></tr><tr><td>${esc(t('Date and signature'))}</td><td class="fill"></td></tr></table>
+<table class="settings"><tr><td>${esc(t('Installation'))}</td><td>${esc(project.name)}</td></tr>
+<tr><td>${esc(t(DETAILS.address))}</td>${filled(d.address)}</tr><tr><td>${esc(t(DETAILS.property))}</td>${filled(d.property)}</tr><tr><td>${esc(t('Supply'))}</td><td>${s.phases === 1 ? '1' : '3'}~ ${s.mainFuse} A ${esc(s.earthing)} · Zs ${esc(t('at the meter'))}: ${s.zsSupply ?? '……'} Ω</td></tr>
+<tr><td>${esc(t('Installer (company, registration)'))}</td>${filled([d.company, d.person, d.registration].filter(Boolean).join(' · '))}</tr><tr><td>${esc(t('Instrument (make, serial number, calibrated)'))}</td><td class="fill"></td></tr><tr><td>${esc(t('Date and signature'))}</td><td class="fill"></td></tr></table>
 <h3>${esc(t('Visual inspection'))}</h3><table class="schedule"><tbody>${VISUAL.map((v) => `<tr><td>☐</td><td>${esc(t(v))}</td></tr>`).join('')}</tbody></table>
 <h3>${esc(t('Measurements per group'))}</h3>
 <p class="note">${esc(t('Insulation resistance at 500 V DC: at least 1 MΩ. Zs measured must stay below the maximum. Continuity of the protective conductor: a low reading, compare with the cable length. Polarity: phase switched.'))}</p>
@@ -101,8 +112,9 @@ export function notificationRows(project, analysis, t = ident) {
 export function notificationHTML(project, analysis, t = ident) {
   const s = project.settings, L = analysis.load;
   const rows = notificationRows(project, analysis, t);
+  const given = Object.entries(DETAILS).filter(([k]) => project.details?.[k]).map(([k, label]) => `<tr><td>${esc(t(label))}</td><td>${esc(project.details[k])}</td></tr>`);
   return `<table class="settings">
-<tr><td>${esc(t('Supply'))}</td><td>${s.phases === 1 ? '1' : '3'}~ · ${esc(t('main fuse'))} ${s.mainFuse} A · ${esc(s.earthing)}</td></tr>
+${given.join('')}<tr><td>${esc(t('Supply'))}</td><td>${s.phases === 1 ? '1' : '3'}~ · ${esc(t('main fuse'))} ${s.mainFuse} A · ${esc(s.earthing)}</td></tr>
 <tr><td>${esc(t('Load estimate'))}</td><td>${L ? `${L.worst} A ${esc(t('on the busiest phase'))}` : '—'}${L?.evA ? ` · ${esc(t('EV'))} ${L.evA} A${s.evLoadBalancing ? ` (${esc(t('load balancing'))})` : ''}` : ''}</td></tr>
 </table>
 <table class="schedule"><thead><tr><th>${esc(t('Equipment'))}</th><th>kW</th><th>${esc(t('Phases'))}</th><th>${esc(t('Protection'))}</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.what)}${r.gen ? ` (${esc(t('generator'))})` : ''}</td><td>${r.kw || ''}</td><td>${r.phases}</td><td>${esc(r.prot)}</td></tr>`).join('') || `<tr><td colspan="4">—</td></tr>`}</tbody></table>

@@ -388,6 +388,13 @@ export function usedSymbols(floors) {
   return s;
 }
 
+/** Where the installation is and who makes it: the lines for a title block, only what is filled in. */
+export function detailLines(project, t = ident) {
+  const d = project.details ?? {};
+  const line = (label, ...parts) => { const s = parts.filter(Boolean).join(' · '); return s ? [`${t(label)}: ${s}`] : []; };
+  return [...line('Address', d.address, d.property), ...line('Installer', d.company, d.person, d.registration)];
+}
+
 /**
  * A printable sheet (A3 landscape) for one floor: drawing scaled to fit, legend, title block, disclaimer.
  * Returns a complete <svg> document string.
@@ -395,7 +402,8 @@ export function usedSymbols(floors) {
 export function renderSheet(project, building, floor, ctx = {}) {
   const t = ctx.t ?? ident;
   const PW = 420, PH = 297; // mm
-  const M = 10, legendW = 80, titleH = 38;
+  const details = detailLines(project, t).map((s) => (s.length > 70 ? `${s.slice(0, 69)}…` : s));
+  const M = 10, legendW = 80, titleH = 38 + 5 * details.length;
   const areaW = PW - 2 * M - legendW - 5, areaH = PH - 2 * M - 5;
   const b = floorBounds(floor, 0.8, { background: false });
   const scales = [20, 25, 50, 75, 100, 150, 200, 250];
@@ -428,8 +436,9 @@ export function renderSheet(project, building, floor, ctx = {}) {
 <text x="3" y="13" ${kindLine.length > 44 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(kindLine)} · 1:${scale} (A3)</text>
 <text x="3" y="18">${esc(t('Date'))}: ${date} · ${esc(t('Revision'))} ${esc(project.revisions?.at(-1)?.rev ?? '–')}</text>
 <text x="3" y="23">${esc(t(trace ? 'Routes are a proposal; the electrician decides.' : 'Numbers at the points: group numbers.'))}</text>
-<text x="3" y="29" class="small">${esc(t({ construction: 'For construction: checked by the installer.', asbuilt: 'As built (relationsritning).' }[project.drawingStatus] ?? 'Planning basis, not a drawing for execution.'))}</text>
-<text x="3" y="32.5" class="small">${esc(t('The registered electrical installer decides.'))}</text>
+${details.map((s, i) => `<text x="3" y="${28 + 5 * i}" ${s.length > 54 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(s)}</text>`).join('')}
+<text x="3" y="${titleH - 9}" class="small">${esc(t({ construction: 'For construction: checked by the installer.', asbuilt: 'As built (relationsritning).' }[project.drawingStatus] ?? 'Planning basis, not a drawing for execution.'))}</text>
+<text x="3" y="${titleH - 5.5}" class="small">${esc(t('The registered electrical installer decides.'))}</text>
 </g>
 <g transform="translate(${M + 4} ${PH - M - 6})"><rect x="0" y="0" width="${k}" height="1.5" fill="#000"/><rect x="${k}" y="0" width="${k}" height="1.5" fill="#fff" stroke="#000" stroke-width="0.2"/><text x="0" y="-1" font-size="2.6">0</text><text x="${2 * k}" y="-1" font-size="2.6" text-anchor="middle">2 m</text></g>
 </svg>`;

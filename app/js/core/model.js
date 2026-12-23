@@ -6,6 +6,7 @@
 //     floors[] { id, name, level, ceiling, background, walls[], openings[], rooms[], fixtures[], points[], panels[],
 //                removed[] (deleted suggestions, see removed.js) }
 //   overrides  per circuit key: protection/cable chosen by the user
+//   details    { address, property, company, person, registration }: free text, left out of share links
 //
 // Every object made by the suggestion engine has origin 'rule:<id>'. A user edit sets pinned: true;
 // a new suggestion run only replaces objects that are not pinned.
@@ -90,6 +91,14 @@ export function normalise(input) {
       for (const k of KINDS) for (const o of f[k]) o.id ??= uid(k[0]);
     }
   }
+  return p;
+}
+
+/** The project as a share link carries it: without embedded images and personal data (address, names). */
+export function forLink(project) {
+  const p = clone(project);
+  delete p.details;
+  for (const { floor } of floorsOf(p)) if (floor.background?.src?.startsWith('data:')) floor.background.src = null;
   return p;
 }
 

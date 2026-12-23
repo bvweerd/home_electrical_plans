@@ -1,6 +1,6 @@
 // The complete printable report as one HTML document: drawings per floor, checks, group schedule, door
 // label, consumer unit layout, single-line diagram, cable list and the shopping list.
-import { renderSheet, roomText, panelName } from './drawing.js';
+import { renderSheet, roomText, panelName, detailLines } from './drawing.js';
 import { scheduleRows, scheduleHTML, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML } from './schedule.js';
 import { panelLayoutSVG, singleLineSVG } from './panel.js';
 import { bomHTML, labourHTML } from './bomview.js';
@@ -37,7 +37,7 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   const s = project.settings;
   const rows = scheduleRows(project, analysis, t);
   const parts = [];
-  parts.push(`<h1>${esc(t(project.name))}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>${revisionsHTML(project, t)}`);
+  parts.push(`<h1>${esc(t(project.name))}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>${detailLines(project, t).map((x) => `<div>${esc(x)}</div>`).join('')}${revisionsHTML(project, t)}`);
   parts.push(`<div class="disclaimer">${esc(t('Planning basis. Fixed electrical installation work in Sweden must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). This plan was checked against the rules listed below; it does not claim compliance. The electrician decides.'))}</div>`);
   // settings
   const set = [

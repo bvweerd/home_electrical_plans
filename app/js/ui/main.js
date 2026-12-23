@@ -221,7 +221,7 @@ class App {
     $('btnShare').onclick = async () => {
       const s = await encodeShare(this.store.project);
       const url = `${location.origin}${location.pathname}#p=${s}`;
-      try { await navigator.clipboard.writeText(url); this.toast(t('Link copied (without the background image).')); } catch { this.dialogs.showLink(url); }
+      try { await navigator.clipboard.writeText(url); this.toast(t('Link copied (without the background image, the address and the names).')); } catch { this.dialogs.showLink(url); }
     };
     $('btnUndo').onclick = () => this.store.undo();
     $('btnRedo').onclick = () => this.store.redo();
@@ -229,13 +229,14 @@ class App {
     $('btnSettings').onclick = async () => {
       const s = await this.dialogs.settings(this.store.project);
       if (s && s !== true) {
-        const { drawingStatus, revisionNote, ...settings } = s;
+        const { drawingStatus, revisionNote, details, ...settings } = s;
         this.store.commit((p) => {
           // asked for (again) in the settings: an earlier deletion of its suggestion no longer counts
           const again = [['rule:ev', 'ev'], ['rule:heat_pump', 'heatPump'], ['rule:pv_inverter', 'pvKw'], ['rule:battery', 'batteryKwh'], ['rule:battery', 'batteryKw']].filter(([, k]) => settings[k] !== p.settings[k]).map(([rule]) => rule);
           for (const { floor } of floorsOf(p)) allowRemoved(floor, again);
           Object.assign(p.settings, settings);
           p.drawingStatus = drawingStatus;
+          if (Object.keys(details).length) p.details = details; else delete p.details;
           if (revisionNote) (p.revisions ??= []).push({ rev: nextRevision(p), date: new Date().toISOString().slice(0, 10), note: revisionNote });
           // the inverter and battery connections follow their settings at once (other suggestions wait for Suggest)
           suggestGeneration(p);

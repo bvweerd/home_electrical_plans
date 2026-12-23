@@ -9,7 +9,7 @@ import { CONSTRUCTION, WIRING } from '../app/js/core/model.js';
 import { LEGEND } from '../app/js/output/symbols.js';
 import { readYaml } from './lib.mjs';
 import { PROGRESS } from '../app/js/output/drawing.js';
-import { STATUS, VISUAL } from '../app/js/output/documents.js';
+import { STATUS, VISUAL, DETAILS } from '../app/js/output/documents.js';
 
 const keys = new Set();
 const add = (s) => { if (s && /\p{L}/u.test(s)) keys.add(s); };
@@ -42,7 +42,7 @@ for (const [, l] of LEGEND) add(l);
 for (const s of ['error', 'warn', 'info', 'Lighting and outlets', 'Wet rooms', 'Window outlets', 'Outdoor', 'Worktop 1', 'Worktop 2', 'Media cabinet', 'Consumer unit', 'Ground floor', 'Upper floor', 'House', 'Garage', 'Outbuilding', 'Window outlets', 'Worktop light', 'Island', 'In the wall at box height', 'Via the ceiling (installation layer or attic)', 'Up from the box into the ceiling', 'Junction box (kopplingsdosa)', 'To another floor', 'in the wall', 'via the ceiling', 'to another floor', 'None', 'To', 'Switched line', 'Switch wiring', 'Switch wiring: light → switch (3G1.5)', 'Two-way switch travellers (5G1.5)', 'Floor plan', 'Points', 'Routes', 'Site', 'Iz (A)', 'Mode', 'Added by you.', 'From the template.', 'Found in the imported plan.', 'Wall moved', 'Corner', 'left wall', 'right wall', 'upper wall', 'lower wall', 'sloping wall']) add(s);
 
 for (const v of Object.values(PROGRESS)) add(v.label);
-for (const v of [...Object.values(STATUS), ...VISUAL, 'none (RCDs in the sub-panel)']) add(v);
+for (const v of [...Object.values(STATUS), ...VISUAL, ...Object.values(DETAILS), 'none (RCDs in the sub-panel)']) add(v);
 for (const v of Object.values(readYaml('rules/labour.yaml').tasks ?? {})) add(v.label);
 // explanations of the suggestion rules
 for (const e of Object.values(readYaml('rules/why.yaml'))) add(e.text);

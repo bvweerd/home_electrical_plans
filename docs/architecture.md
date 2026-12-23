@@ -53,6 +53,9 @@ Described in `core/model.js`. Every way in (file, link, autosave, undo) goes thr
 (`sanitize.js`) and fills missing fields. A plan from a link is saved only after the first edit, so it does not replace the
 reader's own plan.
 
+Personal data (`details`: address, property designation, installer) is printed on the protocol, the notification, the title
+blocks and the DXF. `forLink` in `core/model.js` leaves it out of share links; a saved file holds it.
+
 ## Tools
 
 | Script | What it checks |
