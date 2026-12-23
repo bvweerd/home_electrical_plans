@@ -34,6 +34,10 @@ clearances:
   window_outlet_from_frame: 0.2
   hob_sink_keepout: 0.35         # no worktop outlet within this distance of the hob/sink centre
   smoke_from_wall: 0.5           # BFS 2024:7 ch. 2 § 34–35: ceiling, ≥ 0.5 m from walls
+  smoke_from_lamp: 1.5           # where the room allows it. No rule; a manual (Swedish, read 2026-12-23): not within 1.5 m of
+                                 # fluorescent lamps, electronic transformers and other electronics that disturb it.
+                                 # https://viggen.bostadsratterna.se/system/files/viggen_bostadsratterna_se/dba7668bf911caac88479ddab3b4d96f/Bruksanvisning_brandvarnare.pdf
+                                 # verify: true, the manual of the chosen alarm decides
 
 counts:
   wall_length_per_outlet: 3.75   # Voltimum kök (SS 437 01 46 tradition): number of outlets = L / 3.75, L = wall length incl. openings

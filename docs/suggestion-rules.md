@@ -104,6 +104,8 @@ Found while running the engine over hundreds of generated houses (`npm run check
 - **Renovation**: an existing consumer unit keeps its devices; the shopping list has only the breakers and RCDs of groups
   with a new point.
 
+- **Smoke alarms** stand at least 0.5 m from the walls (rule) and, where the room allows it, 1.5 m from the lamps and other
+  ceiling points (manuals; the one of the chosen alarm decides).
 - **One room** (*Suggest for this room*, in the list of the floor and in the panel of the room) replaces the unpinned
   furniture and points of that room only, with the switch of a wet room outside its door. A new suggestion takes the
   id and the place in the list of the nearest old one of its kind, so links and routes from other rooms still fit; only a

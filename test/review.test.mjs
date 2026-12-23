@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { run, circuits, codes, outlet, appliance, project, rules } from './helpers.mjs';
+import { generateHouse } from '../app/js/import/generate.js';
+import { suggestProject } from '../app/js/suggest/index.js';
+import { centroid, dist, outlineDistance } from '../app/js/core/geom.js';
 import { countMaterials } from '../app/js/analysis/bom.js';
 import { voltageDrop } from '../app/js/analysis/runs.js';
 import { capacity } from '../app/js/analysis/protection.js';
@@ -86,4 +89,20 @@ test('a hob takes two of its three phases, the least loaded ones', () => {
   assert.equal(circuits(run({ settings: { phases: 1 }, points: [hob] }))[0].on, null);
   // 10 m of 2.5 mm² at 16 A: 1.5 × 10 × 16 × 0.0225 / 2.5 = 2.16 V of 230 V
   assert.ok(Math.abs(voltageDrop({ ...c, points: ['h'] }, { farthest: 10 }, 0.0225) - 0.939) < 0.001);
+});
+
+test('a suggested smoke alarm stands beside the lamp, and keeps its distance to the wall', () => {
+  let alarms = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const p = generateHouse({ seed, floors: 1 + (seed % 2), bedrooms: 2 + (seed % 3) });
+    suggestProject(p, rules);
+    for (const f of p.buildings.flatMap((b) => b.floors)) for (const s of f.points.filter((q) => q.type === 'smoke')) {
+      alarms++;
+      const room = f.rooms.find((r) => r.id === s.roomId);
+      for (const q of f.points.filter((o) => o !== s && o.h == null)) assert.ok(dist(s, q) >= 0.4, `house ${seed}, ${room.name}: ${dist(s, q)} m from ${q.type}`);
+      const widest = Math.min(0.5, outlineDistance(centroid(room.poly), room.poly));
+      assert.ok(outlineDistance(s, room.poly) >= widest - 1e-6, `house ${seed}, ${room.name}`);
+    }
+  }
+  assert.ok(alarms > 60);
 });

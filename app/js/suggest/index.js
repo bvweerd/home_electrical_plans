@@ -1,7 +1,7 @@
 // Suggestion engine: furnish rooms, place points, consumer unit, media cabinet, meter, smoke alarms, access
 // points and outdoor points. Pinned and user-made objects are kept; a new run replaces only unpinned
 // suggestions ("origin: rule:…").
-import { area, centroid, dist, manhattan, pointInPoly, add, mul, adjacent } from '../core/geom.js';
+import { area, centroid, dist, manhattan, pointInPoly, add, mul, adjacent, outlineDistance } from '../core/geom.js';
 import { uid, floorsOf } from '../core/model.js';
 import { withoutRemoved, dropRemoved, isSingle } from '../core/removed.js';
 import { WET_ROOMS, APPLIANCES, isLowVoltage } from '../core/types.js';
@@ -81,16 +81,33 @@ function windowControl(project, building, rules) {
   }
 }
 
+/**
+ * Where a smoke alarm goes on the ceiling of a room: near the middle, away from the walls first and then from the lamps
+ * and other ceiling points. In a small room the distance to the lamp gives way: the distance to the wall is a rule.
+ */
+function smokeSpot(floor, room, rules) {
+  const c = centroid(room.poly), { smoke_from_wall: wall, smoke_from_lamp: lamp } = rules.placement.clearances;
+  const others = floor.points.filter((p) => p.h == null && p.type !== 'smoke' && pointInPoly(p, room.poly));
+  let best = null, least = Infinity;
+  for (let i = -20; i <= 20; i++) for (let j = -20; j <= 20; j++) {
+    const p = { x: c.x + i * 0.1, y: c.y + j * 0.1 };
+    if (!pointInPoly(p, room.poly)) continue;
+    const cost = Math.max(0, wall - outlineDistance(p, room.poly)) * 1000 + others.reduce((t, q) => t + Math.max(0, lamp - dist(p, q)) * 5, 0) + dist(p, c);
+    if (cost < least - 1e-9) { least = cost; best = p; }
+  }
+  return best;
+}
+
 function smokeAlarms(project, floor, rules) {
   if (floor.points.some((p) => p.type === 'smoke' && p.pinned)) return;
   const total = floor.rooms.reduce((s, r) => s + area(r.poly), 0);
   const placed = [];
   const put = (room, why) => {
-    const c = centroid(room.poly);
-    const p = { ...c };
-    if (!pointInPoly(p, room.poly)) return;
-    if (why !== 'bedroom' && placed.some((q) => dist(q, p) < 3)) return;
-    placed.push(floor.points.push(ceilingPoint('smoke', p, room, { rule: `smoke.${why}`, wired: project.settings.smokeWired })) && p);
+    const p = smokeSpot(floor, room, rules);
+    if (!p) return;
+    const c = centroid(room.poly); // which rooms get one does not depend on where the lamps are
+    if (why !== 'bedroom' && placed.some((q) => dist(q, c) < 3)) return;
+    placed.push(floor.points.push(ceilingPoint('smoke', p, room, { rule: `smoke.${why}`, wired: project.settings.smokeWired })) && c);
   };
   // outside the bedrooms: the circulation rooms
   for (const r of floor.rooms.filter((x) => ['hall', 'entrance', 'stairs'].includes(x.type) && area(x.poly) > 1.5)) put(r, 'circulation');
@@ -125,8 +142,9 @@ function accessPoints(project, floor, rules) {
   for (const r of rooms) {
     if (placed.length >= n) break;
     const c = centroid(r.poly);
-    let p = { x: c.x + 0.6, y: c.y };
-    if (!pointInPoly(p, r.poly)) p = c;
+    // beside the lamp and the smoke alarm
+    const clear = (q) => pointInPoly(q, r.poly) && !floor.points.some((o) => o.h == null && dist(o, q) < 0.4);
+    const p = [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].map(([x, y]) => ({ x: c.x + x, y: c.y + y })).find(clear) ?? c;
     if (placed.some((q) => dist(q, p) < 5)) continue;
     floor.points.push(ceilingPoint('ap', p, r, { rule: 'data.access_point', ports: 1 }));
     placed.push(p);
