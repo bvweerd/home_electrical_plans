@@ -252,13 +252,13 @@ function finishBoard(board, project, rules) {
     c.rcd = null;
     rest.push(c);
   }
-  const fixedMax = Math.max(0, ...rest.map((c) => (/^JFB(\d+)$/.exec(c.override?.rcd ?? '') ?? [0, 0])[1] * 1));
+  const fixedMax = Math.max(0, ...rest.map((c) => (/^JFB(\d{1,2})$/.exec(c.override?.rcd ?? '') ?? [0, 0])[1] * 1));
   const auto = rest.length ? Math.max(rest.length >= 2 ? 2 : 1, Math.ceil(rest.length / 9)) : 0;
   const nR = Math.max(P.rcdCount ?? auto, fixedMax, rest.length ? 1 : 0);
   board.rcdsAuto = auto;
   board.rcds = Array.from({ length: nR }, (_, i) => ({ id: `JFB${i + 1}`, rating: rcdRating(rules, board.fedBy ? board.fedBy.prot : s.mainFuse), ma: rules.placement.rcd.max_ma, type: 'A', poles: 4, circuits: [], demandW: 0 }));
   const put = (r, c) => { r.circuits.push(c); r.demandW += c.demandW; c.rcd = r.id; };
-  for (const c of rest) { const m = /^JFB(\d+)$/.exec(c.override?.rcd ?? ''); if (m) put(board.rcds[m[1] - 1], c); }
+  for (const c of rest) { const m = /^JFB(\d{1,2})$/.exec(c.override?.rcd ?? ''); if (m) put(board.rcds[m[1] - 1], c); }
   // spread: big loads first to the least loaded RCD; wet rooms and kitchen split over RCDs
   for (const c of rest.filter((x) => !x.rcd).sort((a, b) => b.demandW - a.demandW || a.key.localeCompare(b.key))) {
     put(board.rcds.slice().sort((a, b) => a.demandW - b.demandW || a.circuits.length - b.circuits.length)[0], c);

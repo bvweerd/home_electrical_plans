@@ -22,6 +22,8 @@ export const KINDS = Object.keys(OBJECTS);
 // settings and object fields that hold a number (null = not set)
 const NUMBERS = new Set(['x', 'y', 'h', 'w', 'd', 't', 'width', 'thickness', 'sill', 'rot', 'angle', 'level', 'ceiling', 'scale', 'opacity',
   'sockets', 'ports', 'rcdCount', 'modules', 'side', 'prot', 'phases', 'order', 'version']);
+// a number a house cannot have would stall the analysis (an RCD count of a thousand million, a wall to the moon)
+const MOST = { rcdCount: 24, modules: 288, ports: 48, sockets: 24 }, FAR = 1e5;
 const TEXTS = new Set(['name', 'label', 'circuit', 'note', 'rev', 'date', 'origin']);
 const IDS = new Set(['id', 'wallId', 'roomId']);
 const TOKEN = /^[\w.,+:#/() ×-]{0,60}$/;
@@ -36,7 +38,7 @@ const number = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim
 function value(key, v, depth) {
   if (v == null) return v;
   if (IDS.has(key)) return typeof v === 'string' || typeof v === 'number' ? cleanId(v) : undefined;
-  if (NUMBERS.has(key)) { const n = number(v); return Number.isFinite(n) ? n : undefined; }
+  if (NUMBERS.has(key)) { const n = number(v); return Math.abs(n) <= (MOST[key] ?? FAR) ? n : undefined; }
   if (TEXTS.has(key)) return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : undefined;
   if (key === 'src') return typeof v === 'string' && IMAGE.test(v) ? v : null;
   if (key === 'controls') return Array.isArray(v) ? v.filter((x) => typeof x === 'string').map(cleanId) : undefined;
@@ -83,7 +85,7 @@ const list = (v) => (Array.isArray(v) ? v : []);
 const map = (v, key, item) => Object.fromEntries(Object.entries(isObject(v) ? v : {}).filter(([k, x]) => k !== '__proto__' && isObject(x)).map(([k, x]) => [key(k), item(x)]));
 
 function cleanFloor(f) {
-  const { walls, openings, rooms, fixtures, points, panels, background, routes, ...rest } = f;
+  const { walls, openings, rooms, fixtures, points, panels, background, routes, removed, ...rest } = f;
   const c = { ...fields(rest), background: null };
   const given = { walls, openings, rooms, fixtures, points, panels };
   for (const k of KINDS) c[k] = list(given[k]).map(k === 'rooms' ? cleanRoom : (o) => cleanObject(o, OBJECTS[k])).filter(Boolean);
@@ -91,6 +93,7 @@ function cleanFloor(f) {
     const bg = fields(background);
     if (bg.scale > 0 && bg.w > 0 && bg.h > 0) c.background = bg;
   }
+  if (Array.isArray(removed)) c.removed = removed.map((o) => cleanObject(o, OBJECTS.points)).filter(Boolean);
   if (isObject(routes)) c.routes = map(routes, cleanRouteKey, (x) => fields(x));
   return c;
 }
