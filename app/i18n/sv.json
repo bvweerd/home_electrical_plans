@@ -822,5 +822,6 @@
  "Walls": "Väggar",
  "With an RCBO per group a fault switches off only that group. Grouped RCDs cost less.": "Med en personskyddsautomat per grupp löser bara den gruppen ut vid ett fel. Gemensamma jordfelsbrytare kostar mindre.",
  "yes": "ja",
- "no": "nej"
+ "no": "nej",
+ "An EV charger is asked for in the settings, but there is none on the plan: no free wall of 0.6 m outside was found, or it was removed. Place it yourself.": "En laddbox är vald i inställningarna men finns inte på ritningen: ingen fri yttervägg på 0,6 m hittades, eller så togs den bort. Placera den själv."
 }

@@ -145,3 +145,14 @@ test('settings: saving without a change changes nothing, a wrong value in a clos
   await expect(page.getByLabel('Ceiling height (m)')).toBeVisible();
   expect(await settings()).toEqual(before);
 });
+
+test('Enter in a field of a dialog keeps what was typed', async ({ page }) => {
+  await openExample(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const pv = page.locator('dialog [name="pvKw"]');
+  await pv.evaluate((el) => { for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; });
+  await pv.fill('7.5');
+  await pv.press('Enter');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect.poll(async () => (await project(page)).settings.pvKw).toBe(7.5);
+});

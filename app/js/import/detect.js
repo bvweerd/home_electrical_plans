@@ -79,6 +79,28 @@ function splitComponent(c, dir, w, minLen) {
   });
 }
 
+/**
+ * Clear the text of the drawing from the dark mask: large bold letters have strokes as thick and long as short
+ * walls. A letter is a loose component, small beside the plan, that is not one solid bar (the wall between two
+ * windows is). Solid small shapes (I, l, -) go when they stand in a line of letters of their height.
+ */
+function clearText(dark, w, h) {
+  const all = components(dark, w, h), big = Math.max(...all.map((c) => Math.max(c.x1 - c.x0, c.y1 - c.y0)), 1);
+  const small = all.map((c) => ({ ...c, bw: c.x1 - c.x0, bh: c.y1 - c.y0 })).filter((c) => Math.max(c.bw, c.bh) < 0.12 * big && c.n > 3);
+  const letter = (c) => c.n / (c.bw * c.bh) < 0.8 && c.bh <= 6 * c.bw && c.bw <= 3 * c.bh;
+  // next to each other on one line of text, horizontal or (turned) vertical
+  const near = (p, q, a0, a1, b0, b1, size) => Math.max(p[size], q[size]) < 1.6 * Math.min(p[size], q[size])
+    && Math.min(p[b1], q[b1]) - Math.max(p[b0], q[b0]) > 0.5 * Math.min(p[size], q[size])
+    && Math.max(p[a0], q[a0]) - Math.min(p[a1], q[a1]) < 0.8 * Math.max(p[size], q[size]);
+  const beside = (p, q) => near(p, q, 'x0', 'x1', 'y0', 'y1', 'bh') || near(p, q, 'y0', 'y1', 'x0', 'x1', 'bw');
+  const text = new Set(small.filter((c) => letter(c) && small.some((q) => q !== c && letter(q) && beside(c, q))));
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const c of small) if (!text.has(c) && [...text].some((q) => beside(c, q))) { text.add(c); grown = true; }
+  }
+  for (const c of text) for (const i of c.px) dark[i] = 0;
+}
+
 /** Length of the dark run through every pixel, along rows (dir 'h') or columns ('v'). */
 function runLengths(dark, w, h, dir) {
   const r = new Uint16Array(w * h);
@@ -157,6 +179,7 @@ export function detectPlan(img, options = {}) {
   const dark = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) dark[i] = luminance(data, i * 4) < thr ? 1 : 0;
 
+  clearText(dark, w, h);
   const minRun = options.minRunPx ?? Math.max(20, Math.round(Math.min(w, h) / 50));
   const minThick = 3;
 
