@@ -16,7 +16,7 @@ core  →  import ┐
 | core | `app/js/core/` | geometry (`geom.js`), the project model and settings (`model.js`), cleaning of projects from outside (`sanitize.js`), bathroom zones (`zones.js`), JSDoc types (`types.js`) | – |
 | import | `app/js/import/` | floor plan image → walls, openings, rooms, scale (`detect.js`); click-to-room (`rooms.js`); detection + labels → floor (`plan.js`); generated houses for tests and templates (`generate.js`) | core |
 | suggest | `app/js/suggest/` | rooms → furniture guesses (`furnish.js`), room edges with walls and neighbours (`roomgeo.js`), points, switches, window outlets (`points.js`), panel position and the whole run (`index.js`) | core |
-| analysis | `app/js/analysis/` | circuits and the consumer unit (`circuits.js`), conduit and data runs (`runs.js`), load and main fuse (`load.js`), rule checks (`checks.js`), cable capacity with grouping, loop impedance and short-circuit current, box entries (`protection.js`), material count and pricing (`bom.js`), labour hours (`labour.js`), penetrations and tight boxes for the other trades (`trades.js`); `index.js` drops points and panels marked *remove* and runs them in order | core, import, suggest |
+| analysis | `app/js/analysis/` | circuits and the consumer unit (`circuits.js`), conduit and data runs (`runs.js`), load and main fuse (`load.js`), rule checks (`checks.js`), cable capacity with grouping, loop impedance and short-circuit current, box entries (`protection.js`), material count and pricing (`bom.js`), labour hours (`labour.js`), penetrations and tight boxes for the other trades (`trades.js`), the rows of the test protocol with the measured values and their limits (`measure.js`); `index.js` drops points and panels marked *remove* and runs them in order | core, import, suggest |
 | output | `app/js/output/` | SVG symbols, drawings and A3 sheets (with revision and status), wall elevations of wet rooms and kitchens (`elevation.js`), group schedule and CSV, panel layout and single-line, shopping list with a wholesaler (E-number) CSV, test protocol, grid notification and revisions (`documents.js`), DXF R12 of a floor (`dxf.js`), printable report — all as strings | all lower layers |
 | ui | `app/js/ui/` | the editor: store (undo, autosave, share links), canvas (modes plan/points/routes/site, rulers, grid; site mode ticks off progress per point), edit operations without DOM (`edit.js`: wall and corner moves with rooms following; `position.js`: distances to the nearest corner, resizing, arrow keys, names), tools, side panels, dialogs, file import, i18n | everything |
 
@@ -54,7 +54,14 @@ Described in `core/model.js`. Every way in (file, link, autosave, undo) goes thr
 reader's own plan.
 
 Personal data (`details`: address, property designation, installer) is printed on the protocol, the notification, the title
-blocks and the DXF. `forLink` in `core/model.js` leaves it out of share links; a saved file holds it.
+blocks and the DXF. `forLink` in `core/model.js` leaves it and who measured (`measurements.by`) out of share links; a saved
+file holds it.
+
+Measured values (`measurements.list`): one record per group, RCD, the supply and the visual inspection, with the key of the
+row and a fingerprint of what was measured: the places and types of the points, their switches, cable, breaker, kind of
+RCD and the place of the panel (no ids, those change with every suggestion run). The row with the same fingerprint gets the values,
+whatever its number or name. A row with only the same key has changed: its values show as *measure again* and never count.
+Values without a row are kept apart until the user deletes them. The limits stand in `rules/placement.yaml` under `measurements`.
 
 ## Tools
 

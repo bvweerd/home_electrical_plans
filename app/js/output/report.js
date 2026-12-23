@@ -17,7 +17,7 @@ export function messageText(m, t = ident) {
 }
 
 export const REPORT_CSS = `
-div.elevation{break-inside:avoid;margin:8px 0}td.fill{min-width:60px;height:18px}.protocol td.fill{border-bottom:1px solid #999}h2.pb{break-before:page}
+div.elevation{break-inside:avoid;margin:8px 0}td.fill{min-width:60px;height:18px}.protocol td.fill{border-bottom:1px solid #999}.protocol .m-out{color:#c5221f;font-weight:700}.protocol .m-warm{color:#b06000;font-weight:700}h2.pb{break-before:page}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#202124;margin:0;padding:16px;font-size:12px}
 h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px;border-bottom:1px solid #dadce0;padding-bottom:4px}
 .disclaimer{background:#fef7e0;border:1px solid #f9ab00;padding:8px 12px;border-radius:6px;margin:8px 0}

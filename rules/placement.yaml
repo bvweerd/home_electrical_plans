@@ -136,3 +136,23 @@ protection:
   # Conduits entering one wall box (apparatdosa) before a deeper box or a junction box is better: practice
   # (a 16 mm box has 4–6 knock-outs; verify against the box chosen).
   box_entries_max: 4
+
+# Limits for the values measured at the inspection (SS 436 40 00 chapter 6, which follows IEC/HD 60364-6). Read in public
+# secondary sources on 2026-12-23; verify all against the standard.
+measurements:
+  verify: true
+  # Between live conductors and earth at 500 V DC, for circuits up to 500 V.
+  # https://uk.rs-online.com/web/content/discovery/ideas-and-advice/insulation-resistance-testing (IEC 60364-6)
+  insulation_min_mohm: 1
+  # Longest trip time in ms at IΔn (t1) and 5 × IΔn (t5); S = selective. ABB, RCD Technical Guide, 1/2015 (IEC 61008-1):
+  # https://library.e.abb.com/public/9f0e99de3bc740288bc41ab95667f72f/RCD%20Technical%20Guide%20EN.pdf
+  rcd_ms:
+    general: {t1: 300, t5: 40}
+    S: {t1: 500, t5: 150}
+  # Wires are cold while measuring and warmer in use: measured Zs ≤ 2/3 × U0 / Ia, else assess further. EN 60204-1:2014
+  # A.4.3, which refers to IEC 60364-6:2006 C.61.3.6.2: https://dnaop.com/html/61446_14.html
+  zs_cold_factor: 0.6667
+  source:
+    insulation: SS 436 40 00 chapter 6 (IEC 60364-6; verify)
+    rcd: SS-EN 61008-1 (ABB RCD Technical Guide 2015; verify)
+    zs: SS 436 40 00 § 411.4 and chapter 6 (2/3 for cold wires per IEC 60364-6; verify)

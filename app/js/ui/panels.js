@@ -7,6 +7,8 @@ import { bomHTML, bomCSV, wholesaleCSV, labourHTML, bomSummary } from '../output
 import { messageText } from '../output/report.js';
 import { boardShort, roomText, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
 import { RATINGS, feedSettings } from '../analysis/circuits.js';
+import { MARKS, ZERO, META, setMeasured, setMeta, dropMeasured } from '../analysis/measure.js';
+import { TESTS, MARK, VISUAL_ITEMS, measuredSummary, rcdName, rcdKind, lostText, valueText } from '../output/documents.js';
 import { pin, setWallLength, roomAtPoint } from './edit.js';
 import { positionOf, placeAt, nameOf, objectsByRoom } from './position.js';
 import { pointSymbol } from '../output/symbols.js';
@@ -374,12 +376,20 @@ export class SidePanel {
     if (!an) return '';
     const boards = an.plan.boards, c = this.selGroup && boards.flatMap((b) => b.circuits).find((x) => x.key === this.selGroup);
     if (c) return this.group(c, boards.find((b) => b.circuits.includes(c)));
+    if (this.selTest) {
+      const row = an.tests.rows.find((x) => x.id === this.selTest);
+      if (row) return this.testPage(row);
+      if (this.selTest === 'protocol') return this.protocol();
+      this.selTest = null;
+    }
     const rows = scheduleRows(this.store.project, an, t);
-    let h = `<p class="muted">${esc(t('Click a group to see its route on the drawing and to change it.'))}</p>`;
+    let h = `<button class="listrow" data-test="protocol"><b>${esc(t('Inspection and test protocol'))}</b><span class="muted">${esc(measuredSummary(an.tests, t))}</span></button><p class="muted">${esc(t('Click a group to see its route on the drawing and to change it.'))}</p>`;
     for (const b of boards) {
       if (boards.length > 1) h += `<h3>${esc(t(b.panel.name ?? 'Consumer unit'))} (${boardShort(an.plan, b)})</h3>`;
       h += b.circuits.map((x) => this.groupRow(x)).join('');
     }
+    const rcds = an.tests.rows.filter((x) => x.rcd);
+    if (rcds.length) h += this.fold('rcds', `${t('Tests of the RCDs')} (${rcds.length})`, rcds.map((x) => `<button class="listrow" data-test="${esc(x.id)}"><b>${esc(boardShort(an.plan, x.board))} ${esc(rcdName(x))}</b><span class="muted">${esc([rcdKind(x, t), this.testState([x])].filter(Boolean).join(' · '))}</span></button>`).join(''));
     h += this.fold('schedule', t('Group schedule (table)'), `<div class="bomwrap" tabindex="0">${scheduleHTML(rows, t)}</div>`);
     h += this.fold('cables', t('Cable list'), `<div class="bomwrap" tabindex="0">${cableHTML(cableRows(an, t), t)}</div>`);
     return h + `<div class="row"><button class="btn" data-act="csvSchedule">${esc(t('Group schedule'))} CSV</button><button class="btn" data-act="csvPull">${esc(t('Pull list'))} CSV</button></div>`;
@@ -387,7 +397,7 @@ export class SidePanel {
 
   groupRow(c) {
     const rooms = (c.rooms ?? []).map((n) => roomText(n, t)).join(', ');
-    return `<button class="listrow" data-key="${esc(c.key)}"><b>${esc(c.numberLabel)} · ${esc(t(c.label))}</b><span class="muted">${esc([rooms, `${c.curve}${c.prot}`, c.cable, c.rcd, c.kind === 'feed' ? '' : `${t('Points')}: ${c.points.length}`].filter(Boolean).join(' · '))}</span></button>`;
+    return `<button class="listrow" data-key="${esc(c.key)}"><b>${esc(c.numberLabel)} · ${esc(t(c.label))}</b><span class="muted">${esc([rooms, `${c.curve}${c.prot}`, c.cable, c.rcd, c.kind === 'feed' ? '' : `${t('Points')}: ${c.points.length}`, this.testState(this.testRows(c))].filter(Boolean).join(' · '))}</span></button>`;
   }
 
   /** One group: what is usually changed first, the rest with its automatic value under More options. */
@@ -410,7 +420,95 @@ export class SidePanel {
     if ([...(run?.segments ?? []), ...(run?.switchSegs ?? [])].some((x) => x.edited)) h += `<div class="row"><button class="btn" data-act="resetRoutes">${esc(t('Back to the suggested route'))}</button></div>`;
     const pts = c.points.map((id) => this.store.find(id)).filter(Boolean);
     if (pts.length) h += this.fold('gpoints', `${t('Points')} (${pts.length})`, pts.map((x) => this.row('points', x.obj, x.floor, true)).join(''));
+    const tests = this.testRows(c);
+    h += this.fold('tests', t('Measurements'), tests.map((x) => (x.of === 'rcd' ? `<h4>${esc(t('RCD of this group'))}</h4>` : '') + this.testFields(x)).join('') + this.testNote(), this.testState(tests) || t('not measured'));
     return h + this.fold('pull', t('Pull list'), `<div class="bomwrap" tabindex="0">${pullHTML(pullRows(this.store.project, an, t), t, { key: c.key })}</div>`);
+  }
+
+  // --- measurements --------------------------------------------------------------------------------------
+  /** The rows of the test protocol for a group: the group itself and its own RCD. */
+  testRows(c) { return this.app.analysis.tests.rows.filter((x) => x.circuit === c); }
+
+  /** In a list: what stands out, or how far it is; nothing as long as nothing was measured. */
+  testState(rows) {
+    const all = rows.flatMap((x) => Object.values(x.values)), has = (s) => all.some((x) => x.state === s), n = all.filter((x) => x.v != null).length;
+    return [has('out') ? t('not in order or outside the limit') : '', has('again') ? t('measure again') : '', n ? t('{n} of {all} filled in', { n, all: all.length }) : ''].filter(Boolean).join(' · ');
+  }
+
+  /** What a value means, next to its field. */
+  verdict(x, k = '') {
+    const l = x.limit, limit = !l ? '' : l.min != null ? t('at least {v}', { v: l.min }) : t('at most {v}', { v: l.max });
+    const pill = (cls, text) => `<span class="pill ${cls}">${esc(text)}</span>`;
+    if (x.state === 'none') return `<span class="muted">${esc([t(k === 'ok' ? 'not judged' : 'not measured'), limit].filter(Boolean).join(' · '))}</span>`;
+    if (x.state === 'again') return `${pill('warn', t('measure again'))} <span class="muted">${esc(t('before the change'))}: ${esc(valueText(x.was, t))}</span>`;
+    if (x.state === 'within') return pill('ok', `${t('checked')}: ${limit}`);
+    if (x.state === 'warm') return pill('warn', t('above {v} (cold wires), to be judged', { v: l.max }));
+    if (x.state === 'out') return pill('error', typeof x.v === 'number' ? `${t('outside the limit')}: ${limit}` : t(MARK.bad));
+    return typeof x.v === 'number' ? `<span class="muted">${esc(t('no limit in this app'))}</span>` : '';
+  }
+
+  mark(row, k, x) { return `<select data-mv="${k}" data-row="${esc(row.id)}" aria-label="${esc(t(TESTS[k] ?? VISUAL_ITEMS[k]))}"><option value="">—</option>${Object.entries(MARK).map(([v, l]) => `<option value="${v}"${x.v === v ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select>`; }
+
+  testFields(row) {
+    let h = '';
+    for (const [k, x] of Object.entries(row.values)) {
+      const control = MARKS.has(k) ? this.mark(row, k, x) : `<input data-mv="${k}" data-row="${esc(row.id)}" type="number" inputmode="decimal" step="any" min="0" max="99999" value="${x.v ?? ''}">`;
+      h += field(TESTS[k], `<span class="pair">${control}<span>${this.verdict(x, k)}</span></span>`);
+    }
+    const m = this.store.project.measurements ?? {}, r = row.record ?? {};
+    if (row.old.length) h += `<div class="row"><button class="btn small" data-act="dropOld" data-row="${esc(row.id)}">${esc(t('Remove the values from before the change'))}</button></div>`;
+    return h + this.fold(`meta:${row.id}`, t('By someone else or on another day'), this.metaFields((k) => `data-mm="${k}" data-row="${esc(row.id)}"`, r, m), META.map((k) => r[k]).filter(Boolean).join(' · '));
+  }
+
+  metaFields(attr, now, usual = {}) {
+    const one = (k, label, type = 'text') => field(label, `<input ${attr(k)} type="${type}" maxlength="120" autocomplete="off" value="${esc(now[k] ?? '')}"${usual[k] ? ` placeholder="${esc(usual[k])}"` : ''}>`);
+    return one('by', 'Measured by') + one('date', 'Date', 'date') + one('instrument', 'Instrument (make, serial number, calibrated)');
+  }
+
+  testNote() {
+    const s = this.app.analysis.tests.limits.source;
+    return `<p class="muted">${esc(t('The values are checked against limits from the sources below; the installer judges the installation.'))} ${esc([s.insulation, s.zs, s.rcd].join(' · '))}</p>`;
+  }
+
+  /** One RCD that protects several groups. */
+  testPage(row) {
+    return `<button class="btn back" data-act="allGroups">‹ ${esc(t('All groups'))}</button><h3 tabindex="-1">${esc(boardShort(this.app.analysis.plan, row.board))} ${esc(rcdName(row))} · ${esc(rcdKind(row, t))}</h3><p class="muted">${esc(t('Groups'))}: ${esc(row.rcd.circuits.map((c) => `${c.numberLabel} ${t(c.label)}`).join(' · '))}</p>${this.testFields(row)}${this.testNote()}`;
+  }
+
+  /** What holds for the installation as a whole: who measured, the supply and the visual inspection. */
+  protocol() {
+    const T = this.app.analysis.tests, m = this.store.project.measurements ?? {}, of = (k) => T.rows.find((x) => x.of === k), supply = of('supply'), visual = of('visual');
+    let h = `<button class="btn back" data-act="allGroups">‹ ${esc(t('All groups'))}</button><h3 tabindex="-1">${esc(t('Inspection and test protocol'))}</h3><p>${esc(measuredSummary(T, t))}</p>`;
+    h += `<p class="muted">${esc(t('Open a group or an RCD in the list to enter its values. An empty value counts as not measured.'))}</p>`;
+    h += this.metaFields((k) => `data-mh="${k}"`, m) + `<p class="muted">${esc(t('Holds for every value without its own name or date. A copied link leaves out who measured.'))}</p>`;
+    h += field('Loop impedance at the meter, measured (Ω)', `<span class="pair"><input data-mv="zs" data-row="${esc(supply.id)}" type="number" inputmode="decimal" step="any" min="0" max="99999" value="${supply.values.zs.v ?? ''}"><span>${this.verdict(supply.values.zs)}</span></span>`);
+    h += `<h3>${esc(t('Visual inspection'))}</h3>`;
+    for (const [k, x] of Object.entries(visual.values)) h += `<div class="field wide"><span>${esc(t(VISUAL_ITEMS[k]))}${x.state === 'again' ? ` <span class="pill warn">${esc(t('inspect again: the plan changed'))}</span>` : ''}</span>${this.mark(visual, k, x)}</div>`;
+    if (T.lost.length) h += `<h3>${esc(t('Measured on groups that are no longer in the plan'))}</h3>${T.lost.map((r, i) => `<div class="field wide"><span>${esc(lostText(r, t))}</span><button class="btn small" data-act="dropLost" data-i="${i}">${esc(t('Delete'))}</button></div>`).join('')}`;
+    return `${h}<div class="row"><button class="btn" data-act="settings">${esc(t('Address and installer'))}</button><button class="btn" data-act="report">${esc(t('Report / print'))}</button></div>`;
+  }
+
+  /** What a record is called when its group is gone later. */
+  testName(row) {
+    const c = row.circuit, short = row.board ? boardShort(this.app.analysis.plan, row.board) : '';
+    if (!row.board) return t(row.of === 'supply' ? 'Loop impedance at the meter, measured (Ω)' : 'Visual inspection');
+    return row.of === 'rcd' ? `${short} ${rcdName(row)}` : `${short} ${c.numberLabel} ${t(c.label)}${c.rooms?.length ? `, ${c.rooms.map((n) => roomText(n, t)).join(', ')}` : ''}`;
+  }
+
+  /** A field of the protocol: a measured value, or who, when and with what. */
+  onMeasure(el) {
+    const st = this.store, d = el.dataset, text = el.value.trim();
+    if (d.mh) { st.commit((p) => setMeta(p, d.mh, text)); return; }
+    const row = this.app.analysis.tests.rows.find((x) => x.id === d.row);
+    if (!row) return;
+    if (d.mm) { st.commit((p) => setMeasured(p, row, d.mm, text || null, this.testName(row))); return; }
+    const v = el.type !== 'number' ? text || null : text === '' ? null : parseFloat(text);
+    if (el.type === 'number' && (!el.validity.valid || (v === 0 && !ZERO.has(d.mv)))) {
+      this.app.toast(el.validationMessage || t('A measured value of 0 is not possible here.'));
+      this.render();
+      return;
+    }
+    st.commit((p) => setMeasured(p, row, d.mv, v, this.testName(row)));
   }
 
   // --- panel ---------------------------------------------------------------------------------------------
@@ -508,6 +606,7 @@ export class SidePanel {
       this.app.toolOpts[el.dataset.opt] = v;
       return;
     }
+    if (el.dataset.mv || el.dataset.mm || el.dataset.mh) { this.onMeasure(el); return; }
     if (el.dataset.bommode != null) { this.bomMode = el.value; this.render(); return; }
     if (el.dataset.board) {
       st.commit((p) => {
@@ -617,6 +716,11 @@ export class SidePanel {
       if (act === 'suggestRoom') { this.app.suggestRoom(e.target.closest('[data-room]').dataset.room); return; }
       if (act === 'moveGroup') { this.moveGroup(e.target.closest('[data-key]').dataset.key, parseInt(e.target.closest('[data-dir]').dataset.dir, 10)); return; }
       if (act === 'clearFocus') { const k = this.selGroup; this.app.showRun(null); this.focusRow(k); return; }
+      if (act === 'allGroups') { const k = this.selTest; this.selTest = null; this.render(); this.focusRow(k); return; }
+      if (act === 'settings') { this.app.settings(); return; }
+      if (act === 'report') { this.app.report(); return; }
+      if (act === 'dropLost') { const r = this.app.analysis.tests.lost[+e.target.closest('[data-i]').dataset.i]; st.commit((p) => dropMeasured(p, [r])); return; }
+      if (act === 'dropOld') { const r = this.app.analysis.tests.rows.find((x) => x.id === e.target.closest('[data-row]').dataset.row); st.commit((p) => dropMeasured(p, r.old)); return; }
       if (act === 'csvPull') { this.app.download(`${this.app.fileName(st.project.name, 'Pull list')}.csv`, '﻿' + pullCSV(pullRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
       if (act === 'resetPanel') {
         st.commit((p) => {
@@ -649,6 +753,8 @@ export class SidePanel {
     if (msg) { const ids = msg.dataset.ids.split(',').filter(Boolean); if (ids.length) { this.app.focusIds(ids); this.focusTitle(); } return; }
     const arrange = e.target.closest('[data-arrange]')?.dataset.arrange;
     if (arrange) { this.openRow = this.openRow === arrange ? null : arrange; this.render(); return; }
+    const test = e.target.closest('[data-test]')?.dataset.test;
+    if (test) { this.selTest = test; this.render(); this.focusTitle(); return; }
     const row = e.target.closest('[data-key]');
     if (row && this.tab === 'groups' && row.dataset.key !== this.selGroup) { this.app.showRun(row.dataset.key); this.focusTitle(); }
   }
@@ -658,7 +764,7 @@ export class SidePanel {
 
   /** Back in the list: at the row of the object that was open. */
   focusRow(id) {
-    const row = [...this.el.querySelectorAll('.listrow')].find((x) => x.dataset.select === id || x.dataset.key === id);
+    const row = [...this.el.querySelectorAll('.listrow')].find((x) => x.dataset.select === id || x.dataset.key === id || x.dataset.test === id);
     if (!row) return;
     const d = row.closest('details');
     if (d) d.open = true;

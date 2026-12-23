@@ -11,7 +11,7 @@ async function check(page, what) {
 
 for (const [lang, scheme] of [['en', 'light'], ['en', 'dark'], ['sv', 'light'], ['nl', 'light']]) {
   test(`screens in ${lang}, ${scheme}`, async ({ page }) => {
-    test.setTimeout(90_000); // axe on nine screens
+    test.setTimeout(90_000); // axe on eleven screens
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(`?lang=${lang}`);
     await expect(page.locator('dialog')).toBeVisible();
@@ -25,6 +25,15 @@ for (const [lang, scheme] of [['en', 'light'], ['en', 'dark'], ['sv', 'light'], 
       await page.locator(`#tab-${name}`).click();
       await expect(page.locator(`#tab-${name}`)).toHaveAttribute('aria-selected', 'true');
       await check(page, name);
+      if (name !== 'groups') continue;
+      // the test protocol of the home and of one group
+      await page.locator('[data-test="protocol"]').click();
+      await check(page, 'protocol');
+      await page.locator('[data-act="allGroups"]').click();
+      await page.locator('#tabbody .listrow[data-key]').first().click();
+      await page.locator('details[data-fold="tests"] > summary').click();
+      await check(page, 'measurements');
+      await page.locator('[data-act="clearFocus"]').click();
     }
     for (const button of ['btnSettings', 'btnHelp']) {
       await page.locator(`#${button}`).click();
