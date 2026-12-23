@@ -85,19 +85,23 @@ function splitComponent(c, dir, w, minLen) {
  * windows is). Solid small shapes (I, l, -) go when they stand in a line of letters of their height.
  */
 function clearText(dark, w, h) {
-  const all = components(dark, w, h), big = Math.max(...all.map((c) => Math.max(c.x1 - c.x0, c.y1 - c.y0)), 1);
-  const small = all.map((c) => ({ ...c, bw: c.x1 - c.x0, bh: c.y1 - c.y0 })).filter((c) => Math.max(c.bw, c.bh) < 0.12 * big && c.n > 3);
+  const all = components(dark, w, h).map((c) => ({ ...c, bw: c.x1 - c.x0, bh: c.y1 - c.y0 }));
+  // no Math.max(...): a noisy scan has more components than a call can have arguments
+  const big = all.reduce((m, c) => Math.max(m, c.bw, c.bh), 1);
+  const small = all.filter((c) => Math.max(c.bw, c.bh) < 0.12 * big && c.n > 3);
   const letter = (c) => c.n / (c.bw * c.bh) < 0.8 && c.bh <= 6 * c.bw && c.bw <= 3 * c.bh;
   // next to each other on one line of text, horizontal or (turned) vertical
   const near = (p, q, a0, a1, b0, b1, size) => Math.max(p[size], q[size]) < 1.6 * Math.min(p[size], q[size])
     && Math.min(p[b1], q[b1]) - Math.max(p[b0], q[b0]) > 0.5 * Math.min(p[size], q[size])
     && Math.max(p[a0], q[a0]) - Math.min(p[a1], q[a1]) < 0.8 * Math.max(p[size], q[size]);
   const beside = (p, q) => near(p, q, 'x0', 'x1', 'y0', 'y1', 'bh') || near(p, q, 'y0', 'y1', 'x0', 'x1', 'bw');
-  const text = new Set(small.filter((c) => letter(c) && small.some((q) => q !== c && letter(q) && beside(c, q))));
-  for (let grown = true; grown;) {
-    grown = false;
-    for (const c of small) if (!text.has(c) && [...text].some((q) => beside(c, q))) { text.add(c); grown = true; }
-  }
+  // letters beside each other are less than two letters apart: look only in the cells around one
+  const cell = 0.24 * big, grid = new Map(), at = (c) => [Math.floor((c.x0 + c.x1) / 2 / cell), Math.floor((c.y0 + c.y1) / 2 / cell)];
+  for (const c of small) { const k = at(c).join(); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(c); }
+  const around = (c) => { const [i, j] = at(c), out = []; for (let x = i - 1; x <= i + 1; x++) for (let y = j - 1; y <= j + 1; y++) out.push(grid.get(`${x},${y}`) ?? []); return out.flat(); };
+  const text = new Set(small.filter((c) => letter(c) && around(c).some((q) => q !== c && letter(q) && beside(c, q))));
+  // a Set also visits what is added while it is walked: the line of text grows to its end
+  for (const c of text) for (const q of around(c)) if (!text.has(q) && beside(c, q)) text.add(q);
   for (const c of text) for (const i of c.px) dark[i] = 0;
 }
 

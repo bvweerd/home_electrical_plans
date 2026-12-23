@@ -26,3 +26,16 @@ test('large letters do not become walls, and the wall between two windows stays'
   assert.deepEqual(plain, { rooms: 2, walls: 5, openings: 3 });
   for (const size of [25, 40, 50]) assert.deepEqual(count(detectPlan(plan(size))), plain, `letters of ${size} px`);
 });
+
+test('a noisy scan is still read', () => {
+  // loose black dots on 1 of 12 pixels: some 130,000 components, more than a function call takes as arguments
+  const small = plan(0), k = 4, width = small.width * k, height = small.height * k, data = new Uint8Array(width * height * 4).fill(255);
+  let seed = 1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    seed = (seed * 48271) % 2147483647;
+    const v = seed % 12 === 0 ? 0 : small.data[(Math.floor(y / k) * small.width + Math.floor(x / k)) * 4];
+    data.fill(v, (y * width + x) * 4, (y * width + x) * 4 + 3);
+  }
+  const d = detectPlan({ width, height, data });
+  assert.equal(d.rooms.length, 2);
+});
