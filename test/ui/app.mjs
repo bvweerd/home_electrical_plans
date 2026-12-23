@@ -19,8 +19,10 @@ export const test = base.extend({
 export async function openExample(page, lang = 'en') {
   await page.goto(`?lang=${lang}`);
   // the example already stands behind the dialog; the button loads it afresh, with new ids
+  const example = page.locator('dialog [data-choice="example"]');
+  await example.waitFor(); // the dialog comes after the first load; without this a slow start counts as the second one
   await page.evaluate(() => { window.before = window.__app.store.project; });
-  await page.locator('dialog [data-choice="example"]').click();
+  await example.click();
   await page.waitForFunction(() => window.__app.store.project !== window.before && window.__app.store.floor.points.length > 0);
 }
 

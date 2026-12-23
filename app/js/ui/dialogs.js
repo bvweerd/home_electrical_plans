@@ -1,5 +1,7 @@
 // Dialogs: new project (templates, example, import), settings, buildings and floors, number prompt, progress.
 import { CONSTRUCTION, WIRING, newProject, newFloor, uid } from '../core/model.js';
+import { ROOM_TYPES } from '../core/types.js';
+import { area, bbox, centroid } from '../core/geom.js';
 import { generateHouse, rectBuilding } from '../import/generate.js';
 import { t, linkLabels, infoButton } from './i18n.js';
 import { STATUS, nextRevision } from '../output/documents.js';
@@ -108,6 +110,26 @@ export class Dialogs {
       name: t('Generated house'), floors: +fd.get('floors'), bedrooms: +fd.get('bedrooms'), area: fd.get('area') ? +fd.get('area') : undefined,
       shape: fd.get('shape'), garage: fd.get('garage') === 'on', seed: +fd.get('seed'),
     }));
+  }
+
+  /**
+   * Ask the type of the rooms that have none (no name in the imported plan, or not a known one) before the
+   * suggestions run. Returns { room id: type } for the ones that were chosen, or null when cancelled.
+   */
+  async roomTypes(floors) {
+    const all = floors.flatMap(({ floor }) => floor.rooms.filter((r) => !r.type)), no = new Map(all.map((r, i) => [r, i + 1]));
+    const options = Object.entries(ROOM_TYPES).map(([k, v]) => `<option value="${k}">${esc(t(v))}</option>`).join('');
+    // a small plan with numbers, to see which room is meant
+    const plan = (floor) => {
+      const b = bbox(floor.rooms.flatMap((r) => r.poly)), size = Math.max(b.w, b.h) / 14;
+      const room = (r) => { const c = centroid(r.poly); return `<polygon points="${r.poly.map((q) => `${q.x},${q.y}`).join(' ')}" class="${r.type ? '' : 'ask'}"/>${no.has(r) ? `<text x="${c.x}" y="${c.y}" font-size="${size}">${no.get(r)}</text>` : ''}`; };
+      return `<svg class="roomsplan" viewBox="${b.x0 - size / 4} ${b.y0 - size / 4} ${b.w + size / 2} ${b.h + size / 2}" aria-hidden="true">${floor.rooms.map(room).join('')}</svg>`;
+    };
+    const html = `<h2>${esc(t('Which rooms are these?'))}</h2>
+<p class="muted">${esc(t('These rooms have no type, so the app does not know what they need. A room without a type stays empty.'))}</p>
+${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))} · ${esc(t(floor.name))}</legend>${plan(floor)}${floor.rooms.filter((r) => no.has(r)).map((r) => `<div class="field"><label>${no.get(r)}${r.name ? ` · ${esc(r.name)}` : ''} · ${area(r.poly).toFixed(1)} m²</label><select name="room${no.get(r)}"><option value="">${esc(t('unknown'))}</option>${options}</select></div>`).join('')}</fieldset>`).join('')}
+<div class="buttons sticky"><button class="btn" value="cancel" formnovalidate>${esc(t('Cancel'))}</button><button class="btn primary" value="ok">${esc(t('Suggest'))}</button></div>`;
+    return this.open(html, (fd) => Object.fromEntries(all.map((r) => [r.id, fd.get(`room${no.get(r)}`)]).filter(([, v]) => v)));
   }
 
   async settings(project) {

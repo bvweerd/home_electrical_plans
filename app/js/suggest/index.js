@@ -3,19 +3,13 @@
 // suggestions ("origin: rule:…").
 import { area, centroid, dist, manhattan, pointInPoly, add, mul, adjacent } from '../core/geom.js';
 import { uid, floorsOf } from '../core/model.js';
+import { withoutRemoved, dropRemoved } from '../core/removed.js';
 import { WET_ROOMS, APPLIANCES, isLowVoltage } from '../core/types.js';
 import { furnishRoom } from './furnish.js';
 import { roomEdges, posOn, facing, freeSpans, hingeSide } from './roomgeo.js';
 import { RoomPlanner, lights, switches, exteriorDoors, windowOutlets, fixturePoints, kitchen, wetRoom, fillOutlets, dataPoints, wallPoint, ceilingPoint } from './points.js';
 
 const isSuggestion = (o) => !o.pinned && typeof o.origin === 'string' && o.origin.startsWith('rule:');
-
-/** Guess a room type from its size when none is set. */
-export function guessRoomType(room) {
-  const A = area(room.poly);
-  if (A < 2.2) return 'storage';
-  return 'bedroom';
-}
 
 /** Remove the unpinned suggestions of a floor (or all floors). */
 export function clearSuggestions(project, floorFilter = null) {
@@ -32,17 +26,17 @@ function mainEntranceRoom(floor) {
   return withExt.find((r) => r.type === 'entrance') ?? withExt.find((r) => r.type === 'hall') ?? withExt[0] ?? null;
 }
 
-/** Suggest everything for one floor. */
+/** Suggest everything for one floor. A room without a type stays empty: what it needs is not guessed (check room_type). */
 export function suggestFloor(project, building, floor, rules) {
-  for (const r of floor.rooms) r.type ??= guessRoomType(r);
+  const typed = floor.rooms.filter((r) => r.type);
   // 1. furniture and appliances
-  for (const room of floor.rooms) {
+  for (const room of typed) {
     const added = furnishRoom(floor, room, rules, floor.fixtures);
-    floor.fixtures.push(...added);
+    floor.fixtures.push(...withoutRemoved(floor, 'fixtures', added));
   }
   // 2. points per room
   const entrance = mainEntranceRoom(floor);
-  for (const room of floor.rooms) {
+  for (const room of typed) {
     const pl = new RoomPlanner({ project, floor, room, rules, fixtures: floor.fixtures, points: floor.points });
     if (room.type === 'outdoor') continue;
     kitchen(pl);
@@ -59,6 +53,7 @@ export function suggestFloor(project, building, floor, rules) {
   // 3. floor-level points
   smokeAlarms(project, floor, rules);
   accessPoints(project, floor, rules);
+  dropRemoved(floor, { single: false });
 }
 
 /** Window outlets: one switch (or timer/smart relay) for all of them, at the main entrance. */
@@ -98,7 +93,7 @@ function smokeAlarms(project, floor, rules) {
   for (const r of floor.rooms.filter((x) => ['hall', 'entrance', 'stairs'].includes(x.type) && area(x.poly) > 1.5)) put(r, 'circulation');
   const hasBed = floor.rooms.some((r) => r.type === 'bedroom');
   if (!placed.length && (hasBed || total > 10)) {
-    const r = floor.rooms.filter((x) => !WET_ROOMS.has(x.type) && x.type !== 'kitchen').sort((a, b) => area(b.poly) - area(a.poly))[0];
+    const r = floor.rooms.filter((x) => x.type && !WET_ROOMS.has(x.type) && x.type !== 'kitchen').sort((a, b) => area(b.poly) - area(a.poly))[0];
     if (r) put(r, 'living');
   }
   // coverage ≈ 60 m² per alarm
@@ -291,6 +286,7 @@ function heatPump(project, rules) {
 export function suggestGeneration(project) {
   for (const { floor } of floorsOf(project)) floor.points = floor.points.filter((p) => !(isSuggestion(p) && (p.appliance === 'pv_inverter' || p.appliance === 'battery')));
   pvAndBattery(project);
+  for (const { floor } of floorsOf(project)) dropRemoved(floor, { single: true });
 }
 
 /** Rooms for a home battery, best first: not in a living space or an escape route. */
@@ -340,5 +336,6 @@ export function suggestProject(project, rules, { only } = {}) {
   heatPump(project, rules);
   for (const b of project.buildings) placePanels(project, b, rules);
   pvAndBattery(project);
+  for (const { floor } of floorsOf(project)) dropRemoved(floor, { single: true });
   return project;
 }

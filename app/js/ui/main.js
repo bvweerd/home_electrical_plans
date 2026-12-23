@@ -12,6 +12,7 @@ import { reportHTML, REPORT_CSS } from '../output/report.js';
 import { elevationsSvg } from '../output/elevation.js';
 import { pointSymbol } from '../output/symbols.js';
 import { normalise, newProject, uid, floorsOf } from '../core/model.js';
+import { allowRemoved } from '../core/removed.js';
 import { POINT_TYPES } from '../core/types.js';
 import { deleteIds } from './edit.js';
 import { floorDxf } from '../output/dxf.js';
@@ -230,6 +231,9 @@ class App {
       if (s && s !== true) {
         const { drawingStatus, revisionNote, ...settings } = s;
         this.store.commit((p) => {
+          // asked for (again) in the settings: an earlier deletion of its suggestion no longer counts
+          const again = [['rule:ev', 'ev'], ['rule:heat_pump', 'heatPump'], ['rule:pv_inverter', 'pvKw'], ['rule:battery', 'batteryKwh'], ['rule:battery', 'batteryKw']].filter(([, k]) => settings[k] !== p.settings[k]).map(([rule]) => rule);
+          for (const { floor } of floorsOf(p)) allowRemoved(floor, again);
           Object.assign(p.settings, settings);
           p.drawingStatus = drawingStatus;
           if (revisionNote) (p.revisions ??= []).push({ rev: nextRevision(p), date: new Date().toISOString().slice(0, 10), note: revisionNote });
@@ -304,7 +308,7 @@ class App {
         // replace the current floor's content (keeps the building), as one undo step
         this.store.commit(() => {
           const f = this.store.floor;
-          Object.assign(f, { background: floor.background, walls: floor.walls, openings: floor.openings, rooms: floor.rooms, fixtures: floor.fixtures, points: [], panels: [] });
+          Object.assign(f, { background: floor.background, walls: floor.walls, openings: floor.openings, rooms: floor.rooms, fixtures: floor.fixtures, points: [], panels: [], removed: [] });
         });
       }
       this.setMode('plan');
@@ -318,13 +322,22 @@ class App {
     }
   }
 
-  suggest({ quiet = false } = {}) {
+  async suggest({ quiet = false } = {}) {
+    // rooms without a type: ask instead of guessing
+    const open = quiet ? [] : [...floorsOf(this.store.project)].filter((x) => x.floor.rooms.some((r) => !r.type));
+    const types = open.length ? await this.dialogs.roomTypes(open) : {};
+    if (!types) return;
     // own work = anything the user placed or changed (pinned); only then is "kept" worth saying
     const floors = () => [...floorsOf(this.store.project)].map((x) => x.floor);
     const own = floors().some((f) => [...f.points, ...f.panels].some((o) => o.pinned || o.origin === 'user'));
-    this.store.commit((p) => suggestProject(p, this.rules), 'suggest');
+    this.store.commit((p) => {
+      for (const { floor } of floorsOf(p)) for (const r of floor.rooms) r.type ??= types[r.id] ?? null;
+      suggestProject(p, this.rules);
+    }, 'suggest');
     if (quiet) return;
     const n = floors().reduce((s, f) => s + f.points.length, 0), g = this.analysis?.plan.boards.reduce((s, b) => s + b.circuits.length, 0) ?? 0;
+    const unknown = floors().reduce((s, f) => s + f.rooms.filter((r) => !r.type).length, 0);
+    if (unknown) { this.toast(t('Suggested: {n} points in {g} groups. {k} rooms without a type stayed empty; choose their type and press Suggest again.', { n, g, k: unknown }), 7000); return; }
     this.toast(own ? t('Suggestions updated. Your own and edited objects were kept.') : t('Suggested: {n} points in {g} groups. Everything can be changed.', { n, g }));
   }
 

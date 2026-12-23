@@ -1,7 +1,7 @@
 // Group schedule (gruppförteckning), cable list and the label for inside the consumer unit door.
 // Rows are plain data; HTML and CSV are rendered from them (no DOM).
 import { POINT_TYPES } from '../core/types.js';
-import { boardShort } from './drawing.js';
+import { boardShort, roomText, rcdText, panelName } from './drawing.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ident = (s) => s;
@@ -29,15 +29,15 @@ export function scheduleRows(project, analysis, t = ident) {
       const run = analysis.runs.circuits.get(c.key) ?? analysis.runs.feeds.find((f) => f.key === c.key);
       rows.push({
         board: short,
-        boardName: board.panel.name ?? short,
+        boardName: panelName(board.panel, t),
         no: c.numberLabel,
         key: c.key,
         label: t(c.label ?? c.kind),
-        rooms: (c.rooms ?? []).join(', '),
+        rooms: (c.rooms ?? []).map((r) => roomText(r, t)).join(', '),
         contents: c.kind === 'feed' ? t('Feed to sub-panel') : contents(project, c, t),
         prot: `${c.curve ?? 'C'}${c.prot}`,
         poles: c.poles === 3 ? '3P' : '1P',
-        rcd: c.rcd ?? '',
+        rcd: rcdText(c.rcd, t),
         rcdType: c.rcd === 'RCBO' ? (c.kind === 'ev' ? 'B / A+6 mA DC' : c.rcdType) : '',
         phase: c.phase ?? '',
         cable: run?.ground ?? c.cable,
@@ -125,10 +125,10 @@ const SWITCH_KIND = { switch: 'Switch', switched: 'Switched line', two_way: 'Two
 export function pullRows(project, analysis, t = ident) {
   const names = new Map();
   for (const b of project.buildings) for (const f of b.floors) {
-    const room = (id) => { const r = f.rooms.find((x) => x.id === id); return r ? (r.name ?? t(r.type ?? '')) : ''; };
+    const room = (id) => { const r = f.rooms.find((x) => x.id === id); return r ? (r.name ?? roomText(r.type ?? '', t)) : ''; };
     for (const p of f.points) names.set(p.id, `${t(POINT_TYPES[p.type]?.label ?? p.type)}${p.roomId ? ` · ${room(p.roomId)}` : ''}${p.label ? ` (${p.label})` : ''}`);
-    for (const p of f.panels) names.set(p.id, t(p.name ?? (p.kind === 'main' ? 'Consumer unit' : p.kind === 'sub' ? 'Sub-panel' : 'Media cabinet')));
-    for (const r of f.rooms) names.set(`J:${f.id}:${r.id}`, `${t('Junction box')} · ${r.name ?? t(r.type ?? '')}`);
+    for (const p of f.panels) names.set(p.id, p.name ? panelName(p, t) : t(p.kind === 'main' ? 'Consumer unit' : p.kind === 'sub' ? 'Sub-panel' : 'Media cabinet'));
+    for (const r of f.rooms) names.set(`J:${f.id}:${r.id}`, `${t('Junction box')} · ${r.name ?? roomText(r.type ?? '', t)}`);
   }
   const rows = [];
   for (const board of analysis.plan.boards) {

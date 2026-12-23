@@ -2,7 +2,7 @@
 // Texts are English keys with {placeholders} (translated in the UI). Checks warn; they never change the plan.
 import { LIVING_ROOMS, isSwitch, POINT_TYPES, APPLIANCES } from '../core/types.js';
 import { pointInPoly, area, outlineDistance, adjacent } from '../core/geom.js';
-import { zoneFn, isWetFixture, footprintDistance } from '../core/zones.js';
+import { zoneFn, isWetFixture, footprintDistance, panelIn } from '../core/zones.js';
 import { voltageDrop, mainFeedCable } from './runs.js';
 import { ceilingOf } from '../core/model.js';
 import { crossSection, isGenerator } from './circuits.js';
@@ -72,8 +72,8 @@ export function runChecks(project, plan, runs, load, rules) {
     for (const f of b.floors) {
       for (const room of f.rooms) {
         const pts = f.points.filter((p) => p.roomId === room.id);
-        const name = room.name ?? room.type;
-        if (!room.type) msg('info', 'room_type', 'Room "{name}" has no type: suggestions use a guess.', { name }, [room.id]);
+        const name = room.name ?? room.type ?? '?';
+        if (!room.type) msg('warn', 'room_type', 'Room "{name}" ({m2} m²) has no type, so nothing is suggested there. Choose its type.', { name, m2: Math.round(area(room.poly) * 10) / 10 }, [room.id]);
         // zones around every shower and bath, whatever the room is called; they end at the walls of the room
         const wet = f.fixtures.filter((x) => isWetFixture(x) && (x.roomId === room.id || pointInPoly(x, room.poly)));
         const zone = zoneFn(wet, rules);
@@ -86,7 +86,7 @@ export function runChecks(project, plan, runs, load, rules) {
             msg('error', 'zone', '{type} in bathroom zone {zone} in "{name}": not allowed.', { type: ownType, zone: z, name }, [p.id], SRC.zones);
           else if (['fixed', 'wall_light', 'ceiling', 'under_cabinet'].includes(p.type)) msg('info', 'zone_ip', '{type} in zone {zone} in "{name}": needs IPX4 (IPX5 with water jets).', { type: ownType, zone: z, name }, [p.id], SRC.zones);
         }
-        const panels = f.panels.filter((p) => p.roomId === room.id || pointInPoly(p, room.poly));
+        const panels = f.panels.filter((p) => panelIn(p, room, f.rooms));
         for (const p of panels) if (zone(p, p.h ?? 1.5)) msg('error', 'zone_panel', 'A panel stands in a bathroom zone in "{name}": not allowed. Move it to a dry room.', { name }, [p.id], SRC.zones);
         if (['bathroom', 'bathroom_laundry'].includes(room.type) && !wet.length)
           msg('warn', 'zone_unknown', 'No shower or bath is drawn in "{name}", so the bathroom zones are not checked. Draw it on the plan.', { name }, [room.id], SRC.zones);
@@ -94,7 +94,7 @@ export function runChecks(project, plan, runs, load, rules) {
           const bad = [...pts.filter((p) => !p.outdoor && (isSwitch(p.type) || ['outlet', 'worktop_outlet', 'appliance', 'window_outlet', 'cee', 'data', 'tv'].includes(p.type))), ...panels];
           if (bad.length) msg('error', 'sauna', 'Outlets, switches or a panel in the sauna "{name}": place them outside. Inside only the heater, its control and heat-resistant lighting.', { name }, bad.map((p) => p.id), SRC.sauna);
         }
-        if (!['outdoor', 'stairs'].includes(room.type) && area(room.poly) > 1.2) {
+        if (room.type && !['outdoor', 'stairs'].includes(room.type) && area(room.poly) > 1.2) {
           const lightPts = f.points.filter((p) => p.roomId === room.id && ['ceiling', 'wall_light'].includes(p.type));
           if (!lightPts.length) msg('warn', 'no_light', 'No lighting point in "{name}".', { name }, [room.id], SRC.count);
           else {
@@ -187,7 +187,7 @@ export function runChecks(project, plan, runs, load, rules) {
     const ids = b.floors.flatMap((f) => f.points.filter((p) => plan.byPoint.has(p.id)).map((p) => p.id));
     if (ids.length) msg('warn', 'outbuilding_direct', '"{name}" has no sub-panel: its groups run from the main panel. The cables in the ground are not in this plan or the shopping list; place a sub-panel.', { name: b.name }, ids, SRC.feed);
   }
-  for (const w of plan.warnings) if (w.code === 'no_panel') msg('error', 'no_panel', 'No consumer unit placed: run the suggestions or place one.', {}, []);
+  for (const w of plan.warnings) if (w.code === 'no_panel') msg('error', 'no_panel', 'No consumer unit placed: place one, or run the suggestions; they need a hall, storage or technical room to put it in.', {}, []);
   // kitchen worktop spacing
   // load and main fuse
   if (load) {

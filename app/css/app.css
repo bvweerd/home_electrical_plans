@@ -197,6 +197,10 @@ details.more > summary .muted { font-weight: 400; margin-left: 6px; }
 .choice[aria-pressed=true] { border: 2px solid var(--accent); background: var(--accent-soft); }
 .fieldname { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; }
 .tick { margin-right: 12px; }
+.roomsplan { display: block; width: 100%; max-height: 40vh; margin-bottom: 8px; }
+.roomsplan polygon { fill: var(--surface-2); stroke: var(--muted); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.roomsplan polygon.ask { fill: var(--accent-soft); }
+.roomsplan text { fill: var(--text); text-anchor: middle; dominant-baseline: central; font-weight: 700; }
 dialog .buttons.sticky { position: sticky; bottom: 0; background: var(--surface); padding: 8px 0; margin-bottom: -8px; }
 .info { display: inline-block; vertical-align: middle; }
 .info > summary { list-style: none; display: inline-block; width: 24px; height: 24px; line-height: 22px; text-align: center; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; color: var(--text); font-size: 12.5px; }

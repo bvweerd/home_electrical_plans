@@ -1,5 +1,5 @@
 // Consumer unit layout (DIN rail rows, front view) and single-line diagram (enlinjeschema) as SVG strings.
-import { boardShort } from './drawing.js';
+import { boardShort, roomText, panelName } from './drawing.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ident = (s) => s;
@@ -58,7 +58,7 @@ export function deviceRows(project, plan, board, t = ident) {
     else if (c) {
       device = it.what === 'rcbo' ? t('RCBO (personskyddsautomat)') : t('MCB (dvärgbrytare)');
       rating = `${it.what === 'rcbo' && c.poles !== 3 && c.rcdType !== 'B' ? '1P+N' : c.poles === 3 ? '3P' : '1P'} ${c.curve ?? 'C'}${c.prot}${it.what === 'rcbo' ? ` + 30 mA ${t('type')} ${c.rcdType}` : ''}`;
-      groups = c.numberLabel; purpose = `${t(c.label ?? '')}${c.rooms?.length ? ` (${c.rooms.join(', ')})` : ''}`;
+      groups = c.numberLabel; purpose = `${t(c.label ?? '')}${c.rooms?.length ? ` (${c.rooms.map((r) => roomText(r, t)).join(', ')})` : ''}`;
     }
     return { pos: `${row + 1}.${col + 1}`, device, rating, modules: it.modules, groups, purpose };
   });
@@ -76,7 +76,7 @@ export function panelLayoutSVG(plan, board, t = ident) {
   const W = perRow * MOD + 40, RH = 110, H = rowsUsed * RH + 50;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" class="panel-layout" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}" font-family="system-ui,sans-serif">`;
   s += `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="6" fill="#f8f9fa" stroke="#5f6368"/>`;
-  s += `<text x="12" y="20" font-size="10" font-weight="700">${esc(t(board.panel.name ?? 'Consumer unit'))} (${boardShort(plan, board)}) · ${board.size} ${esc(t('modules'))} · ${board.modulesUsed} ${esc(t('used'))}</text>`;
+  s += `<text x="12" y="20" font-size="10" font-weight="700">${esc(panelName(board.panel, t))} (${boardShort(plan, board)}) · ${board.size} ${esc(t('modules'))} · ${board.modulesUsed} ${esc(t('used'))}</text>`;
   for (let r = 0; r < rowsUsed; r++) {
     const y = 35 + r * RH;
     s += `<rect x="20" y="${y + 40}" width="${perRow * MOD}" height="7" fill="#c0c4c8"/>`;
@@ -92,7 +92,7 @@ export function panelLayoutSVG(plan, board, t = ident) {
     else if (it.what === 'timer') { top = t('Timer'); mid = t('window'); }
     else if (it.what === 'rcd_feed' && circ) { top = t('RCD'); mid = circ.feed?.rcd === 'rcd300s' ? '300mA S' : '30mA'; bot = circ.numberLabel; }
     else if (rcd) { top = rcd.id; mid = `${rcd.rating}A ${rcd.ma}mA`; bot = `${t('type')} ${rcd.type}`; }
-    else if (circ) { top = circ.numberLabel; mid = `${circ.curve ?? 'C'}${circ.prot}`; bot = (circ.rooms?.[0] ?? circ.label ?? '').slice(0, it.modules * 4); }
+    else if (circ) { top = circ.numberLabel; mid = `${circ.curve ?? 'C'}${circ.prot}`; bot = (circ.rooms?.[0] ? roomText(circ.rooms[0], t) : t(circ.label ?? '')).slice(0, it.modules * 4); }
     s += `<g><rect x="${x + 1}" y="${y}" width="${w - 2}" height="70" rx="2" fill="${COLOURS[it.what] ?? '#fff'}" stroke="#3c4043"/>`;
     s += `<rect x="${x + w / 2 - 4}" y="${y + 28}" width="8" height="14" rx="1" fill="#3c4043"/>`;
     s += `<text x="${x + w / 2}" y="${y + 12}" font-size="8" font-weight="700" text-anchor="middle">${esc(top)}</text>`;
@@ -149,7 +149,7 @@ export function singleLineSVG(project, plan, board, t = ident) {
       s += txt(x, top + 102, `${c.curve ?? 'C'}${c.prot} ${c.poles === 3 ? '3P' : '1P'}`, 6.5, 'text-anchor="middle"');
       s += txt(x, top + 111, c.cable, 6.5, 'text-anchor="middle"');
       s += txt(x, top + 120, c.phase ?? '', 6, 'text-anchor="middle" fill="#5f6368"');
-      const lab = (c.rooms?.join(', ') || c.label || '');
+      const lab = (c.rooms?.map((r) => roomText(r, t)).join(', ') || t(c.label ?? ''));
       s += `<text font-size="6.5" fill="#202124" stroke="none" transform="translate(${x + 2} ${top + 128}) rotate(60)">${esc(lab.slice(0, 26))}</text>`;
       x += colW;
     }

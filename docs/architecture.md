@@ -34,6 +34,8 @@ project JSON ──suggestProject(project, rules)──▶ project with points a
 
 - `rules = { rooms, placement, catalog, why, labour }`, loaded from `rules/*.yaml` and `catalog/*.yaml`.
 - Every suggested object has `origin: 'rule:<id>'`; a user edit sets `pinned: true` and survives a new run.
+- A suggestion the user deletes is remembered in `floor.removed` (`core/removed.js`) and not made again until the user asks for it.
+- A room without a type gets no suggestions: the type is asked before a run, never guessed.
 - Checks never change the project; they return messages with a rule id and a source.
 - Outputs get a translation function `t` injected; they never touch the DOM.
 

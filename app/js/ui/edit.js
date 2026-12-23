@@ -1,7 +1,8 @@
 // Editing operations on the model, without DOM (testable in Node). Every user edit pins the object, so a new
 // suggestion run keeps it (CLAUDE.md rule 2).
 import { dist, pointInPoly, closestOnSegment, sub, dot, centroid } from '../core/geom.js';
-import { uid, removeById } from '../core/model.js';
+import { uid, findById, removeById } from '../core/model.js';
+import { rememberRemoved } from '../core/removed.js';
 import { POINT_TYPES, FIXTURE_TYPES } from '../core/types.js';
 import { roomEdges, posOn, facing } from '../suggest/roomgeo.js';
 
@@ -298,10 +299,15 @@ export function addPanel(floor, kind, p, building) {
   return o;
 }
 
-/** Delete objects; deleting a room keeps its walls, deleting a wall removes its openings. */
+/** Delete objects; deleting a room keeps its walls, deleting a wall removes its openings. A deleted suggestion stays away. */
 export function deleteIds(project, ids) {
   let n = 0;
-  for (const id of ids) if (removeById(project, id)) n++;
+  for (const id of ids) {
+    const fd = findById(project, id);
+    if (!fd) continue;
+    rememberRemoved(fd.floor, fd.kind, fd.obj);
+    if (removeById(project, id)) n++;
+  }
   return n;
 }
 
@@ -314,7 +320,7 @@ export function scaleFloor(floor, k) {
   for (const w of floor.walls) { sp(w.a); sp(w.b); }
   for (const o of floor.openings) { o.t = r3(o.t * k); o.width = r3(o.width * k); }
   for (const r of floor.rooms) r.poly.forEach(sp);
-  for (const x of [...floor.fixtures, ...floor.points, ...floor.panels]) { sp(x); if (x.s != null) x.s = r3(x.s * k); }
+  for (const x of [...floor.fixtures, ...floor.points, ...floor.panels, ...(floor.removed ?? [])]) { sp(x); if (x.s != null) x.s = r3(x.s * k); }
   if (floor.background) { floor.background.scale /= k; floor.background.x = r3((floor.background.x ?? 0) * k); floor.background.y = r3((floor.background.y ?? 0) * k); }
 }
 

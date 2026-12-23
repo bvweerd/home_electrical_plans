@@ -5,13 +5,14 @@ import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cabl
 import { panelLayoutSVG, singleLineSVG, deviceRows, deviceCSV } from '../output/panel.js';
 import { bomHTML, bomCSV, wholesaleCSV, labourHTML, bomSummary } from '../output/bomview.js';
 import { messageText } from '../output/report.js';
-import { boardShort, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
+import { boardShort, roomText, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
 import { RATINGS, feedSettings } from '../analysis/circuits.js';
 import { pin, setWallLength, roomAtPoint } from './edit.js';
 import { positionOf, placeAt, nameOf, objectsByRoom } from './position.js';
 import { pointSymbol } from '../output/symbols.js';
 import { openingCentre, wallInfo } from '../suggest/roomgeo.js';
 import { explain } from '../core/why.js';
+import { allowRemoved } from '../core/removed.js';
 import { t, language, linkLabels } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -350,6 +351,7 @@ export class SidePanel {
     } else if (!f.points.length) {
       h += `<p>${esc(t('Check the room names and types, then press Suggest.'))}</p><div class="row"><button class="btn primary" data-act="suggest">${esc(t('Suggest'))}</button></div>`;
     }
+    if (f.removed?.length) h += `<p class="muted">${esc(t('Suggestions you deleted here stay away: {n}.', { n: f.removed.length }))} <button class="btn small" data-act="allowRemoved">${esc(t('Suggest them again'))}</button></p>`;
     h += this.objectList(f);
     if (an?.load) h += `<p class="muted">${esc(t('Load estimate'))}: ${an.load.worst} A ${esc(t('on the busiest phase'))} · ${esc(t('main fuse'))} ${an.load.mainFuse} A</p>`;
     h += `<p class="muted">${esc(t('Tips: drag points to move them (they stay where you put them); Del deletes; R rotates furniture; scroll to zoom; drag the background or hold Space to pan.'))}</p>`;
@@ -384,7 +386,7 @@ export class SidePanel {
   }
 
   groupRow(c) {
-    const rooms = (c.rooms ?? []).join(', ');
+    const rooms = (c.rooms ?? []).map((n) => roomText(n, t)).join(', ');
     return `<button class="listrow" data-key="${esc(c.key)}"><b>${esc(c.numberLabel)} · ${esc(t(c.label))}</b><span class="muted">${esc([rooms, `${c.curve}${c.prot}`, c.cable, c.rcd, c.kind === 'feed' ? '' : `${t('Points')}: ${c.points.length}`].filter(Boolean).join(' · '))}</span></button>`;
   }
 
@@ -393,7 +395,7 @@ export class SidePanel {
     const an = this.app.analysis, ov = this.store.project.overrides[c.key] ?? {}, run = an.runs.circuits.get(c.key);
     const r = scheduleRows(this.store.project, an, t).find((x) => x.key === c.key);
     let h = `<button class="btn back" data-act="clearFocus">‹ ${esc(t('All groups'))}</button><h3 tabindex="-1">${esc(t('Group'))} ${esc(c.numberLabel)}: ${esc(t(c.label))}</h3>`;
-    h += `<p class="muted">${esc([(c.rooms ?? []).join(', '), r?.contents, r?.length != null ? `${r.length} m` : '', r?.vd != null ? `ΔU ${r.vd} %` : ''].filter(Boolean).join(' · '))}</p>`;
+    h += `<p class="muted">${esc([(c.rooms ?? []).map((n) => roomText(n, t)).join(', '), r?.contents, r?.length != null ? `${r.length} m` : '', r?.vd != null ? `ΔU ${r.vd} %` : ''].filter(Boolean).join(' · '))}</p>`;
     if (c.kind === 'feed') h += this.feedForm(an.plan.boards.find((b) => b.fedBy === c) ?? board);
     else {
       h += field('Label', `<input data-ov="label" value="${esc(ov.label ?? '')}" placeholder="${esc(t(c.label))}">`);
@@ -448,7 +450,7 @@ export class SidePanel {
         h += `<h4>${esc(names[bi] ?? '')}</h4>`;
         blk.forEach((c, i) => {
           const fixedPhase = c.poles === 3 || b.phases === 1;
-          const what = `${c.numberLabel} · ${t(c.label)}`, facts = [(c.rooms ?? []).join(', '), c.phase, `${c.curve}${c.prot}`].filter(Boolean).join(' · ');
+          const what = `${c.numberLabel} · ${t(c.label)}`, facts = [(c.rooms ?? []).map((n) => roomText(n, t)).join(', '), c.phase, `${c.curve}${c.prot}`].filter(Boolean).join(' · ');
           if (this.openRow !== c.key) { h += `<button class="listrow" data-arrange="${esc(c.key)}" aria-expanded="false"><b>${esc(what)}</b><span class="muted">${esc(facts)}</span></button>`; return; }
           h += `<div class="openrow"><button class="listrow" data-arrange="${esc(c.key)}" aria-expanded="true"><b>${esc(what)}</b><span class="muted">${esc(facts)}</span></button>`;
           if (c.kind === 'feed') h += `<p class="muted">${esc(t('Change the feed at the sub-panel below.'))}</p>`;
@@ -610,6 +612,7 @@ export class SidePanel {
       if (act === 'list') { st.select([]); this.focusRow(ids[0]); return; }
       if (act === 'selectFound') { st.select([...this.el.querySelectorAll('details .listrow:not([hidden])')].map((x) => x.dataset.select)); this.focusTitle(); return; }
       if (act === 'openGroup') { this.app.showRun(e.target.closest('[data-key]').dataset.key); this.show('groups'); this.focusTitle(); return; }
+      if (act === 'allowRemoved') { st.commit(() => allowRemoved(st.floor)); this.app.suggest(); return; }
       if (act === 'suggestRoom' || act === 'suggest') { this.app.suggest(); return; }
       if (act === 'moveGroup') { this.moveGroup(e.target.closest('[data-key]').dataset.key, parseInt(e.target.closest('[data-dir]').dataset.dir, 10)); return; }
       if (act === 'clearFocus') { const k = this.selGroup; this.app.showRun(null); this.focusRow(k); return; }

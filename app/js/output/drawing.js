@@ -270,6 +270,18 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
 }
 
 /** Short name of a board: C for the main consumer unit, U1, U2… for sub-panels. */
+/** The rooms of a group: a room without a name goes by its type. */
+export const roomText = (name, t) => t(ROOM_TYPES[name] ?? name);
+
+/** The RCD of a group: its id, or the reason why there is none. */
+export const rcdText = (rcd, t) => (/^none/.test(rcd ?? '') ? t(rcd) : rcd ?? '');
+
+/** The name of a panel; the default name of a sub-panel holds the name of its building. */
+export function panelName(panel, t) {
+  const sub = /^Sub-panel (.+)$/.exec(panel.name ?? '');
+  return sub ? `${t('Sub-panel')} ${t(sub[1])}` : t(panel.name ?? 'Consumer unit');
+}
+
 export function boardShort(plan, board) {
   if (board.panel.kind === 'main') return 'C';
   return `U${plan.boards.filter((b) => b.panel.kind !== 'main').indexOf(board) + 1}`;
