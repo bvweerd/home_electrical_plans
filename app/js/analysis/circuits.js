@@ -18,10 +18,16 @@ function powered(building, settings) {
   return out;
 }
 
+/** The appliance a point stands for; null for an outlet, a lamp and the like. */
+const applianceKey = (p) => {
+  const key = p.appliance ?? { hob: 'hob', ev_charger: 'ev', cee: 'cee' }[p.type];
+  return key && APPLIANCES[key] ? key : null;
+};
+
 const loadOf = (p, phases = 3) => {
   if (Number.isFinite(p.load) && p.load > 0) return p.load;   // the watts given with the point (from a house design)
-  const key = p.appliance ?? (p.type === 'hob' ? 'hob' : p.type === 'ev_charger' ? 'ev' : p.type === 'cee' ? 'cee' : null);
-  if (key && APPLIANCES[key]) return (applianceFor(key, phases) ?? APPLIANCES[key]).W;
+  const key = applianceKey(p);
+  if (key) return (applianceFor(key, phases) ?? APPLIANCES[key]).W;
   return POINT_TYPES[p.type]?.load ?? 0;
 };
 
@@ -44,6 +50,29 @@ function generatorCircuit(rules, W, phases) {
   const tab = rules.placement.protection.capacity[phases === 3 ? '3' : '2'].A1;
   const A = Object.keys(tab).map(Number).sort((a, b) => a - b).find((k) => k >= 2.5 && k !== 4 && tab[k] >= prot);
   return { prot, cable: `${phases === 3 ? 5 : 3}G${A}` };
+}
+
+/**
+ * A group chosen by the user, dimensioned for what is on it: the poles, breaker and cable of its heaviest appliance
+ * and the RCD type of an EV charger or inverter. Alone in its group, an appliance is planned as in an automatic one.
+ */
+function fitCustom(c, items, phases, settings, rules) {
+  const keys = items.map((x) => applianceKey(x.p));
+  let A = crossSection(c.cable);
+  for (const key of keys.filter(Boolean)) {
+    const fits = applianceFor(key, phases), ap = fits ?? APPLIANCES[key];
+    const kW = key === 'pv_inverter' ? settings.pvKw : key === 'battery' ? settings.batteryKw : 0;
+    const { prot, cable } = kW > 0 ? generatorCircuit(rules, kW * 1000, ap.phases) : ap;
+    if (!fits) c.needsThreePhase = true;
+    if (ap.phases === 3) c.poles = 3;
+    c.prot = Math.max(c.prot, prot);
+    A = Math.max(A, crossSection(cable));
+    if (isGenerator({ appliance: key })) { c.rcd = 'RCBO'; c.rcdType = 'B'; }
+    else if (key === 'ev' && c.rcdType !== 'B') { c.rcd = 'RCBO'; c.rcdType = 'B or A + 6 mA DC'; }
+    if (kW > 0 && items.length === 1) c.loadW = c.peakW = kW * 1000;
+  }
+  c.cable = `${c.poles === 3 ? 5 : 3}G${A}`;
+  if (keys[0] && keys.every((k) => k === keys[0])) { c.appliance = keys[0]; if (keys[0] === 'ev') c.kind = 'ev'; }
 }
 
 /**
@@ -71,9 +100,10 @@ export function feedSettings(building, settings, sub = null) {
 }
 
 function newCircuit(kind, label, cfg, extra = {}) {
+  const diversity = cfg.diversity ?? 0.3;
   return {
     key: '', kind, label, points: [], rooms: [], prot: cfg.prot ?? 10, curve: cfg.curve ?? 'C', poles: cfg.poles ?? 1,
-    cable: cfg.cable ?? '3G1.5', rcd: null, rcdType: 'A', phase: null, loadW: 0, demandW: 0, diversity: cfg.diversity ?? 0.3, ...extra,
+    cable: cfg.cable ?? '3G1.5', rcd: null, rcdType: 'A', phase: null, loadW: 0, demandW: 0, diversity, base: diversity, wantW: 0, firmW: 0, ...extra,
   };
 }
 
@@ -113,9 +143,13 @@ export function planCircuits(project, rules) {
     const take = (c, { p, floor }) => {
       c.points.push(p.id); used.add(p.id);
       const W = loadOf(p, PH);
-      // a group chosen by the user: every appliance keeps its own diversity
-      if (c.kind === 'custom' && c.loadW + W > 0) c.diversity = (c.loadW * c.diversity + W * (APPLIANCES[p.appliance]?.diversity ?? R.general.diversity ?? 0.3)) / (c.loadW + W);
+      // heating, and every appliance in a group chosen by the user, keeps its own diversity
+      const ap = APPLIANCES[applianceKey(p)], own = ap && (ap.heating || c.kind === 'custom') ? ap.diversity : c.base;
       c.loadW += W;
+      c.wantW += W * own;
+      if (own !== c.base || c.diversity !== c.base) c.diversity = c.loadW > 0 ? c.wantW / c.loadW : c.base;
+      // on at the same time as the rest of the house: not reduced by the simultaneity factor (load.js)
+      if (ap?.heating || (p.type === 'ev_charger' && c.kind === 'custom')) c.firmW += W * own;
       c.peakW = Math.max(c.peakW ?? 0, W);
       const r = roomOf(p, floor);
       const name = r?.name ?? r?.type ?? (p.outdoor ? 'Outdoor' : '');
@@ -128,6 +162,7 @@ export function planCircuits(project, rules) {
       if (!custom.has(x.p.circuit)) custom.set(x.p.circuit, push(newCircuit('custom', x.p.circuit, R.general, { userKey: x.p.circuit })));
       take(custom.get(x.p.circuit), x);
     }
+    for (const [name, c] of custom) fitCustom(c, pts.filter((x) => x.p.circuit === name), PH, s, rules);
     const free = () => pts.filter((x) => !used.has(x.p.id));
 
     // dedicated appliances
@@ -265,17 +300,22 @@ function finishBoard(board, project, rules) {
     put(board.rcds.slice().sort((a, b) => a.demandW - b.demandW || a.circuits.length - b.circuits.length)[0], c);
   }
   // phases: user-chosen first, then the biggest loads to the least loaded phase
-  const ph = { L1: 0, L2: 0, L3: 0 };
+  // (weighed as in the load estimate: heating in full, the rest with the simultaneity factor)
+  const ph = { L1: 0, L2: 0, L3: 0 }, weight = { L1: 0, L2: 0, L3: 0 };
+  const together = rules.placement.limits.simultaneity ?? 1;
+  const weigh = (c) => { const firm = Math.min(c.firmW, c.demandW); return firm + (c.demandW - firm) * together; };
+  const load = (c, k, share = 1) => { ph[k] += c.demandW * share; weight[k] += weigh(c) * share; };
   const single = board.phases === 1;
   for (const c of board.circuits) {
-    if (c.poles === 3 && !single) { c.phase = 'L1-L3'; for (const k in ph) ph[k] += c.demandW / 3; c.phaseFixed = true; }
-    else if (single) { c.phase = 'L1'; ph.L1 += c.demandW; c.phaseFixed = true; }
-    else if (['L1', 'L2', 'L3'].includes(c.override?.phase)) { c.phase = c.override.phase; ph[c.phase] += c.demandW; c.phaseFixed = true; }
+    c.phaseFixed = true;
+    if (c.poles === 3 && !single) { c.phase = 'L1-L3'; for (const k in ph) load(c, k, 1 / 3); }
+    else if (single) { c.phase = 'L1'; load(c, 'L1'); }
+    else if (['L1', 'L2', 'L3'].includes(c.override?.phase)) { c.phase = c.override.phase; load(c, c.phase); }
     else c.phaseFixed = false;
   }
-  for (const c of board.circuits.filter((x) => !x.phaseFixed).sort((a, b) => b.demandW - a.demandW || a.key.localeCompare(b.key))) {
-    const k = Object.keys(ph).sort((a, b) => ph[a] - ph[b])[0];
-    c.phase = k; ph[k] += c.demandW;
+  for (const c of board.circuits.filter((x) => !x.phaseFixed).sort((a, b) => weigh(b) - weigh(a) || a.key.localeCompare(b.key))) {
+    c.phase = Object.keys(weight).sort((a, b) => weight[a] - weight[b])[0];
+    load(c, c.phase);
   }
   board.phaseW = ph;
   // order: per RCD, then RCBOs, then the rest and the feeds; within a block the user's order, else poles/kind

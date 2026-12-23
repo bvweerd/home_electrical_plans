@@ -6,6 +6,7 @@ export function loadEstimate(project, plan, rules = null) {
   const main = plan.boards.find((b) => b.panel.kind === 'main');
   if (!main) return null;
   const ph = { L1: 0, L2: 0, L3: 0 };
+  const fixed = { L1: 0, L2: 0, L3: 0 }; // heating: all on together on a cold day
   const ev = { L1: 0, L2: 0, L3: 0 };
   const addC = (c, phase = null) => {
     if (c.kind === 'feed') {
@@ -15,13 +16,15 @@ export function loadEstimate(project, plan, rules = null) {
     }
     const target = c.kind === 'ev' ? ev : ph;
     const W = c.kind === 'ev' ? c.loadW : c.demandW;
-    if (!phase && c.phase === 'L1-L3') { for (const k in target) target[k] += W / 3; return; }
-    target[phase ?? c.phase ?? 'L1'] += W;
+    const firm = c.kind === 'ev' ? 0 : Math.min(c.firmW ?? 0, W);
+    const add = (p, share) => { target[p] += (W - firm) * share; fixed[p] += firm * share; };
+    if (!phase && c.phase === 'L1-L3') { for (const p in target) add(p, 1 / 3); return; }
+    add(phase ?? c.phase ?? 'L1', 1);
   };
   for (const c of main.circuits) addC(c);
-  // not every group at its demand at the same time (practice, verify)
+  // not every group at its demand at the same time (practice, verify); heating is
   const k = rules?.placement?.limits?.simultaneity ?? 1;
-  for (const p in ph) ph[p] *= k;
+  for (const p in ph) ph[p] = ph[p] * k + fixed[p];
   const amps = Object.fromEntries(Object.entries(ph).map(([k, w]) => [k, Math.round((w / 230) * 10) / 10]));
   const worst = Math.max(...Object.values(amps));
   const evA = Math.max(...Object.values(ev)) / 230;

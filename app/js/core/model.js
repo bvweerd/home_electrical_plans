@@ -39,7 +39,7 @@ export function defaultSettings() {
     pvKw: 0,
     batteryKwh: 0,
     batteryKw: 0,
-    installMethod: 'auto',       // reference method of the cables: auto (from the construction) | A1 | B1 | C
+    installMethod: 'auto',       // reference method of the cables: auto (from the construction) | A1 | B1 | B2 | C
     bundled: 0,                  // groups bunched together near the panel; 0 = estimate from the routes
     construction: 'timber',      // see CONSTRUCTION
     wiring: 'loop',              // see WIRING

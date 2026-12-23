@@ -570,6 +570,8 @@
  "ask the grid operator": "vraag de netbeheerder",
  "at": "bij",
  "at the meter": "bij de meter",
+ "B2: cable in a channel on the wall": "B2: kabel in een kabelgoot op de wand",
+ "Group {n} ({label}): an EV charger or inverter shares this group with other points. Give it a group of its own.": "Groep {n} ({label}): een laadpaal of omvormer deelt deze groep met andere punten. Geef die een eigen groep.",
  "B1: conduit in or on a wall": "B1: buis in of op een wand",
  "Battery smoke alarms": "Rookmelders op batterij",
  "Bonding conductor and clamp on an incoming pipe": "Vereffeningsleiding en klem op een inkomende leiding",

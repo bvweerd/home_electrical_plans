@@ -102,6 +102,9 @@ function segDist(p, a, b) {
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
 
+/** Renovation: what is there already (and stays or goes) is not bought. */
+export const isKept = (o) => o.status === 'existing' || o.status === 'remove';
+
 function locate(project) {
   const map = new Map();
   for (const b of project.buildings) for (const f of b.floors) {
@@ -188,7 +191,7 @@ export function computeRuns(project, plan, rules) {
       const boxes = items.length;
       const total = (length + boxes * R.box_reserve_m) * (1 + R.waste);
       // renovation: cable to existing boxes is already there
-      const existing = new Set(items.filter((x) => x.o.status === 'existing').map((x) => x.o.id));
+      const existing = new Set(items.filter((x) => isKept(x.o)).map((x) => x.o.id));
       const newLen = segs.filter((x) => !existing.has(x.to)).reduce((t, x) => t + x.length, 0);
       const newTotal = (newLen + (boxes - existing.size) * R.box_reserve_m) * (1 + R.waste);
       const junctions = s.wiring === 'junction' ? segs.filter((x) => x.fromJunction).map((x) => ({ id: x.from, x: x.a.x, y: x.a.y, floorId: x.floorId })).filter((j, i, all) => all.findIndex((k) => k.id === j.id) === i) : [];
@@ -207,7 +210,7 @@ export function computeRuns(project, plan, rules) {
     const flat = manhattan(A, B);
     const trench = Math.max(1, flat - 2);
     const length = Math.ceil(((A.zc - A.z) + flat + 2 * R.outbuilding_entry_m) * (1 + R.waste) * 10) / 10;
-    feeds.push({ key: board.fedBy.key, cable: board.fedBy.cable, ground: board.fedBy.feed?.ground ?? rules.placement.circuits.sub_panel.ground_cable, length, trench: Math.ceil(trench * 10) / 10, depth: R.ground_depth_m, from: A, to: B, building: b.b.id });
+    feeds.push({ kept: isKept(main.panel) && isKept(board.panel), key: board.fedBy.key, cable: board.fedBy.cable, ground: board.fedBy.feed?.ground ?? rules.placement.circuits.sub_panel.ground_cable, length, trench: Math.ceil(trench * 10) / 10, depth: R.ground_depth_m, from: A, to: B, building: b.b.id });
     board.fedBy.length = length;
   }
   // main feed meter → main panel
@@ -217,7 +220,7 @@ export function computeRuns(project, plan, rules) {
   if (mainBoard && meter) {
     const a = where.get(mainBoard.panel.id);
     const L = routeLength(pos(project, meter.b, meter.f, meter.o), pos(project, a.b, a.f, mainBoard.panel)) * (1 + R.waste) + 1;
-    extraCables.push({ kind: 'main_feed', cable: mainFeedCable(s.mainFuse), length: Math.ceil(L * 10) / 10 });
+    extraCables.push({ kind: 'main_feed', cable: mainFeedCable(s.mainFuse), length: Math.ceil(L * 10) / 10, kept: isKept(meter.o) && isKept(mainBoard.panel) });
   }
   // data: star from the media cabinet (or the main panel)
   const data = [];
@@ -233,7 +236,7 @@ export function computeRuns(project, plan, rules) {
       // drawn by the user ("d:point", on the point's floor), when the hub is on the same floor
       const drawn = hub.f === f ? drawnRoute(f.routes?.[`d:${p.id}`], H, P, 'ceiling') : drawnCross(f.routes?.[`d:${p.id}`], H, P);
       const L = ((drawn?.length ?? routeLength(H, P)) + (otherBuilding ? 2 * R.outbuilding_entry_m : 0) + 2 * R.box_reserve_m) * (1 + R.waste);
-      data.push({ point: p.id, type: p.type, ports: p.type === 'tv' ? 1 : (p.ports ?? POINT_TYPES[p.type]?.ports ?? 2), length: Math.ceil(L * 10) / 10, path: drawn?.path ?? lpath(H, P), edited: !!drawn, parts: drawn?.parts, riser: drawn?.riser, floorA: hub.f.id, floorB: f.id, editable: hub.b === b, floorId: f.id, buildingId: b.id, outbuilding: otherBuilding });
+      data.push({ kept: isKept(p), point: p.id, type: p.type, ports: p.type === 'tv' ? 1 : (p.ports ?? POINT_TYPES[p.type]?.ports ?? 2), length: Math.ceil(L * 10) / 10, path: drawn?.path ?? lpath(H, P), edited: !!drawn, parts: drawn?.parts, riser: drawn?.riser, floorA: hub.f.id, floorB: f.id, editable: hub.b === b, floorId: f.id, buildingId: b.id, outbuilding: otherBuilding });
     }
   }
   // totals per cable type
@@ -275,7 +278,7 @@ function switchWiring(project, plan, rules, where, circuits, extraCables) {
     const y = x === a ? b : a;
     if (y.f.id !== x.f.id) sg.floorId2 = y.f.id;
     (run.switchSegs ??= []).push(sg);
-    extraCables.push({ kind: kind === 'two_way' ? 'two_way' : 'switch_leg', cable, length: Math.ceil((d + 2 * R.box_reserve_m) * (1 + R.waste) * 10) / 10, circuit: key });
+    extraCables.push({ kind: kind === 'two_way' ? 'two_way' : 'switch_leg', cable, length: Math.ceil((d + 2 * R.box_reserve_m) * (1 + R.waste) * 10) / 10, circuit: key, kept: isKept(a.o) && isKept(b.o) });
   };
   for (const sw of switches) {
     if (done.has(sw.o.id)) continue;

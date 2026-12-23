@@ -95,22 +95,25 @@ runs:
 protection:
   # Current-carrying capacity, copper, PVC 70 °C, 30 °C ambient (ground 20 °C), in A, by cross-section (mm²).
   # Source: IEC 60364-5-52 Tables B.52.2 (2 loaded conductors) and B.52.4 (3 loaded), the basis of
-  # SS 436 40 00 § 523. verify: the Swedish edition uses its own reference temperature; the electrician uses it.
+  # SS 436 40 00 § 523. Compared on 2026-12-23 with a manufacturer's copy of the tables (Top Cable):
+  # https://autarquiapersonal.com/wp-content/uploads/2021/01/tablas-iec-60364-5-52.pdf verify: the Swedish edition uses its own reference temperature; the electrician uses it.
   capacity:
     "2":
       A1: {1.5: 14.5, 2.5: 19.5, 4: 26, 6: 34, 10: 46, 16: 61, 25: 80}
       B1: {1.5: 17.5, 2.5: 24, 4: 32, 6: 41, 10: 57, 16: 76, 25: 101}
+      B2: {1.5: 16.5, 2.5: 23, 4: 30, 6: 38, 10: 52, 16: 69, 25: 90}
       C:  {1.5: 19.5, 2.5: 27, 4: 36, 6: 46, 10: 63, 16: 85, 25: 112}
       D1: {1.5: 22, 2.5: 29, 4: 37, 6: 46, 10: 60, 16: 78, 25: 99}
     "3":
       A1: {1.5: 13.5, 2.5: 18, 4: 24, 6: 31, 10: 42, 16: 56, 25: 73}
       B1: {1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68, 25: 89}
+      B2: {1.5: 15, 2.5: 20, 4: 27, 6: 34, 10: 46, 16: 62, 25: 80}
       C:  {1.5: 17.5, 2.5: 24, 4: 32, 6: 41, 10: 57, 16: 76, 25: 96}
       D1: {1.5: 18, 2.5: 24, 4: 30, 6: 38, 10: 50, 16: 64, 25: 82}
     verify: true
   # Reference method by construction: conduit in a thermally insulated wall = A1; conduit in or on masonry = B1;
-  # surface cable clipped = C; cable in a duct in the ground = D1 (IEC 60364-5-52 Table B.52.3).
-  method: {timber: A1, masonry: B1, concrete: B1, surface: C, ground: D1}
+  # multi-core cable in a channel on the wall = B2 (cable clipped on the wall, without a channel = C); cable in a duct in the ground = D1 (IEC 60364-5-52 Table B.52.3).
+  method: {timber: A1, masonry: B1, concrete: B1, surface: B2, ground: D1}
   # Grouping factors for circuits bunched together (IEC 60364-5-52 Table B.52.17, row 1: bunched, in conduit).
   grouping: {1: 1.0, 2: 0.80, 3: 0.70, 4: 0.65, 5: 0.60, 6: 0.57, 7: 0.54, 8: 0.52, 9: 0.50, 12: 0.45, 16: 0.41, 20: 0.38}
   # Conduits leaving the panel within this angle of each other and longer than bundle_min_m are counted as one

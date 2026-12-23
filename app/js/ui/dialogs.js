@@ -143,7 +143,7 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
     // what is set in the closed part, so that nothing important hides there
     const more = (html, now) => `<details class="more"><summary>${esc(t('More options'))} <span class="muted">${esc(now.filter(Boolean).join(' · '))}</span></summary>${html}</details>`;
     const yes = (v) => (v ? t('yes') : t('no'));
-    const methods = { A1: 'A1: conduit in an insulated wall', B1: 'B1: conduit in or on a wall', C: 'C: cable clipped on a wall' };
+    const methods = { A1: 'A1: conduit in an insulated wall', B1: 'B1: conduit in or on a wall', B2: 'B2: cable in a channel on the wall', C: 'C: cable clipped on a wall' };
     const auto = this.app.rules.placement.protection.method[s.construction] ?? 'B1';
     const strategy = { grouped: 'Grouped RCDs (at least 2)', rcbo: 'RCBO per group' };
     const below = { none: 'Nowhere', kitchen_hall: 'Kitchen, hall and entrance', all: 'In every dry room' };

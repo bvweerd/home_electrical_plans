@@ -570,6 +570,8 @@
  "ask the grid operator": "fråga nätägaren",
  "at": "vid",
  "at the meter": "vid mätaren",
+ "B2: cable in a channel on the wall": "B2: kabel i kanal på vägg",
+ "Group {n} ({label}): an EV charger or inverter shares this group with other points. Give it a group of its own.": "Grupp {n} ({label}): en laddbox eller växelriktare delar gruppen med andra punkter. Ge den en egen grupp.",
  "B1: conduit in or on a wall": "B1: rör i eller på vägg",
  "Battery smoke alarms": "Batteridrivna brandvarnare",
  "Bonding conductor and clamp on an incoming pipe": "Utjämningsledare och jordklammer på inkommande rör",

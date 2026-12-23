@@ -66,6 +66,7 @@ export const isLowVoltage = (t) => !!POINT_TYPES[t]?.lowVoltage;
  * Appliances behind appliance/fixed/hob/cee/ev points. W = rated power, phases, dedicated circuit,
  * protection A, cable, diversity (share of rated power at the same time, for the main fuse estimate).
  */
+// heating: on at the same time on a cold day, so the load estimate counts it without the simultaneity factor
 export const APPLIANCES = {
   fridge: { label: 'Fridge', W: 150, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 1, h: 2.2 },
   freezer: { label: 'Freezer', W: 150, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 1, h: 2.2 },
@@ -78,14 +79,14 @@ export const APPLIANCES = {
   washing_machine: { label: 'Washing machine', W: 2000, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 0.5, h: 1.2 },
   tumble_dryer: { label: 'Tumble dryer', W: 2500, phases: 1, dedicated: true, prot: 16, cable: '3G2.5', diversity: 0.5, h: 1.2 },
   water_heater: { label: 'Water heater', W: 3000, phases: 3, dedicated: true, prot: 10, cable: '5G1.5', diversity: 1, h: 1.5, fixed: true, single: { W: 3000, prot: 16, cable: '3G2.5' } },
-  heat_pump: { label: 'Heat pump', W: 3000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 1.5, fixed: true, single: { W: 3000, prot: 16, cable: '3G2.5' } },
+  heat_pump: { label: 'Heat pump', heating: true, W: 3000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 1.5, fixed: true, single: { W: 3000, prot: 16, cable: '3G2.5' } },
   // outdoor units on the façade, behind a lockable safety switch (säkerhetsbrytare) beside the unit
-  heat_pump_air_air: { label: 'Air-to-air heat pump / air conditioner', W: 1800, phases: 1, dedicated: true, prot: 16, cable: '3G2.5', diversity: 1, h: 1.0, isolator: true },
-  heat_pump_air_water: { label: 'Air-to-water heat pump', W: 5000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 1.0, isolator: true, single: { W: 3500, prot: 16, cable: '3G2.5' } },
-  floor_heating: { label: 'Floor heating', W: 800, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 0.7, h: 1.0, fixed: true },
+  heat_pump_air_air: { label: 'Air-to-air heat pump / air conditioner', heating: true, W: 1800, phases: 1, dedicated: true, prot: 16, cable: '3G2.5', diversity: 1, h: 1.0, isolator: true },
+  heat_pump_air_water: { label: 'Air-to-water heat pump', heating: true, W: 5000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 1.0, isolator: true, single: { W: 3500, prot: 16, cable: '3G2.5' } },
+  floor_heating: { label: 'Floor heating', heating: true, W: 800, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 0.7, h: 1.0, fixed: true },
   // heating and ventilation of the house: the watts of a point (load) count before these (a house design sends them)
-  radiator: { label: 'Electric radiator', W: 1000, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 1, h: 0.25, fixed: true },
-  towel_radiator: { label: 'Towel radiator', W: 300, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 1, h: 0.5, fixed: true },
+  radiator: { label: 'Electric radiator', heating: true, W: 1000, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 1, h: 0.25, fixed: true },
+  towel_radiator: { label: 'Towel radiator', heating: true, W: 300, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 1, h: 0.5, fixed: true },
   ftx: { label: 'Ventilation unit with heat recovery (FTX)', W: 170, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 1, h: 1.8, fixed: true },
   fan: { label: 'Extract fan', W: 30, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 1, h: 2.1, fixed: true },
   sauna: { label: 'Sauna heater', W: 6000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 0.5, fixed: true, single: { W: 3600, prot: 16, cable: '3G2.5' } },

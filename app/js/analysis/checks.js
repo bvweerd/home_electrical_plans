@@ -12,6 +12,7 @@ const SRC = {
   zones: 'SS 436 40 00 § 701',
   rcd: 'SS 436 40 00 § 411.3.3 (ed. 4)',
   ev: 'SS 436 40 00 § 722.531.2.3.4',
+  own: 'SS 436 40 00 § 722.311 and § 712 (verify)',
   vd: 'SS 436 40 00 § 525 (4 % per ed. 2; verify)',
   load: 'SS 437 01 02 § 8 (simplified)',
   smoke: 'Boverket BFS 2024:7, ch. 2 § 34–35',
@@ -152,6 +153,7 @@ export function runChecks(project, plan, runs, load, rules) {
         else msg('info', 'feed_none', 'Group {n} (feed to {name}): no RCD in the main panel; the breaker gives fault protection (the electrician measures the loop impedance). 30 mA RCDs in the sub-panel.', { n, name }, [c.subBoard.panel.id], SRC.feed);
       }
       if (APPLIANCES[c.appliance]?.isolator) msg('info', 'isolator', 'Group {n} ({label}): a lockable safety switch beside the outdoor unit.', { n: c.numberLabel, label: c.label }, c.points, SRC.isolator);
+      if (!c.appliance && c.rcdType?.startsWith('B')) msg('warn', 'own_group', 'Group {n} ({label}): an EV charger or inverter shares this group with other points. Give it a group of its own.', { n: c.numberLabel, label: c.label }, c.points, SRC.own);
       if (c.kind === 'ev') msg('info', 'ev', 'EV charger: type B RCD, or type A with 6 mA DC detection (often built into the charger).', {}, c.points, SRC.ev);
     }
     if (board.panel.kind === 'sub' && !board.fedBy) msg('warn', 'sub_feed', 'Sub-panel without a feed from the main panel.', {}, [board.panel.id]);

@@ -96,7 +96,7 @@ export function protection(project, plan, runs, rules) {
       const ia = (P.trip_multiple[c.curve] ?? 10) * c.prot;
       const zsMax = Math.floor((P.u0 * P.u_min_factor / ia) * 100) / 100;
       const ikMin = Math.round((P.u0 * P.u_min_factor) / zs);
-      const rcd = c.rcd && c.rcd !== 'none';
+      const rcd = c.kind === 'feed' ? c.feed.rcd !== 'none' : !!c.rcd && c.rcd !== 'none';
       c.protection = { method, loaded, iz0, grouping: n, factor, iz, ib, zs, zsMax, ikMin, rcd };
       const ids = c.kind === 'feed' ? [c.subBoard?.panel.id].filter(Boolean) : c.points;
       if (iz0 == null) msg('warn', 'iz_unknown', 'Group {n}: no current-carrying capacity known for {cable}; the electrician checks this cable.', { n: c.numberLabel, cable: c.cable }, ids, SRC.iz);
