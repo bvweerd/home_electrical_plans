@@ -97,6 +97,13 @@ Found while running the engine over hundreds of generated houses (`npm run check
 - **Load estimate** multiplies the summed group demand by a simultaneity factor of 0.7 (verify; the electrician
   calculates the real demand per SS 437 01 02 § 8).
 
+- **One room** (*Suggest for this room*, in the list of the floor and in the panel of the room) replaces the unpinned
+  furniture and points of that room only, with the switch of a wet room outside its door. A new suggestion takes the
+  id and the place in the list of the nearest old one of its kind, so links and routes from other rooms still fit; only a
+  link to a point that is gone is taken out.
+  What is placed once for the home (panels, meter, EV charger, heat pump, inverter, battery, smoke alarms, access
+  points, the switch for the window outlets) waits for a full run.
+
 ## 7. Construction and wiring method
 
 Set per project (Settings); they change the boxes and cables in the shopping list, not the points.
@@ -193,6 +200,13 @@ Not usual on Swedish drawings, which show points and group numbers; the app draw
 - **Loop impedance**: Zs at the meter (setting, default 0.35 Ω, ask the grid operator) + 2·L·ρ/A of the group (and
   of the feed to a sub-panel); compared with 0.95 × U0 / (trip multiple × In).
   The largest short-circuit current at a panel counts a three-phase fault (2 × 1.1 × U0 / Zs). With an RCD: a warning; without: an error.
+- **Measured values** (*egenkontroll*; entered in the Groups tab, printed on the protocol; ❓ all limits to verify):
+  insulation resistance at least 1 MΩ at 500 V DC ([RS](https://uk.rs-online.com/web/content/discovery/ideas-and-advice/insulation-resistance-testing), IEC 60364-6);
+  RCD trip time at most 300 ms at IΔn and 40 ms at 5 × IΔn, type S 500 and 150 ms
+  ([ABB, 2015](https://library.e.abb.com/public/9f0e99de3bc740288bc41ab95667f72f/RCD%20Technical%20Guide%20EN.pdf));
+  Zs at most 2/3 × U0 / Ia, because wires are cold while measuring
+  ([EN 60204-1 A.4.3](https://dnaop.com/html/61446_14.html), after IEC 60364-6). Between that and the Zs max above: a warning, the
+  electrician judges. In a TT system with an RCD: 50 V / IΔn. The continuity of the protective conductor has no limit in the app.
 - **Main protective bonding** (*skyddsutjämning*): half the protective conductor of the main feed, at least 6 mm²; 10 m + 2 pipe clamps
   in the shopping list with a new main panel (SS 436 40 00 § 411.3.1.2, § 544.1).
 - **TT system**: an earth rod and 5 m of 16 mm² per building with a panel; an error for a group or a feed without an RCD.

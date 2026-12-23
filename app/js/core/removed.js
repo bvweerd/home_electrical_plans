@@ -7,6 +7,8 @@ const NEAR = 1; // m: the walls or the other points may have shifted a little si
 /** One per floor at most: recognised by the rule alone, wherever the run places it now. */
 const SINGLE = new Set(['rule:panel.main', 'rule:panel.sub', 'rule:panel.media', 'rule:meter', 'rule:ev', 'rule:heat_pump', 'rule:pv_inverter', 'rule:battery', 'rule:switch.window_outlets']);
 
+export const isSingle = (o) => SINGLE.has(o.origin);
+
 const kindOf = (o) => o.type ?? o.kind ?? null;
 
 /** Remember that the user deletes o (from floor[of]), when it is a suggestion (also one they had edited). */

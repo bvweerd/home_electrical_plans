@@ -7,6 +7,7 @@ import { runChecks } from './checks.js';
 import { countMaterials, priceMaterials } from './bom.js';
 import { labourEstimate } from './labour.js';
 import { tradeNotes } from './trades.js';
+import { measurements } from './measure.js';
 
 /** The project without what is to be removed (renovation): those points are drawn, not planned or bought. */
 export function withoutRemoved(project) {
@@ -21,10 +22,12 @@ export function analyse(full, rules) {
   const runs = computeRuns(project, plan, rules);
   const load = loadEstimate(project, plan, rules);
   const checks = runChecks(project, plan, runs, load, rules);
+  const tests = measurements(project, plan, rules);
+  checks.push(...tests.messages);
   const need = countMaterials(project, plan, runs);
   const stores = (project.settings.stores ?? []).filter((s) => rules.catalog.stores[s]);
   const bom = priceMaterials(need, rules.catalog, stores.length ? stores : Object.keys(rules.catalog.stores));
   const labour = labourEstimate(project, need, runs, plan, rules);
   const trades = tradeNotes(project, runs);
-  return { plan, runs, load, checks, bom, labour, trades };
+  return { plan, runs, load, checks, bom, labour, trades, tests };
 }

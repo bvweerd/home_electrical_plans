@@ -6,7 +6,7 @@ import { SidePanel } from './panels.js';
 import { Dialogs } from './dialogs.js';
 import { importPlan } from './importer.js';
 import { t, setLanguage, chooseLanguage, LANGUAGES, translateDom, language } from './i18n.js';
-import { suggestProject, suggestGeneration } from '../suggest/index.js';
+import { suggestProject, suggestRoom, suggestGeneration } from '../suggest/index.js';
 import { analyse } from '../analysis/index.js';
 import { reportHTML, REPORT_CSS } from '../output/report.js';
 import { elevationsSvg } from '../output/elevation.js';
@@ -221,28 +221,12 @@ class App {
     $('btnShare').onclick = async () => {
       const s = await encodeShare(this.store.project);
       const url = `${location.origin}${location.pathname}#p=${s}`;
-      try { await navigator.clipboard.writeText(url); this.toast(t('Link copied (without the background image).')); } catch { this.dialogs.showLink(url); }
+      try { await navigator.clipboard.writeText(url); this.toast(t('Link copied (without the background image, the address and the names).')); } catch { this.dialogs.showLink(url); }
     };
     $('btnUndo').onclick = () => this.store.undo();
     $('btnRedo').onclick = () => this.store.redo();
     $('btnSuggest').onclick = () => this.suggest();
-    $('btnSettings').onclick = async () => {
-      const s = await this.dialogs.settings(this.store.project);
-      if (s && s !== true) {
-        const { drawingStatus, revisionNote, ...settings } = s;
-        this.store.commit((p) => {
-          // asked for (again) in the settings: an earlier deletion of its suggestion no longer counts
-          const again = [['rule:ev', 'ev'], ['rule:heat_pump', 'heatPump'], ['rule:pv_inverter', 'pvKw'], ['rule:battery', 'batteryKwh'], ['rule:battery', 'batteryKw']].filter(([, k]) => settings[k] !== p.settings[k]).map(([rule]) => rule);
-          for (const { floor } of floorsOf(p)) allowRemoved(floor, again);
-          Object.assign(p.settings, settings);
-          p.drawingStatus = drawingStatus;
-          if (revisionNote) (p.revisions ??= []).push({ rev: nextRevision(p), date: new Date().toISOString().slice(0, 10), note: revisionNote });
-          // the inverter and battery connections follow their settings at once (other suggestions wait for Suggest)
-          suggestGeneration(p);
-        });
-        this.toast(t('Settings saved. Press Suggest to apply them to the suggestions.'));
-      }
-    };
+    $('btnSettings').onclick = () => this.settings();
     $('btnReport').onclick = () => this.report();
     $('btnDxf').onclick = () => {
       const b = this.store.building, f = this.store.floor;
@@ -271,6 +255,25 @@ class App {
       if (e.target.checked) this.canvas.layers.add(k); else this.canvas.layers.delete(k);
       this.canvas.render();
     };
+  }
+
+  async settings() {
+    const s = await this.dialogs.settings(this.store.project);
+    if (s && s !== true) {
+      const { drawingStatus, revisionNote, details, ...settings } = s;
+      this.store.commit((p) => {
+        // asked for (again) in the settings: an earlier deletion of its suggestion no longer counts
+        const again = [['rule:ev', 'ev'], ['rule:heat_pump', 'heatPump'], ['rule:pv_inverter', 'pvKw'], ['rule:battery', 'batteryKwh'], ['rule:battery', 'batteryKw']].filter(([, k]) => settings[k] !== p.settings[k]).map(([rule]) => rule);
+        for (const { floor } of floorsOf(p)) allowRemoved(floor, again);
+        Object.assign(p.settings, settings);
+        p.drawingStatus = drawingStatus;
+        if (Object.keys(details).length) p.details = details; else delete p.details;
+        if (revisionNote) (p.revisions ??= []).push({ rev: nextRevision(p), date: new Date().toISOString().slice(0, 10), note: revisionNote });
+        // the inverter and battery connections follow their settings at once (other suggestions wait for Suggest)
+        suggestGeneration(p);
+      });
+      this.toast(t('Settings saved. Press Suggest to apply them to the suggestions.'));
+    }
   }
 
   async newDialog(opts = {}) {
@@ -339,6 +342,18 @@ class App {
     const unknown = floors().reduce((s, f) => s + f.rooms.filter((r) => !r.type).length, 0);
     if (unknown) { this.toast(t('Suggested: {n} points in {g} groups. {k} rooms without a type stayed empty; choose their type and press Suggest again.', { n, g, k: unknown }), 7000); return; }
     this.toast(own ? t('Suggestions updated. Your own and edited objects were kept.') : t('Suggested: {n} points in {g} groups. Everything can be changed.', { n, g }));
+  }
+
+  /** Suggest again for one room; everything outside it stays as it is. */
+  suggestRoom(id) {
+    const fd = this.store.find(id);
+    if (!fd) return;
+    if (!fd.obj.type) { this.toast(t('Choose the type of the room first.')); return; }
+    const mine = () => this.store.floor.points.filter((p) => p.roomId === id);
+    this.store.commit((p) => suggestRoom(p, id, this.rules), 'suggest');
+    const linked = new Set([...floorsOf(this.store.project)].flatMap((x) => x.floor.points.flatMap((p) => p.controls ?? [])));
+    const loose = this.store.project.settings.windowControl === 'switch' && mine().some((p) => p.type === 'window_outlet' && !linked.has(p.id));
+    this.toast(`${t('Suggested for this room: {n} points. The other rooms did not change.', { n: mine().length })}${loose ? ` ${t('Its window outlets are not on the switch for the window outlets yet.')}` : ''}`, loose ? 7000 : 3500);
   }
 
   /** A file name from names that may be default (translated) names; characters file systems refuse are replaced. */
@@ -447,6 +462,7 @@ class App {
   showRun(key) {
     this.focusRun = key;
     this.side.selGroup = key;
+    if (key) this.side.selTest = null;
     if (key) {
       this.canvas.layers.add('runs');
       const box = document.querySelector('#layers [data-layer="runs"]');

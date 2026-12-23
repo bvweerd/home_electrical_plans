@@ -12,8 +12,8 @@ From the result it produces:
 - a shopping list (BOM) priced at Swedish DIY stores (Bauhaus, Byggmax, Hornbach, Jula, Kjell),
 - a checklist for the registered electrician (*elinstallationsföretag*): cable capacity with grouping, loop
   impedance (Zs) and short-circuit current per group, box entries, main protective bonding, TT earth electrode,
-- an inspection and test protocol (*egenkontroll*), the data for the grid notification (*föranmälan*), revisions and
-  an as-built status on the drawings,
+- an inspection and test protocol (*egenkontroll*) to print or to fill in (measured values are checked against
+  limits), the data for the grid notification (*föranmälan*), revisions and an as-built status on the drawings,
 - an order list with E-numbers for an electrical wholesaler and a labour estimate (with ROT), and per consumer unit
   a device list in rail order to enter in a manufacturer's configurator (Hager Ready, Schneider eDesign, ABB),
 - for the site: wall elevations of wet rooms and kitchens, notes on penetrations and airtight boxes for the other
@@ -26,7 +26,7 @@ panels; link switches to lights) and **Routes** (click a point or a route to see
 Rulers, a grid and a scale bar show the size; a selected wall or door shows its dimensions.
 
 **Open the app:** <https://bvweerd.github.io/home_electrical_plans/app/> (runs in your browser; your project stays
-in your browser unless you save or share it).
+in your browser unless you save or share it; a share link leaves out the address and the names).
 
 > **Legal note:** in Sweden, fixed electrical installation work must be done by a registered electrical installation
 > company (Elsäkerhetslagen 2016:732). This is a *planning* tool: a basis to discuss with your electrician, not a

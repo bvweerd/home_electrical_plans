@@ -21,11 +21,13 @@ export const KINDS = Object.keys(OBJECTS);
 
 // settings and object fields that hold a number (null = not set)
 const NUMBERS = new Set(['x', 'y', 'h', 'w', 'd', 't', 'width', 'thickness', 'sill', 'rot', 'angle', 'level', 'ceiling', 'scale', 'opacity',
-  'sockets', 'ports', 'rcdCount', 'modules', 'side', 'prot', 'phases', 'order', 'version']);
+  'sockets', 'ports', 'rcdCount', 'modules', 'side', 'prot', 'phases', 'order', 'version',
+  'rpe', 'riso', 'zs', 't1', 't5']);
 // a number a house cannot have would stall the analysis (an RCD count of a thousand million, a wall to the moon)
 const MOST = { rcdCount: 24, modules: 288, ports: 48, sockets: 24 }, FAR = 1e5;
-const TEXTS = new Set(['name', 'label', 'circuit', 'note', 'rev', 'date', 'origin']);
-const IDS = new Set(['id', 'wallId', 'roomId']);
+const TEXTS = new Set(['name', 'label', 'circuit', 'note', 'rev', 'date', 'origin',
+  'address', 'property', 'company', 'person', 'registration', 'by', 'instrument', 'key']);
+const IDS = new Set(['id', 'wallId', 'roomId', 'building']);
 const TOKEN = /^[\w.,+:#/() ×-]{0,60}$/;
 const IMAGE = /^(data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]*|\.\.\/docs\/img\/[\w-]+\.png)$/;
 
@@ -122,11 +124,24 @@ function cleanSettings(s, defaults) {
   return out;
 }
 
+const MEASURED = new Set(['rpe', 'riso', 'zs', 't1', 't5']), RECORD = new Set(['of', 'building', 'key', 'sig', 'name', 'by', 'date', 'instrument']);
+
+/** Measured values: a positive number (0 only for a resistance), or a mark: ok | bad. Anything else is not a result and goes. */
+function cleanMeasurements({ list: records, ...rest }) {
+  const out = fields(rest);
+  if (!Array.isArray(records)) return out;
+  out.list = records.filter(isObject).map((r) => fields(r)).filter((r) => r.of && r.sig);
+  for (const r of out.list) for (const [k, v] of Object.entries(r)) if (!RECORD.has(k) && !(MEASURED.has(k) ? v > 0 || (v === 0 && k.startsWith('r')) : v === 'ok' || v === 'bad')) delete r[k];
+  return out;
+}
+
 export function sanitize(p, defaults = {}) {
   if (!isObject(p) || (p.buildings !== undefined && !Array.isArray(p.buildings))) throw new NotAProject('not a project');
-  const { settings, buildings, overrides, revisions, ...rest } = p;
+  const { settings, buildings, overrides, revisions, details, measurements, ...rest } = p;
   const out = { ...fields(rest), settings: cleanSettings(settings, defaults), overrides: map(overrides, (k) => k, (x) => fields(x)) };
   if (buildings) out.buildings = buildings.filter(isObject).map(cleanBuilding);
+  if (isObject(details)) out.details = fields(details);
+  if (isObject(measurements)) out.measurements = cleanMeasurements(measurements);
   if (revisions) out.revisions = list(revisions).filter(isObject).map((r) => fields(r));
   return out;
 }

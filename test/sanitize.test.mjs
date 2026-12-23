@@ -10,6 +10,7 @@ import { NotAProject } from '../app/js/core/sanitize.js';
 import { generateHouse } from '../app/js/import/generate.js';
 import { suggestProject } from '../app/js/suggest/index.js';
 import { analyse } from '../app/js/analysis/index.js';
+import { setMeasured } from '../app/js/analysis/measure.js';
 import { renderFloor } from '../app/js/output/drawing.js';
 import { reportHTML } from '../app/js/output/report.js';
 import { elevationsSvg } from '../app/js/output/elevation.js';
@@ -50,6 +51,11 @@ test('a project written by the app passes unchanged', () => {
 test('markup in any value of a project never reaches the drawing or the report as markup', () => {
   const payload = '"><img src=x onerror=alert(1)>';
   const base = house();
+  base.details = { address: 'Storgatan 1', property: 'Lunden 4:12', company: 'El AB', person: 'Kim', registration: '77' };
+  setMeasured(base, analyse(base, rules).tests.rows.find((r) => r.of === 'group'), 'zs', 0.8, 'C 1');
+  base.measurements.list.push({ of: 'group', key: 'gone', sig: 'x', name: 'Old group', riso: 5, date: '2026-01-01' });
+  Object.assign(base.measurements, { by: 'Kim', date: '2026-01-01', instrument: 'Meter' });
+  Object.assign(base.measurements.list[0], { by: 'Lo', instrument: 'Other' });
   base.revisions = [{ rev: 'A', date: '2026-01-01', note: 'first' }];
   base.buildings[0].floors[0].background = { src: 'data:image/png;base64,AAAA', x: 0, y: 0, scale: 50, w: 100, h: 100, opacity: 0.3 };
   const all = [...places(base)].length;

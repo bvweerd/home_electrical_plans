@@ -1,6 +1,6 @@
 // The complete printable report as one HTML document: drawings per floor, checks, group schedule, door
 // label, consumer unit layout, single-line diagram, cable list and the shopping list.
-import { renderSheet, roomText, panelName } from './drawing.js';
+import { renderSheet, roomText, panelName, detailLines } from './drawing.js';
 import { scheduleRows, scheduleHTML, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML } from './schedule.js';
 import { panelLayoutSVG, singleLineSVG } from './panel.js';
 import { bomHTML, labourHTML } from './bomview.js';
@@ -17,7 +17,7 @@ export function messageText(m, t = ident) {
 }
 
 export const REPORT_CSS = `
-div.elevation{break-inside:avoid;margin:8px 0}td.fill{min-width:60px;height:18px}.protocol td.fill{border-bottom:1px solid #999}h2.pb{break-before:page}
+div.elevation{break-inside:avoid;margin:8px 0}td.fill{min-width:60px;height:18px}.protocol td.fill{border-bottom:1px solid #999}.protocol .m-out{color:#c5221f;font-weight:700}.protocol .m-warm{color:#b06000;font-weight:700}h2.pb{break-before:page}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#202124;margin:0;padding:16px;font-size:12px}
 h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px;border-bottom:1px solid #dadce0;padding-bottom:4px}
 .disclaimer{background:#fef7e0;border:1px solid #f9ab00;padding:8px 12px;border-radius:6px;margin:8px 0}
@@ -37,7 +37,7 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   const s = project.settings;
   const rows = scheduleRows(project, analysis, t);
   const parts = [];
-  parts.push(`<h1>${esc(t(project.name))}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>${revisionsHTML(project, t)}`);
+  parts.push(`<h1>${esc(t(project.name))}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>${detailLines(project, t).map((x) => `<div>${esc(x)}</div>`).join('')}${revisionsHTML(project, t)}`);
   parts.push(`<div class="disclaimer">${esc(t('Planning basis. Fixed electrical installation work in Sweden must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). This plan was checked against the rules listed below; it does not claim compliance. The electrician decides.'))}</div>`);
   // settings
   const set = [

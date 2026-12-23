@@ -1,6 +1,6 @@
 // Editor state: the project, the current building/floor, selection, undo/redo, autosave and share links.
 // Changes go through commit() so that every edit can be undone and is saved.
-import { normalise, clone, findById } from '../core/model.js';
+import { normalise, clone, findById, forLink } from '../core/model.js';
 
 const KEY = 'hep.project.v1';
 const MAX_HISTORY = 100;
@@ -121,7 +121,7 @@ export class Store {
   }
 }
 
-// --- share links: deflate + base64url in the URL hash (backgrounds left out) -----------------------------
+// --- share links: deflate + base64url in the URL hash (see forLink for what is left out) -----------------------------
 
 const unb64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
@@ -141,9 +141,7 @@ async function pipe(bytes, stream, max = Infinity) {
 }
 
 export async function encodeShare(project) {
-  const p = clone(project);
-  for (const b of p.buildings) for (const f of b.floors) if (f.background?.src?.startsWith('data:')) f.background.src = null;
-  const bytes = new TextEncoder().encode(JSON.stringify(p));
+  const bytes = new TextEncoder().encode(JSON.stringify(forLink(project)));
   const z = await pipe(bytes, new CompressionStream('deflate-raw'));
   let s = '';
   for (let i = 0; i < z.length; i += 0x8000) s += String.fromCharCode(...z.subarray(i, i + 0x8000));
