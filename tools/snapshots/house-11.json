@@ -16,22 +16,22 @@
   "House/media@laundry"
  ],
  "schedule": [
-  "C 1 C16 1P JFB1 L2 3G2.5 3.5m 1p Tumble dryer | laundry",
+  "C 1 C16 1P JFB1 L2 3G2.5 3.5m 1p Tumble dryer | Laundry",
   "C 2 C10 1P JFB1 L2 3G1.5 4.7m 1p Media cabinet | ",
-  "C 3 C10 1P JFB1 L2 3G1.5 53.4m 12p Lighting and outlets | kitchen, bedroom",
-  "C 4 C10 1P JFB1 L3 3G1.5 27.5m 6p Lighting and outlets | bedroom",
-  "C 5 C10 1P JFB1 L1 3G1.5 37.9m 10p Wet rooms | laundry, bathroom",
-  "C 6 C10 1P JFB1 L3 3G1.5 9m 1p Worktop 1 | kitchen",
-  "C 7 C10 1P JFB2 L3 3G1.5 4.2m 1p Washing machine | laundry",
-  "C 8 C10 1P JFB2 L3 3G1.5 49m 11p Lighting and outlets | bedroom, hall",
-  "C 9 C10 1P JFB2 L1 3G1.5 27.4m 7p Lighting and outlets | living",
-  "C 10 C10 1P JFB2 L3 3G1.5 33m 8p Lighting and outlets | entrance",
-  "C 11 C10 1P JFB2 L1 3G1.5 23.5m 5p Wet rooms | wc",
-  "C 12 C10 1P JFB2 L3 3G1.5 52.6m 6p Window outlets | bedroom, hall",
-  "C 13 C10 1P JFB2 L2 3G1.5 10.1m 1p Worktop 2 | kitchen",
-  "C 14 C10 1P RCBO L2 3G1.5 7.5m 1p Fridge/freezer | kitchen",
-  "C 15 C16 1P RCBO L1 3G2.5 10.7m 1p Air-to-air heat pump / air conditioner | bedroom",
-  "C 16 C10 1P RCBO L2 3G1.5 15.4m 2p Outdoor | entrance"
+  "C 3 C10 1P JFB1 L2 3G1.5 53.4m 12p Lighting and outlets | Kitchen, Bedroom",
+  "C 4 C10 1P JFB1 L3 3G1.5 27.5m 6p Lighting and outlets | Bedroom",
+  "C 5 C10 1P JFB1 L1 3G1.5 37.9m 10p Wet rooms | Laundry, Bathroom",
+  "C 6 C10 1P JFB1 L3 3G1.5 9m 1p Worktop 1 | Kitchen",
+  "C 7 C10 1P JFB2 L3 3G1.5 4.2m 1p Washing machine | Laundry",
+  "C 8 C10 1P JFB2 L3 3G1.5 49m 11p Lighting and outlets | Bedroom, Hall",
+  "C 9 C10 1P JFB2 L1 3G1.5 27.4m 7p Lighting and outlets | Living room",
+  "C 10 C10 1P JFB2 L3 3G1.5 33m 8p Lighting and outlets | Entrance",
+  "C 11 C10 1P JFB2 L1 3G1.5 23.5m 5p Wet rooms | WC",
+  "C 12 C10 1P JFB2 L3 3G1.5 52.6m 6p Window outlets | Bedroom, Hall",
+  "C 13 C10 1P JFB2 L2 3G1.5 10.1m 1p Worktop 2 | Kitchen",
+  "C 14 C10 1P RCBO L2 3G1.5 7.5m 1p Fridge/freezer | Kitchen",
+  "C 15 C16 1P RCBO L1 3G2.5 10.7m 1p Air-to-air heat pump / air conditioner | Bedroom",
+  "C 16 C10 1P RCBO L2 3G1.5 15.4m 2p Outdoor | Entrance"
  ],
  "boards": [
   "main 48 modules, 2 RCD"
