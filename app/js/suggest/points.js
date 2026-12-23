@@ -398,7 +398,7 @@ export function wetRoom(pl) {
   const { room, H } = pl;
   if (!WET_ROOMS.has(room.type)) return;
   const hasWindow = pl.E.some((e) => e.openings.some((o) => o.o.kind === 'window'));
-  if ((room.type !== 'wc' || !hasWindow) && room.type !== 'sauna' && !pl.mine(['fixed']).some((p) => p.appliance === 'fan')) {
+  if (pl.settings.ventilation !== 'central' && (room.type !== 'wc' || !hasWindow) && room.type !== 'sauna' && !pl.mine(['fixed']).some((p) => p.appliance === 'fan')) {
     // extract fan high on the wall farthest from the door
     const d = pl.doors()[0];
     const dp = d ? posOn(d.e, d.op.s) : centroid(room.poly);

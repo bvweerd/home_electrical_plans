@@ -21,7 +21,7 @@ export const KINDS = Object.keys(OBJECTS);
 
 // settings and object fields that hold a number (null = not set)
 const NUMBERS = new Set(['x', 'y', 'h', 'w', 'd', 't', 'width', 'thickness', 'sill', 'rot', 'angle', 'level', 'ceiling', 'scale', 'opacity',
-  'sockets', 'ports', 'rcdCount', 'modules', 'side', 'prot', 'phases', 'order', 'version',
+  'sockets', 'ports', 'load', 'rcdCount', 'modules', 'side', 'prot', 'phases', 'order', 'version',
   'rpe', 'riso', 'zs', 't1', 't5']);
 // a number a house cannot have would stall the analysis (an RCD count of a thousand million, a wall to the moon)
 const MOST = { rcdCount: 24, modules: 288, ports: 48, sockets: 24 }, FAR = 1e5;

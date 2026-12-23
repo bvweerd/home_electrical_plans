@@ -158,6 +158,7 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
         [t(WIRING[s.wiring]?.label ?? WIRING[s.wiring]), `${s.ceilingHeight} m`, s.earthing]))
       + step(t('2. What you want in the house'),
         field('EV charger', chk('ev', s.ev))
+        + field('Ventilation', sel('ventilation', { room: 'An extract fan in every wet room', central: 'Central: heat recovery (FTX) or exhaust air unit' }, s.ventilation ?? 'room'))
         + field('Heat pump outdoor unit', sel('heatPump', { air_air: 'Air-to-air heat pump / air conditioner', air_water: 'Air-to-water heat pump', none: 'None' }, s.heatPump ?? 'none'))
         + field('Ethernet (data outlets)', chk('data', s.data))
         + field('Wi-Fi access points (PoE)', chk('accessPoints', s.accessPoints))
@@ -188,7 +189,7 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
 <div class="buttons sticky"><button class="btn" value="cancel" formnovalidate>${esc(t('Cancel'))}</button><button class="btn primary" value="ok">${esc(t('Save'))}</button></div>`;
     return this.open(html, (fd) => {
       const out = {};
-      for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch', 'heatPump', 'earthing', 'installMethod']) out[k] = fd.get(k);
+      for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch', 'ventilation', 'heatPump', 'earthing', 'installMethod']) out[k] = fd.get(k);
       out.zsSupply = parseFloat(fd.get('zsSupply')) > 0 ? parseFloat(fd.get('zsSupply')) : null;
       out.bundled = parseInt(fd.get('bundled'), 10) > 0 ? parseInt(fd.get('bundled'), 10) : 0;
       for (const k of ['pvKw', 'batteryKwh', 'batteryKw']) out[k] = parseFloat(fd.get(k)) > 0 ? parseFloat(fd.get(k)) : 0;

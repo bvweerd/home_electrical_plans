@@ -263,7 +263,7 @@ class App {
       const { drawingStatus, revisionNote, details, ...settings } = s;
       this.store.commit((p) => {
         // asked for (again) in the settings: an earlier deletion of its suggestion no longer counts
-        const again = [['rule:ev', 'ev'], ['rule:heat_pump', 'heatPump'], ['rule:pv_inverter', 'pvKw'], ['rule:battery', 'batteryKwh'], ['rule:battery', 'batteryKw']].filter(([, k]) => settings[k] !== p.settings[k]).map(([rule]) => rule);
+        const again = [['rule:ev', 'ev'], ['rule:heat_pump', 'heatPump'], ['rule:appliance.fan', 'ventilation'], ['rule:pv_inverter', 'pvKw'], ['rule:battery', 'batteryKwh'], ['rule:battery', 'batteryKw']].filter(([, k]) => settings[k] !== p.settings[k]).map(([rule]) => rule);
         for (const { floor } of floorsOf(p)) allowRemoved(floor, again);
         Object.assign(p.settings, settings);
         p.drawingStatus = drawingStatus;

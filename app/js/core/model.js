@@ -52,6 +52,7 @@ export function defaultSettings() {
     stores: ['bauhaus', 'hornbach', 'byggmax', 'jula', 'kjell'],
     ev: false,                   // suggest an EV charger (garage façade or beside the entrance)
     evLoadBalancing: true,
+    ventilation: 'room',         // room: an extract fan in every wet room | central: FTX or exhaust air unit for the house
     heatPump: 'air_air',         // outdoor unit on the façade: air_air | air_water | none
   };
 }

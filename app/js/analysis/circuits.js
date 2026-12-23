@@ -19,6 +19,7 @@ function powered(building, settings) {
 }
 
 const loadOf = (p, phases = 3) => {
+  if (Number.isFinite(p.load) && p.load > 0) return p.load;   // the watts given with the point (from a house design)
   const key = p.appliance ?? (p.type === 'hob' ? 'hob' : p.type === 'ev_charger' ? 'ev' : p.type === 'cee' ? 'cee' : null);
   if (key && APPLIANCES[key]) return (applianceFor(key, phases) ?? APPLIANCES[key]).W;
   return POINT_TYPES[p.type]?.load ?? 0;

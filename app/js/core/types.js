@@ -83,6 +83,10 @@ export const APPLIANCES = {
   heat_pump_air_air: { label: 'Air-to-air heat pump / air conditioner', W: 1800, phases: 1, dedicated: true, prot: 16, cable: '3G2.5', diversity: 1, h: 1.0, isolator: true },
   heat_pump_air_water: { label: 'Air-to-water heat pump', W: 5000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 1.0, isolator: true, single: { W: 3500, prot: 16, cable: '3G2.5' } },
   floor_heating: { label: 'Floor heating', W: 800, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 0.7, h: 1.0, fixed: true },
+  // heating and ventilation of the house: the watts of a point (load) count before these (a house design sends them)
+  radiator: { label: 'Electric radiator', W: 1000, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 1, h: 0.25, fixed: true },
+  towel_radiator: { label: 'Towel radiator', W: 300, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 1, h: 0.5, fixed: true },
+  ftx: { label: 'Ventilation unit with heat recovery (FTX)', W: 170, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 1, h: 1.8, fixed: true },
   fan: { label: 'Extract fan', W: 30, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 1, h: 2.1, fixed: true },
   sauna: { label: 'Sauna heater', W: 6000, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 1, h: 0.5, fixed: true, single: { W: 3600, prot: 16, cable: '3G2.5' } },
   media: { label: 'Media cabinet', W: 100, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 1, h: 0.3 },

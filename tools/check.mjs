@@ -54,6 +54,7 @@ for (let seed = 1; seed <= N; seed++) {
       s.smokeWired = r() < 0.3; s.data = r() < 0.8; s.accessPoints = r() < 0.7; s.ev = r() < 0.4;
       s.mainFuse = pick(r, [16, 20, 25, 35]); s.phases = r() < 0.1 ? 1 : 3;
       s.outletBelowSwitch = pick(r, ['none', 'kitchen_hall', 'all']);
+      s.ventilation = pick(r, ['room', 'central']);
       s.heatPump = pick(r, ['air_air', 'air_water', 'none']);
       s.earthing = pick(r, ['TN-C-S', 'TN-C-S', 'TN-S', 'TT']);
       if (r() < 0.3) { s.pvKw = pick(r, [3, 6, 10]); if (r() < 0.5) { s.batteryKwh = 10; s.batteryKw = 5; } }

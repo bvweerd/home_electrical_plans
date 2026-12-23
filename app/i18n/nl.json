@@ -895,5 +895,11 @@
  "Trip time at 5 × IΔn (ms)": "Uitschakeltijd bij 5 × IΔn (ms)",
  "Trip time at IΔn (ms)": "Uitschakeltijd bij IΔn (ms)",
  "Trip time at IΔn at most {g1} ms, at 5 × IΔn at most {g5} ms (type S: at most {s1} ms and {s5} ms); the test button works.": "Uitschakeltijd bij IΔn hoogstens {g1} ms, bij 5 × IΔn hoogstens {g5} ms (type S: hoogstens {s1} ms en {s5} ms); de testknop werkt.",
- "not judged": "niet beoordeeld"
+ "not judged": "niet beoordeeld",
+ "Ventilation": "Ventilatie",
+ "An extract fan in every wet room": "Een afzuigventilator in elke natte ruimte",
+ "Central: heat recovery (FTX) or exhaust air unit": "Centraal: wtw-unit of afzuigunit",
+ "Electric radiator": "Elektrische radiator",
+ "Towel radiator": "Handdoekradiator",
+ "Ventilation unit with heat recovery (FTX)": "Ventilatie-unit met warmteterugwinning (wtw)"
 }

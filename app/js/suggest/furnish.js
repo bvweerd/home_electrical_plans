@@ -181,8 +181,11 @@ function furnishKitchen(floor, room, rules, E, mine) {
   const towardFridge = fridge ? Math.sign(fridge.s - ss) || 1 : 1;
   place('dishwasher', [ss + towardFridge * 0.6, ss - towardFridge * 0.6, ...steps(ss, towardFridge).slice(2), ...steps(ss, -towardFridge).slice(2)]);
   // hob ≥ 0.6 m from the sink if possible, otherwise any free place on the worktop (small kitchens)
-  place('hob', [...steps(ss - towardFridge * 1.2, -towardFridge), ...steps(ss + towardFridge * 1.5, towardFridge),
-    ...Array.from({ length: Math.floor(L / 0.05) }, (_, i) => s0 + 0.3 + i * 0.05)]);
+  // and not under a window: a curtain or an open window over a hob (practice); under one only when nothing else is free
+  const hobAt = [...steps(ss - towardFridge * 1.2, -towardFridge), ...steps(ss + towardFridge * 1.5, towardFridge),
+    ...Array.from({ length: Math.floor(L / 0.05) }, (_, i) => s0 + 0.3 + i * 0.05)];
+  const glass = (s) => e.openings.some((o) => o.o.kind === 'window' && s + 0.3 > o.s0 && s - 0.3 < o.s1);
+  place('hob', [...hobAt.filter((s) => !glass(s)), ...hobAt]);
   // island: a separate fixture if the room is deep enough and none is drawn
   return out;
 }

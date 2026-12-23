@@ -895,5 +895,11 @@
  "Trip time at 5 × IΔn (ms)": "Utlösningstid vid 5 × IΔn (ms)",
  "Trip time at IΔn (ms)": "Utlösningstid vid IΔn (ms)",
  "Trip time at IΔn at most {g1} ms, at 5 × IΔn at most {g5} ms (type S: at most {s1} ms and {s5} ms); the test button works.": "Utlösningstid vid IΔn högst {g1} ms, vid 5 × IΔn högst {g5} ms (typ S: högst {s1} ms och {s5} ms); testknappen fungerar.",
- "not judged": "inte bedömt"
+ "not judged": "inte bedömt",
+ "Ventilation": "Ventilation",
+ "An extract fan in every wet room": "En frånluftsfläkt i varje våtrum",
+ "Central: heat recovery (FTX) or exhaust air unit": "Central: FTX-aggregat eller frånluftsaggregat",
+ "Electric radiator": "Elradiator",
+ "Towel radiator": "Handdukstork",
+ "Ventilation unit with heat recovery (FTX)": "Ventilationsaggregat med värmeåtervinning (FTX)"
 }
