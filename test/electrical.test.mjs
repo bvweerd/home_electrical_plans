@@ -52,6 +52,18 @@ test('the consumer unit and a low ceiling light are checked against the zones', 
   assert.ok(!codes(run({ fixtures: [shower], points: [light], settings: { ceilingHeight: 2.4 } })).includes('zone_ip'));
 });
 
+test('a panel on the dry side of a bathroom wall is no error, one on the wet side is', () => {
+  // the rooms meet on the centre line of the wall, x = 4; the shower stands against it
+  const rooms = [{ id: 'bath', type: 'bathroom', rect: [4, 0, 7, 3] }], fixtures = [{ id: 's', type: 'shower', x: 4.45, y: 2, w: 0.9, d: 0.9, roomId: 'bath' }];
+  const at = (panel) => codes(run({ rooms, fixtures, panel: { x: 4, y: 2, ...panel } }), 'error').includes('zone_panel');
+  assert.ok(!at({ angle: 180 }));
+  assert.ok(at({ angle: 0 }));
+  assert.ok(at({ angle: 180, roomId: 'bath' }));
+  assert.ok(at({ angle: 180, x: 4.2 }));       // in the bathroom, whatever room it names
+  assert.ok(at({ angle: null }));
+  assert.ok(at({ angle: 180, roomId: null }));
+});
+
 test('a bathroom without a drawn shower or bath says that the zones are not checked', () => {
   const a = run({ rooms: [{ id: 'bath', type: 'bathroom', rect: [4, 0, 7, 3] }], points: [outlet('o', 5, 0, { roomId: 'bath' })] });
   assert.ok(codes(a, 'warn').includes('zone_unknown'));

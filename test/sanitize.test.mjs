@@ -93,3 +93,16 @@ test('a file that is not a project is refused, an empty one opens as an empty pl
   assert.equal(normalise({}).buildings[0].floors.length, 1);
   assert.equal(normalise({ buildings: [{ floors: [] }] }).buildings[0].floors.length, 1);
 });
+
+test('a number no house has does not stall the analysis', () => {
+  const p = house();
+  Object.assign(p.buildings[0].floors[0].panels.find((x) => x.kind === 'main'), { rcdCount: 1e9, modules: 1e9 });
+  p.buildings[0].floors[0].walls[0].b.x = 1e12;
+  p.overrides = { [analyse(p0(), rules).plan.boards[0].circuits[0].key]: { rcd: 'JFB99999999' } };
+  const n = normalise(p), main = n.buildings[0].floors[0].panels.find((x) => x.kind === 'main');
+  assert.equal(main.rcdCount, undefined);
+  assert.equal(main.modules, undefined);
+  assert.ok(n.buildings[0].floors[0].walls.length < p.buildings[0].floors[0].walls.length);
+  assert.ok(analyse(n, rules).plan.boards[0].rcds.length < 10);
+});
+const p0 = () => normalise(house());

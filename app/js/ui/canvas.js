@@ -3,7 +3,6 @@ import { renderFloor, floorBounds, DRAWING_CSS, PROGRESS, PROGRESS_ORDER } from 
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, isLight } from '../core/types.js';
 import { dist, centroid, closestOnSegment, sub, dot, pointInPoly } from '../core/geom.js';
 import { roomAt } from '../import/rooms.js';
-import { guessRoomType } from '../suggest/index.js';
 import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin, jointAt, moveJoint, moveWall, followWalls, snapFloor, restoreFloor } from './edit.js';
 import { positionOf, nameOf, nudge, roundPosition, resizeOpening, resizeFixture, sidesOf, objectsByRoom } from './position.js';
 import { t } from './i18n.js';
@@ -396,7 +395,7 @@ export class Canvas {
       const poly = roomAt(f, p);
       if (!poly) { this.app.toast(t('No closed walls around this point: draw walls first, or hold Shift and drag a rectangle.')); return; }
       if (f.rooms.some((r) => dist(centroid(r.poly), centroid(poly)) < 0.1)) { this.app.toast(t('There is already a room here.')); return; }
-      const r = st.commit(() => { const room = addRoom(this.store.floor, poly); room.type = guessRoomType(room); return room; });
+      const r = st.commit(() => addRoom(this.store.floor, poly));
       st.select(r.id);
       return;
     }
@@ -730,7 +729,7 @@ export class Canvas {
       this.draft = null;
       if (Math.abs(c.x - a.x) > 0.5 && Math.abs(c.y - a.y) > 0.5) {
         const poly = [{ x: a.x, y: a.y }, { x: c.x, y: a.y }, { x: c.x, y: c.y }, { x: a.x, y: c.y }];
-        const r = st.commit(() => { const room = addRoom(st.floor, poly); room.type = guessRoomType(room); return room; });
+        const r = st.commit(() => addRoom(st.floor, poly));
         st.select(r.id);
       }
       this.render();

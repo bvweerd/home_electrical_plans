@@ -127,6 +127,35 @@ test('import a floor plan image, also when the text recognition cannot be loaded
   await openExample(page);
   await page.locator('#fileImport').setInputFiles(path.resolve('docs/img/example-floorplan.png'));
   await expect(page.getByRole('status')).toContainText(/13 walls, 17 doors and windows, 7 rooms found/, { timeout: 20_000 });
+  // no names were read: the app asks which rooms these are and leaves the unknown ones empty
+  const suggest = () => page.getByRole('button', { name: 'Suggest', exact: true });
+  await suggest().first().click();
+  const ask = page.getByRole('dialog');
+  await expect(ask).toContainText('Which rooms are these?');
+  await expect(ask.getByRole('combobox')).toHaveCount(7);
+  await ask.getByRole('combobox').nth(0).selectOption('hall');
+  await ask.getByRole('combobox').nth(1).selectOption('bathroom');
+  await ask.getByRole('button', { name: 'Suggest' }).click();
+  await expect(page.getByRole('status')).toContainText('5 rooms without a type stayed empty');
+  const f = await floor(page);
+  expect(f.rooms.map((r) => r.type)).toEqual(['hall', 'bathroom', null, null, null, null, null]);
+  expect(f.fixtures.filter((x) => x.type.startsWith('bed'))).toEqual([]);
+  expect(f.panels.some((x) => x.kind === 'main')).toBe(true);
+});
+
+test('a deleted suggestion stays away until it is asked for again', async ({ page }) => {
+  await openExample(page);
+  const f = await floor(page), p = f.points.find((x) => x.type === 'ceiling'), n = f.points.length;
+  await clickPlan(page, p);
+  await page.keyboard.press('Delete');
+  await page.getByRole('button', { name: 'Suggest', exact: true }).first().click();
+  await page.reload();
+  await expect(drawing(page)).toContainText('Kök');
+  await page.getByRole('button', { name: 'Suggest', exact: true }).first().click();
+  expect((await floor(page)).points).toHaveLength(n - 1);
+  await expect(panel(page)).toContainText('Suggestions you deleted here stay away: 1.');
+  await page.getByRole('button', { name: 'Suggest them again' }).click();
+  expect((await floor(page)).points).toHaveLength(n);
 });
 
 test('the report opens in its own window with drawing, schedule and disclaimer', async ({ page }) => {

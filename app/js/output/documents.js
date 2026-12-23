@@ -1,7 +1,7 @@
 // Documents for the installer: the inspection and test protocol (egenkontroll) per group, the summary for the
 // notification to the grid operator (föranmälan), and the revision list. Plain HTML strings, no DOM.
 import { APPLIANCES } from '../core/types.js';
-import { boardShort } from './drawing.js';
+import { boardShort, roomText, rcdText } from './drawing.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ident = (s) => s;
@@ -33,24 +33,26 @@ export function revisionsHTML(project, t = ident) {
     + (list.length ? `<table class="schedule"><thead><tr><th>${esc(t('Revision'))}</th><th>${esc(t('Date'))}</th><th>${esc(t('Change'))}</th></tr></thead><tbody>${list.map((r) => `<tr><td>${esc(r.rev)}</td><td>${esc(r.date)}</td><td>${esc(r.note)}</td></tr>`).join('')}</tbody></table>` : '');
 }
 
+/** The checklist of the visual inspection. */
+export const VISUAL = [
+  'Protection against direct contact: covers, boxes and the consumer unit closed; no live parts reachable.',
+  'Cables and conduits as planned; conduits fixed, bending radii kept, fire sealing at penetrations.',
+  'Protective conductors, main protective bonding and supplementary bonding connected (green-yellow).',
+  'Breakers, RCDs and cables match the group schedule; group labels in the consumer unit.',
+  'Bathroom zones: no outlets or switches in zones 0–2; IP class of equipment in the zones.',
+  'Outdoor equipment IP44 or better; the heat pump safety switch lockable.',
+  'Documentation handed over: group schedule, drawings, this protocol, manuals.',
+];
+
 /**
  * Inspection and test protocol: a visual inspection checklist and one row per group with the calculated limits
  * and empty fields for the measurements. SS 436 40 00 chapter 6 (HD 60364-6); ELSÄK-FS 2017:3 egenkontroll.
  */
 export function protocolHTML(project, analysis, t = ident) {
-  const visual = [
-    'Protection against direct contact: covers, boxes and the consumer unit closed; no live parts reachable.',
-    'Cables and conduits as planned; conduits fixed, bending radii kept, fire sealing at penetrations.',
-    'Protective conductors, main protective bonding and supplementary bonding connected (green-yellow).',
-    'Breakers, RCDs and cables match the group schedule; group labels in the consumer unit.',
-    'Bathroom zones: no outlets or switches in zones 0–2; IP class of equipment in the zones.',
-    'Outdoor equipment IP44 or better; the heat pump safety switch lockable.',
-    'Documentation handed over: group schedule, drawings, this protocol, manuals.',
-  ];
   const groups = [];
   for (const board of analysis.plan.boards) for (const c of board.circuits) {
     const pr = c.protection ?? {};
-    groups.push(`<tr><td>${esc(boardShort(analysis.plan, board))} ${esc(c.numberLabel)}</td><td>${esc(t(c.label ?? c.kind))}</td><td>${esc(`${c.curve ?? 'C'}${c.prot}`)}</td><td>${esc(c.cable)}</td><td>${esc(c.rcd ?? '')}</td><td>${pr.zsMax ?? ''}</td><td>${pr.zs ?? ''}</td>${blank.repeat(5)}</tr>`);
+    groups.push(`<tr><td>${esc(boardShort(analysis.plan, board))} ${esc(c.numberLabel)}</td><td>${esc(t(c.label ?? c.kind))}</td><td>${esc(`${c.curve ?? 'C'}${c.prot}`)}</td><td>${esc(c.cable)}</td><td>${esc(rcdText(c.rcd, t))}</td><td>${pr.zsMax ?? ''}</td><td>${pr.zs ?? ''}</td>${blank.repeat(5)}</tr>`);
   }
   const rcds = [];
   for (const board of analysis.plan.boards) {
@@ -62,7 +64,7 @@ export function protocolHTML(project, analysis, t = ident) {
   return `<div class="protocol">
 <table class="settings"><tr><td>${esc(t('Installation'))}</td><td>${esc(project.name)}</td></tr><tr><td>${esc(t('Supply'))}</td><td>${s.phases === 1 ? '1' : '3'}~ ${s.mainFuse} A ${esc(s.earthing)} · Zs ${esc(t('at the meter'))}: ${s.zsSupply ?? '……'} Ω</td></tr>
 <tr><td>${esc(t('Installer (company, registration)'))}</td><td class="fill"></td></tr><tr><td>${esc(t('Instrument (make, serial number, calibrated)'))}</td><td class="fill"></td></tr><tr><td>${esc(t('Date and signature'))}</td><td class="fill"></td></tr></table>
-<h3>${esc(t('Visual inspection'))}</h3><table class="schedule"><tbody>${visual.map((v) => `<tr><td>☐</td><td>${esc(t(v))}</td></tr>`).join('')}</tbody></table>
+<h3>${esc(t('Visual inspection'))}</h3><table class="schedule"><tbody>${VISUAL.map((v) => `<tr><td>☐</td><td>${esc(t(v))}</td></tr>`).join('')}</tbody></table>
 <h3>${esc(t('Measurements per group'))}</h3>
 <p class="note">${esc(t('Insulation resistance at 500 V DC: at least 1 MΩ. Zs measured must stay below the maximum. Continuity of the protective conductor: a low reading, compare with the cable length. Polarity: phase switched.'))}</p>
 <table class="schedule"><thead><tr><th>${esc(t('Group'))}</th><th>${esc(t('Purpose'))}</th><th>${esc(t('Protection'))}</th><th>${esc(t('Cable'))}</th><th>RCD</th><th>Zs max (Ω)</th><th>Zs ${esc(t('calc.'))} (Ω)</th><th>R PE (Ω)</th><th>Riso (MΩ)</th><th>Zs ${esc(t('measured'))} (Ω)</th><th>${esc(t('Polarity'))}</th><th>${esc(t('OK'))}</th></tr></thead><tbody>${groups.join('')}</tbody></table>
@@ -116,7 +118,7 @@ export function tradesHTML(tr, t = ident) {
     wet: 'Wet-room wall: penetrations only outside the waterproofing, or with a certified collar (tätskikt, branschregler Säker Vatten / GVK / BKR).',
     plate: 'Hole in the top plate (hammarband) above the ceiling.',
   };
-  const rows = tr.rows.map((r) => `<tr><td>${esc(r.building)} · ${esc(r.floor)}</td><td>${esc(r.rooms.map((x) => (x ? t(x) : t('outside'))).join(' ↔ '))}</td><td class="num">${r.n}</td><td>${esc(t(KIND[r.kind]))}</td></tr>`).join('');
+  const rows = tr.rows.map((r) => `<tr><td>${esc(r.building)} · ${esc(r.floor)}</td><td>${esc(r.rooms.map((x) => (x ? roomText(x, t) : t('outside'))).join(' ↔ '))}</td><td class="num">${r.n}</td><td>${esc(t(KIND[r.kind]))}</td></tr>`).join('');
   const boxes = [
     tr.timber && tr.airtightWall ? `${tr.airtightWall} × ${t('airtight boxes in exterior walls (vapour barrier)')}` : '',
     tr.timber && tr.airtightCeiling ? `${tr.airtightCeiling} × ${t('airtight ceiling boxes under the roof, or an installation layer inside the vapour barrier')}` : '',

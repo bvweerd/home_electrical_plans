@@ -1,6 +1,6 @@
 // The complete printable report as one HTML document: drawings per floor, checks, group schedule, door
 // label, consumer unit layout, single-line diagram, cable list and the shopping list.
-import { renderSheet } from './drawing.js';
+import { renderSheet, roomText, panelName } from './drawing.js';
 import { scheduleRows, scheduleHTML, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML } from './schedule.js';
 import { panelLayoutSVG, singleLineSVG } from './panel.js';
 import { bomHTML, labourHTML } from './bomview.js';
@@ -68,7 +68,7 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   const elev = floorsWith.flatMap(([b, f]) => elevationRooms(f).map((r) => [b, f, r]));
   if (elev.length) {
     parts.push(`<h2 class="pb">${esc(t('Wall elevations'))} (${esc(t('väggvyer'))})</h2>`);
-    for (const [b, f, r] of elev) parts.push(`<div class="elevation">${elevationsSvg(project, f, r, rules, { t, title: `${t(b.name)} · ${t(f.name)} · ${r.name ?? t(r.type ?? '')}` })}</div>`);
+    for (const [b, f, r] of elev) parts.push(`<div class="elevation">${elevationsSvg(project, f, r, rules, { t, title: `${t(b.name)} · ${t(f.name)} · ${r.name ?? roomText(r.type ?? '', t)}` })}</div>`);
   }
   const pulls = pullRows(project, analysis, t);
   parts.push(`<h2>${esc(t('Pull list'))}</h2>${pullHTML(pulls, t)}`);
@@ -87,8 +87,8 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   parts.push(`<h2>${esc(t('Group schedule'))} (${esc(t('gruppförteckning'))})</h2>${scheduleHTML(rows, t)}`);
   parts.push(`<h2>${esc(t('Label for the consumer unit door'))}</h2>${doorLabelHTML(rows, t)}`);
   for (const board of analysis.plan.boards) {
-    parts.push(`<h2>${esc(t(board.panel.name ?? 'Consumer unit'))}: ${esc(t('layout'))}</h2>${panelLayoutSVG(analysis.plan, board, t)}`);
-    parts.push(`<h2>${esc(t(board.panel.name ?? 'Consumer unit'))}: ${esc(t('single-line diagram'))}</h2>${singleLineSVG(project, analysis.plan, board, t)}`);
+    parts.push(`<h2>${esc(panelName(board.panel, t))}: ${esc(t('layout'))}</h2>${panelLayoutSVG(analysis.plan, board, t)}`);
+    parts.push(`<h2>${esc(panelName(board.panel, t))}: ${esc(t('single-line diagram'))}</h2>${singleLineSVG(project, analysis.plan, board, t)}`);
   }
   parts.push(`<h2>${esc(t('Cable list'))}</h2>${cableHTML(cableRows(analysis, t), t)}`);
   parts.push(`<h2>${esc(t('Penetrations and tight boxes'))} (${esc(t('for the other trades'))})</h2>${tradesHTML(analysis.trades, t)}`);
