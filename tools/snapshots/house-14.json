@@ -15,9 +15,9 @@
   "Garage/sub@garage"
  ],
  "schedule": [
-  "C 1 C10 1P JFB1 L2 3G1.5 4.2m 1p Media cabinet | ",
+  "C 1 C10 1P JFB1 L3 3G1.5 4.2m 1p Media cabinet | ",
   "C 2 C10 1P JFB1 L2 3G1.5 36.9m 8p Lighting and outlets | Living room",
-  "C 3 C10 1P JFB1 L2 3G1.5 45.2m 5p Window outlets | Kitchen, Bedroom, Living room",
+  "C 3 C10 1P JFB1 L3 3G1.5 45.2m 5p Window outlets | Kitchen, Bedroom, Living room",
   "C 4 C10 1P JFB1 L1 3G1.5 5.4m 1p Worktop 2 | Kitchen",
   "C 5–7 C16 3P JFB1 L1-L3 5G2.5 8.6m 1p Hob | Kitchen",
   "C 8 C16 1P JFB2 L2 3G2.5 10m 1p Tumble dryer | Laundry",
@@ -25,10 +25,10 @@
   "C 10 C10 1P JFB2 L3 3G1.5 9.4m 1p Washing machine | Laundry",
   "C 11 C10 1P JFB2 L2 3G1.5 56m 12p Lighting and outlets | Entrance, Bedroom",
   "C 12 C10 1P JFB2 L3 3G1.5 30m 8p Lighting and outlets | Kitchen",
-  "C 13 C10 1P JFB2 L3 3G1.5 29m 8p Lighting and outlets | Hall",
-  "C 14 C10 1P JFB2 L1 3G1.5 55.7m 11p Wet rooms | Bathroom, Laundry",
-  "C 15 C10 1P JFB2 L1 3G1.5 6.9m 2p Worktop 1 | Kitchen",
-  "C 16 C10 1P RCBO L3 3G1.5 3m 1p Fridge/freezer | Kitchen",
+  "C 13 C10 1P JFB2 L1 3G1.5 29m 8p Lighting and outlets | Hall",
+  "C 14 C10 1P JFB2 L3 3G1.5 55.7m 11p Wet rooms | Bathroom, Laundry",
+  "C 15 C10 1P JFB2 L2 3G1.5 6.9m 2p Worktop 1 | Kitchen",
+  "C 16 C10 1P RCBO L2 3G1.5 3m 1p Fridge/freezer | Kitchen",
   "C 17 C16 1P RCBO L1 3G2.5 10.6m 1p Air-to-air heat pump / air conditioner | Hall",
   "C 18 C10 1P RCBO L2 3G1.5 25m 4p Outdoor | Living room, Hall",
   "C 19–21 C16 3P none (RCDs in the sub-panel) L1-L3 N1XE-U 5G10 26.4m 0p Feed to sub-panel | Garage",
@@ -40,7 +40,7 @@
   "main 54 modules, 2 RCD",
   "sub 36 modules, 1 RCD"
  ],
- "load": "12.5 A worst, 7 % imbalance",
+ "load": "13.6 A worst, 9 % imbalance",
  "checks": [
   "info bonding",
   "info ev",
