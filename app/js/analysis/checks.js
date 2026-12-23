@@ -13,6 +13,7 @@ const SRC = {
   rcd: 'SS 436 40 00 § 411.3.3 (ed. 4)',
   ev: 'SS 436 40 00 § 722.531.2.3.4',
   own: 'SS 436 40 00 § 722.311 and § 712 (verify)',
+  hob: 'Manuals of hobs (IKEA: 7400 W, 2 × 16 A or 1 × 32 A; Gorenje: 2 phases and neutral)',
   vd: 'SS 436 40 00 § 525 (4 % per ed. 2; verify)',
   load: 'SS 437 01 02 § 8 (simplified)',
   smoke: 'Boverket BFS 2024:7, ch. 2 § 34–35',
@@ -30,7 +31,7 @@ const SRC = {
 };
 
 /** Said in the checks and in the report: what a registered electrician still has to judge. */
-export const NOT_CHECKED = 'Not checked by this app: electric room heating and the standard load calculation, selectivity between breakers, heating of cables during a short circuit, insulation around cables and high ambient temperature, lightning protection, arc-fault detection, the DC side of solar panels, and the existing installation. A registered electrician checks these before work starts.';
+export const NOT_CHECKED = 'Not checked by this app: electric room heating and the standard load calculation, selectivity between breakers, heating of cables during a short circuit, cables that run together while their outlet groups are heavily loaded at the same time, insulation around cables and high ambient temperature, lightning protection, arc-fault detection, the DC side of solar panels, and the existing installation. A registered electrician checks these before work starts.';
 
 const NEXT_SIZE = [6, 10, 16, 25];
 /** Main protective bonding conductor (mm² Cu): half the protective conductor of the supply, 6 to 25 mm². */
@@ -154,6 +155,7 @@ export function runChecks(project, plan, runs, load, rules) {
       }
       if (APPLIANCES[c.appliance]?.isolator) msg('info', 'isolator', 'Group {n} ({label}): a lockable safety switch beside the outdoor unit.', { n: c.numberLabel, label: c.label }, c.points, SRC.isolator);
       if (!c.appliance && c.rcdType?.startsWith('B')) msg('warn', 'own_group', 'Group {n} ({label}): an EV charger or inverter shares this group with other points. Give it a group of its own.', { n: c.numberLabel, label: c.label }, c.points, SRC.own);
+      if (c.on) msg('info', 'two_phases', 'Group {n} ({label}): most hobs use two phases and neutral. The load estimate has it on {a} and {b}; connect it there, or as its manual says.', { n: c.numberLabel, label: c.label, a: c.on[0], b: c.on[1] }, c.points, SRC.hob);
       if (c.kind === 'ev') msg('info', 'ev', 'EV charger: type B RCD, or type A with 6 mA DC detection (often built into the charger).', {}, c.points, SRC.ev);
     }
     if (board.panel.kind === 'sub' && !board.fedBy) msg('warn', 'sub_feed', 'Sub-panel without a feed from the main panel.', {}, [board.panel.id]);

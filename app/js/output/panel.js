@@ -106,12 +106,12 @@ export function panelLayoutSVG(plan, board, t = ident) {
 }
 
 // Switching devices of the single-line diagram, based on IEC 60617 (verify): a contact blade from its pivot (below) towards
-// the fixed contact (above); a cross at the contact: circuit breaker; a bar and a circle: switch-disconnector; a ring round
-// the conductor, linked to the blade: residual current.
+// the fixed contact (above); a cross at the contact: circuit breaker; a bar and a circle: switch-disconnector; a box
+// with IΔ: residual current, as in Swedish single-line diagrams (Hager; ELPROCAD).
 const blade = (x, y0, y1) => `<line x1="${x}" y1="${y1}" x2="${x - 7}" y2="${y0 + 1}"/>`;
 const breaker = (x, y0, y1) => `<g class="breaker"><path d="M ${x - 3} ${y0 - 3} L ${x + 3} ${y0 + 3} M ${x - 3} ${y0 + 3} L ${x + 3} ${y0 - 3}"/>${blade(x, y0, y1)}</g>`;
 const disconnector = (x, y0, y1) => `<g class="disconnector"><line x1="${x - 4}" y1="${y0 - 5}" x2="${x + 4}" y2="${y0 - 5}"/><circle cx="${x}" cy="${y0 - 2.5}" r="2.5"/>${blade(x, y0, y1)}</g>`;
-const residual = (x, y0, y1) => `<g class="residual"><ellipse cx="${x}" cy="${y1 + 5}" rx="6" ry="2.5"/><path d="M ${x - 6} ${y1 + 5} L ${x - 11} ${y1 + 5} L ${x - 11} ${(y0 + y1) / 2} L ${x - 4} ${(y0 + y1) / 2}" stroke-dasharray="2 1.5"/></g>`;
+const residual = (x, y0, y1) => `<g class="residual"><rect x="${x - 6}" y="${y1}" width="12" height="8" fill="#fff"/><text x="${x}" y="${y1 + 6.3}" font-size="6.5" text-anchor="middle" stroke="none" fill="#202124">IΔ</text></g>`;
 
 /** Legend of the single-line diagram: [symbol, 20 × 32 units, text]. */
 export const deviceLegend = (t = ident) => [
@@ -160,13 +160,13 @@ export function singleLineSVG(project, plan, board, t = ident, { perRow = Infini
       const cx = (gx0 + gx1) / 2, y0 = 108, y1 = 122;
       s += `<line x1="${cx}" y1="95" x2="${cx}" y2="${y0 - 5}"/>${disconnector(cx, y0, y1)}${residual(cx, y0, y1)}`;
       s += txt(cx + 10, y0 + 2, g.head.id, 7, 'font-weight="700"') + txt(cx + 10, y0 + 11, `${g.head.rating}A ${g.head.ma}mA ${g.head.type}`, 6);
-      s += `<line x1="${cx}" y1="${y1}" x2="${cx}" y2="${top + 20}"/><line x1="${gx0}" y1="${top + 20}" x2="${gx1}" y2="${top + 20}"/>`;
+      s += `<line x1="${cx}" y1="${y1 + 8}" x2="${cx}" y2="${top + 20}"/><line x1="${gx0}" y1="${top + 20}" x2="${gx1}" y2="${top + 20}"/>`;
     }
     for (const c of g.circuits) {
       const y0 = g.head ? top + 20 : 95;
       s += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${top + 42}"/>`;
       s += breaker(x, top + 42, top + 58) + (c.rcd === 'RCBO' ? residual(x, top + 42, top + 58) : '');
-      s += `<line x1="${x}" y1="${top + 58}" x2="${x}" y2="${top + 80}"/>`;
+      s += `<line x1="${x}" y1="${top + (c.rcd === 'RCBO' ? 66 : 58)}" x2="${x}" y2="${top + 80}"/>`;
       s += txt(x, top + 92, c.numberLabel, 8, 'text-anchor="middle" font-weight="700"');
       s += txt(x, top + 102, `${c.curve ?? 'C'}${c.prot} ${c.poles === 3 ? '3P' : '1P'}`, 6.5, 'text-anchor="middle"');
       s += txt(x, top + 111, c.cable, 6.5, 'text-anchor="middle"');

@@ -51,7 +51,7 @@ export function protection(project, plan, runs, rules) {
   const method0 = s.installMethod && s.installMethod !== 'auto' ? s.installMethod : P.method[s.construction] ?? 'B1';
   for (const board of plan.boards) {
     // bundles: groups whose first conduit leaves the panel in the same direction. A group loaded to at most 30 %
-    // of its own rating does not count for the others (IEC 60364-5-52, note to Table B.52.17).
+    // of its grouped rating does not count for the others (IEC 60364-5-52, note to Table B.52.17).
     const first = new Map();
     // design current: a single appliance runs at its rated power; a feed at the busiest phase of its sub-panel
     const ibOf = (c) => {
@@ -59,14 +59,21 @@ export function protection(project, plan, runs, rules) {
         const made = c.subBoard.circuits.filter(isGenerator).reduce((t, x) => t + x.loadW, 0);
         return Math.max(Math.max(...Object.values(c.subBoard.phaseW)) / 230, made / (c.poles === 3 ? 400 * Math.sqrt(3) : 230));
       }
+      if (c.on) return Math.max(c.demandW, c.peakW) / (c.on.length * 230);
       return Math.max(c.demandW ?? 0, c.peakW ?? 0) / (c.poles === 3 ? 400 * Math.sqrt(3) : 230);
     };
-    const light = (c) => ibOf(c) <= P.light_load_share * (capacity(rules, c.cable, method0, c.poles === 3 ? 3 : 2) ?? Infinity);
     for (const c of board.circuits) {
       const sg = runs.circuits.get(c.key)?.segments[0];
-      if (sg && sg.length >= P.bundle_min_m) first.set(c.key, { a: angle(sg), light: light(c) });
+      if (sg && sg.length >= P.bundle_min_m) first.set(c.key, { a: angle(sg), c });
     }
     const lim = P.bundle_angle_deg * Math.PI / 180;
+    const together = (me, o) => Math.abs(Math.atan2(Math.sin(me.a - o.a), Math.cos(me.a - o.a))) <= lim;
+    // the share counts from the grouped rating: with the factor of every group that leaves in the same direction. The load of
+    // a group with outlets is an estimate (NOT_CHECKED in checks.js says so)
+    for (const o of first.values()) {
+      const all = [...first.values()].filter((x) => together(o, x)).length, iz = capacity(rules, o.c.cable, method0, o.c.poles === 3 ? 3 : 2) ?? Infinity;
+      o.light = ibOf(o.c) <= P.light_load_share * iz * groupingFactor(rules, all);
+    }
     const bundle = (c) => {
       if (Number(s.bundled) > 0) return Number(s.bundled);
       const me = first.get(c.key);
@@ -74,7 +81,7 @@ export function protection(project, plan, runs, rules) {
       let n = 1;
       for (const [k, o] of first) {
         if (k === c.key || o.light) continue;
-        if (Math.abs(Math.atan2(Math.sin(me.a - o.a), Math.cos(me.a - o.a))) <= lim) n++;
+        if (together(me, o)) n++;
       }
       return n;
     };

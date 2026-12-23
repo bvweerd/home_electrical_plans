@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { run, circuits, codes, outlet, appliance, project, rules } from './helpers.mjs';
 import { countMaterials } from '../app/js/analysis/bom.js';
+import { voltageDrop } from '../app/js/analysis/runs.js';
 import { capacity } from '../app/js/analysis/protection.js';
 
 const charger = (extra = {}) => ({ id: 'ev', type: 'ev_charger', appliance: 'ev', x: 0, y: 3, h: 1.2, angle: 180, outdoor: true, roomId: 'hall', ...extra });
@@ -72,4 +73,17 @@ test('renovation: an existing consumer unit needs only the devices of groups wit
   assert.deepEqual(devices(need({ panel: old, points: [outlet('o', 1, 0, old), appliance('w', 'dishwasher')] })).sort(), ['mcb_1p_c10', 'rcd_4p_40a_30ma']);
   assert.ok(devices(need({ points: [outlet('o', 1, 0, old)] })).includes('spd_type2')); // a new unit is bought complete
   assert.equal(qty(need({ points: [outlet('o', 1, 0, { status: 'remove' })] }), 'outlet_double_earthed'), 0);
+});
+
+test('a hob takes two of its three phases, the least loaded ones', () => {
+  const hob = { id: 'h', type: 'hob', x: 1, y: 0, h: 0.3, angle: 90, roomId: 'hall' };
+  const a = run({ points: [hob] }), c = circuits(a)[0];
+  assert.deepEqual([c.prot, c.poles, c.cable, c.phase, c.protection.ib], [16, 3, '5G2.5', 'L1-L3', 16]); // 2 × 16 A × 230 V
+  assert.deepEqual(Object.values(a.load.phaseW).map(Math.round).sort((x, y) => x - y), [0, 1288, 1288]); // 7360 W × 0.5 × 0.7 over two
+  assert.ok(codes(a, 'info').includes('two_phases') && !codes(a).includes('ib'));
+  const busy = run({ points: [hob, appliance('w', 'dishwasher')], overrides: { 'dedicated:dishwasher:hall': { phase: 'L1' } } });
+  assert.deepEqual(circuits(busy).find((x) => x.appliance === 'hob').on, ['L2', 'L3']);
+  assert.equal(circuits(run({ settings: { phases: 1 }, points: [hob] }))[0].on, null);
+  // 10 m of 2.5 mm² at 16 A: 1.5 × 10 × 16 × 0.0225 / 2.5 = 2.16 V of 230 V
+  assert.ok(Math.abs(voltageDrop({ ...c, points: ['h'] }, { farthest: 10 }, 0.0225) - 0.939) < 0.001);
 });

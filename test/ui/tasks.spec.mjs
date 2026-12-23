@@ -170,6 +170,12 @@ test('the drawings open as A3 sheets, numbered, with the north from the settings
   await expect(first).toContainText('sheet 1/');
   await expect(first.locator('.north')).toHaveAttribute('transform', /rotate\(45\)/);
   await expect(first.locator('.dims')).toHaveCount(1);
+  // measured as drawn: no text stands over another one
+  const over = await set.evaluate(() => [...document.querySelectorAll('.page')].flatMap((sheet) => {
+    const all = [...sheet.querySelectorAll('svg text')].filter((e) => e.textContent.trim()).map((e) => { const b = e.getBoundingClientRect(), k = b.height * 0.22; return { s: e.textContent, x0: b.left, x1: b.right, y0: b.top + k, y1: b.bottom - k }; });
+    return all.flatMap((p, i) => all.slice(i + 1).filter((q) => Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) > 0.7 && Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) > 0.7).map((q) => `${p.s} × ${q.s}`));
+  }));
+  expect(over).toEqual([]);
 });
 
 test('the report opens in its own window with drawing, schedule and disclaimer', async ({ page }) => {

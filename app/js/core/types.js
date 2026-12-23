@@ -67,6 +67,7 @@ export const isLowVoltage = (t) => !!POINT_TYPES[t]?.lowVoltage;
  * protection A, cable, diversity (share of rated power at the same time, for the main fuse estimate).
  */
 // heating: on at the same time on a cold day, so the load estimate counts it without the simultaneity factor
+// uses: 2: on a 3-phase connection the appliance itself takes two phases and neutral (2N~, 2 × 16 A)
 export const APPLIANCES = {
   fridge: { label: 'Fridge', W: 150, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 1, h: 2.2 },
   freezer: { label: 'Freezer', W: 150, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 1, h: 2.2 },
@@ -75,7 +76,7 @@ export const APPLIANCES = {
   oven: { label: 'Oven', W: 3500, phases: 1, dedicated: true, prot: 16, cable: '3G2.5', diversity: 0.5, h: 0.75 },
   microwave: { label: 'Microwave', W: 1200, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 0.3, h: 1.6 },
   hood: { label: 'Cooker hood', W: 250, phases: 1, dedicated: false, prot: 10, cable: '3G1.5', diversity: 0.5, h: 2.2, fixed: true },
-  hob: { label: 'Hob', W: 7400, phases: 3, dedicated: true, prot: 16, cable: '5G2.5', diversity: 0.5, single: { W: 4600, prot: 20, cable: '3G6' } },
+  hob: { label: 'Hob', W: 7360, phases: 3, uses: 2, dedicated: true, prot: 16, cable: '5G2.5', diversity: 0.5, single: { W: 4600, prot: 20, cable: '3G6' } },
   washing_machine: { label: 'Washing machine', W: 2000, phases: 1, dedicated: true, prot: 10, cable: '3G1.5', diversity: 0.5, h: 1.2 },
   tumble_dryer: { label: 'Tumble dryer', W: 2500, phases: 1, dedicated: true, prot: 16, cable: '3G2.5', diversity: 0.5, h: 1.2 },
   water_heater: { label: 'Water heater', W: 3000, phases: 3, dedicated: true, prot: 10, cable: '5G1.5', diversity: 1, h: 1.5, fixed: true, single: { W: 3000, prot: 16, cable: '3G2.5' } },

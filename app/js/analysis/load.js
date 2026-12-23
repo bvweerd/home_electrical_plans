@@ -18,6 +18,7 @@ export function loadEstimate(project, plan, rules = null) {
     const W = c.kind === 'ev' ? c.loadW : c.demandW;
     const firm = c.kind === 'ev' ? 0 : Math.min(c.firmW ?? 0, W);
     const add = (p, share) => { target[p] += (W - firm) * share; fixed[p] += firm * share; };
+    if (!phase && c.on) { for (const p of c.on) add(p, 1 / c.on.length); return; }
     if (!phase && c.phase === 'L1-L3') { for (const p in target) add(p, 1 / 3); return; }
     add(phase ?? c.phase ?? 'L1', 1);
   };

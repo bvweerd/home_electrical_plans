@@ -8,9 +8,10 @@ import { generateHouse } from '../app/js/import/generate.js';
 import { suggestProject } from '../app/js/suggest/index.js';
 import { drawingSet, printableSet } from '../app/js/output/sheets.js';
 import { chainStops, dimensionsSvg, outerBox } from '../app/js/output/dimensions.js';
-import { heightNote } from '../app/js/output/drawing.js';
+import { heightNote, renderFloor, renderSheet } from '../app/js/output/drawing.js';
 import { singleLineSVG } from '../app/js/output/panel.js';
 import { SYMBOLS } from '../app/js/output/symbols.js';
+import { placeTexts, symbolBoxes } from '../app/js/output/labels.js';
 import { AREA } from '../app/js/output/sheet.js';
 
 const house = (seed = 4) => { const p = generateHouse({ seed, floors: 2, bedrooms: 3, garage: true }); suggestProject(p, rules); return p; };
@@ -88,4 +89,27 @@ test('the single-line diagram breaks into rows and keeps every group', () => {
     assert.equal(svg.match(/class="breaker"/g)?.length ?? 0, b.circuits.length);
     assert.equal((svg.match(/<g[ >]/g) ?? []).length, (svg.match(/<\/g>/g) ?? []).length);
   }
+});
+
+test('texts on paper: numbers, heights and names keep clear of each other and of the symbols in a small room', () => {
+  const r = { id: 'wc', poly: [{ x: 0, y: 0 }, { x: 1.4, y: 0 }, { x: 1.4, y: 1.8 }, { x: 0, y: 1.8 }] };
+  const at = (id, type, x, y, h, angle) => ({ id, key: type, label: '11', note: h ? 'h 1100' : '', p: { id, x, y, h, angle, roomId: 'wc' } });
+  const points = [at('a', 'outlet', 0.5, 0, 1.1, 90), at('b', 'wall_light', 0.7, 0, 1.9, 90), at('c', 'switch', 0, 1.2, 1, 0), at('d', 'ceiling', 0.7, 0.9)];
+  const floor = { rooms: [r], walls: [], points: [] };
+  const out = placeTexts(floor, { points, rooms: [{ ...r, name: 'Dusch', area: '2.5 m²' }], fixtures: [{ id: 'f', x: 0.7, y: 0.9, w: 0.3, d: 0.3, rot: 90, label: 'Washing machine' }] });
+  const texts = [...out.points.values(), ...out.rooms.values()].map((q) => q.box), symbols = points.flatMap(({ p, key }) => symbolBoxes(p, key));
+  const hit = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1e-6 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1e-6;
+  assert.equal(texts.length, 5);
+  texts.forEach((a, i) => { assert.ok(!symbols.some((b) => hit(a, b)), `text ${i}`); assert.ok(!texts.some((b, j) => j !== i && hit(a, b)), `text ${i}`); });
+  assert.equal(out.fixtures.get('f'), null); // no room for the name: the shape says enough
+});
+
+test('outlets above each other stand behind each other on paper, and stay in place in the editor', () => {
+  const o = (id, h) => ({ id, type: 'outlet', x: 2, y: 0, h, angle: 90, roomId: 'hall' });
+  const p = project({ points: [o('low', 0.25), o('high', 1.2)] }), a = analyse(p, rules), b = p.buildings[0], f = b.floors[0];
+  const spot = (svg, id) => new RegExp(`data-id="${id}"[^>]*><g transform="translate\\(([\\d.]+ [\\d.]+)\\)`).exec(svg)[1];
+  const sheet = renderSheet(p, b, f, { analysis: a }), screen = renderFloor(p, b, f, { analysis: a });
+  assert.equal(spot(sheet, 'low'), '2.000 0.000');
+  assert.equal(spot(sheet, 'high'), '2.000 0.320');
+  assert.equal(spot(screen, 'high'), '2.000 0.000');
 });

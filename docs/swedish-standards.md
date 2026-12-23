@@ -217,8 +217,9 @@ the symbol list and the example drawing in a [Swedish textbook](https://www.stud
 | Lighting outlet (*lamputtag*), on the wall | cross; cross against a line (S00481, S00482) | ✅ chart, textbook |
 | Push-button, junction box, wiring going upwards | two circles; circle with a dot; dot with an arrow | ✅ chart |
 | Switch-disconnector | contact with a circle and a bar (S00290) | ✅ chart |
-| Circuit breaker, RCD, RCBO in the single-line diagram | contact with a cross; ring round the conductor, linked to the contact | ❓ verify |
-| Smoke alarm (S01902 exists) | the app's own | ❓ verify |
+| Circuit breaker, main switch in the single-line diagram | contact with a cross; with a bar and a circle | ✅ chart |
+| RCD, RCBO in the single-line diagram | a box with IΔ below the contact | 🟡 Swedish usage: [Hager](https://assets.hager.com/step-content/P/HA_22844867/Document/std.lang.all/SE_TECHAPP_28-04-2015_33_JFB.pdf) (box with IΔ), [ELPROCAD](https://help.elprocad.com/sv-SE/_media/ELPROCAD_ic_5_0_-_Symboler_och_menyer_151125.pdf) p. 67 (contacts with a box IΔ) |
+| Smoke alarm (S01902 exists) | the app's own: a circle with a dot | ❓ no common shape found: [SFV](https://cms.sfv.se/Media/scrpb5pf/bilaga-8-brandskyddsrelaterade-ritningar-230131-v10.pdf) p. 7 has a triangle in a circle; the legend explains it |
 | Appliance and fixed connection, hob, safety switch, EV charger, access point, alarm, meter, panels | the app's own, in the legend | – |
 
 SS-ISO 14617-15 (installation diagrams) is [withdrawn and replaced by SS-ISO 14617-2:2025](https://www.sis.se/produkter/terminologi-och-dokumentation/grafiska-symboler/ritningar-scheman-och-kartor/ss-iso-14617-22025/).

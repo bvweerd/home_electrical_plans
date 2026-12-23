@@ -148,7 +148,7 @@ export function notificationRows(project, analysis, t = ident) {
     const ap = APPLIANCES[c.appliance];
     const big = c.kind === 'ev' || ap?.isolator || (ap && (ap.W ?? 0) >= 2000) || c.poles === 3;
     if (!big || c.kind === 'feed' || c.appliance === 'pv_inverter' || c.appliance === 'battery') continue;
-    rows.push({ what: t(c.label ?? c.kind), kw: Math.round((c.loadW || ap?.W || 0) / 100) / 10, phases: c.poles === 3 ? 3 : 1, prot: `${c.curve ?? 'C'}${c.prot}` });
+    rows.push({ what: t(c.label ?? c.kind), kw: Math.round((c.loadW || ap?.W || 0) / 100) / 10, phases: c.on ? c.on.length : c.poles === 3 ? 3 : 1, prot: `${c.curve ?? 'C'}${c.prot}` });
   }
   // generation and storage from the settings, with the protection of their circuit when it is placed
   const circ = (key) => analysis.plan.boards.flatMap((b) => b.circuits).find((c) => c.appliance === key);

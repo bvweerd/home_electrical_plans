@@ -308,10 +308,17 @@ function finishBoard(board, project, rules) {
   const single = board.phases === 1;
   for (const c of board.circuits) {
     c.phaseFixed = true;
+    c.on = null;
+    if (c.poles === 3 && !single && APPLIANCES[c.appliance]?.uses === 2) { c.phase = 'L1-L3'; continue; }
     if (c.poles === 3 && !single) { c.phase = 'L1-L3'; for (const k in ph) load(c, k, 1 / 3); }
     else if (single) { c.phase = 'L1'; load(c, 'L1'); }
     else if (['L1', 'L2', 'L3'].includes(c.override?.phase)) { c.phase = c.override.phase; load(c, c.phase); }
     else c.phaseFixed = false;
+  }
+  // a hob takes two of its three phases: the least loaded ones
+  for (const c of board.circuits.filter((x) => x.phase === 'L1-L3' && !single && APPLIANCES[x.appliance]?.uses === 2)) {
+    c.on = Object.keys(weight).sort((a, b) => weight[a] - weight[b]).slice(0, 2).sort();
+    for (const k of c.on) load(c, k, 1 / 2);
   }
   for (const c of board.circuits.filter((x) => !x.phaseFixed).sort((a, b) => weigh(b) - weigh(a) || a.key.localeCompare(b.key))) {
     c.phase = Object.keys(weight).sort((a, b) => weight[a] - weight[b])[0];

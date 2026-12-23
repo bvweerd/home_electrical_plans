@@ -67,7 +67,9 @@ export function elevationsSvg(project, floor, room, rules, { t = ident, title = 
     for (const f of el.fix) g += `<rect x="${f2(ox + f.s0)}" y="${f2(oy - f.h)}" width="${f2(f.s1 - f.s0)}" height="${f2(f.h)}" class="fix"/>`;
     for (const o of el.openings) g += `<rect x="${f2(ox + o.s0)}" y="${f2(oy - o.top)}" width="${f2(o.s1 - o.s0)}" height="${f2(o.top - o.sill)}" class="open ${o.kind}"/>`;
     // boxes: a 7 cm square at the box centre, its height and type; distances along the floor line
-    let prev = 0;
+    let prev = 0, low = false;
+    // the number of a short distance next to another short one goes a line lower
+    const dim = (s0, s1) => { const tight = `${mm(s1 - s0)}`.length * 0.075 > s1 - s0; low = tight && !low; g += dimH(ox + s0, ox + s1, oy + 0.18, s1 - s0, low); };
     const labels = []; // placed label boxes: a label that would overlap one moves down a line
     for (const b of el.boxes) {
       const bx = ox + b.s, by = oy - b.h;
@@ -78,10 +80,10 @@ export function elevationsSvg(project, floor, room, rules, { t = ident, title = 
       g += `<rect x="${f2(bx - 0.035)}" y="${f2(by - 0.035)}" width="0.07" height="0.07" class="box"/>`;
       g += `<text x="${f2(bx + 0.06)}" y="${f2(ly)}" font-size="0.11">${esc(text)}</text>`;
       g += `<line x1="${f2(bx)}" y1="${f2(by + 0.04)}" x2="${f2(bx)}" y2="${f2(oy + 0.12)}" class="lead"/>`;
-      if (b.s - prev > 0.04) g += dimH(ox + prev, ox + b.s, oy + 0.18, b.s - prev);
+      if (b.s - prev > 0.04) dim(prev, b.s);
       prev = b.s;
     }
-    if (el.len - prev > 0.04) g += dimH(ox + prev, ox + el.len, oy + 0.18, el.len - prev);
+    if (el.len - prev > 0.04) dim(prev, el.len);
     g += `<line x1="${f2(ox - 0.1)}" y1="${f2(oy)}" x2="${f2(ox + el.len + 0.1)}" y2="${f2(oy)}" class="floor"/>`;
     g += '</g>';
     parts.push(g);
@@ -108,8 +110,8 @@ export function elevationsSvg(project, floor, room, rules, { t = ident, title = 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.3 0 ${f2(W + 0.6)} ${f2(Hh)}" width="100%"><style>${css}</style>${title ? `<text x="0" y="0.3" font-size="0.25" font-weight="700">${esc(title)}</text>` : ''}${parts.join('')}${legend}</svg>`;
 }
 
-function dimH(x0, x1, y, L) {
-  return `<g class="dim"><line x1="${f2(x0)}" y1="${f2(y)}" x2="${f2(x1)}" y2="${f2(y)}"/><line x1="${f2(x0)}" y1="${f2(y - 0.05)}" x2="${f2(x0)}" y2="${f2(y + 0.05)}"/><line x1="${f2(x1)}" y1="${f2(y - 0.05)}" x2="${f2(x1)}" y2="${f2(y + 0.05)}"/><text x="${f2((x0 + x1) / 2)}" y="${f2(y + 0.17)}" font-size="0.1" text-anchor="middle">${mm(L)}</text></g>`;
+function dimH(x0, x1, y, L, low = false) {
+  return `<g class="dim"><line x1="${f2(x0)}" y1="${f2(y)}" x2="${f2(x1)}" y2="${f2(y)}"/><line x1="${f2(x0)}" y1="${f2(y - 0.05)}" x2="${f2(x0)}" y2="${f2(y + 0.05)}"/><line x1="${f2(x1)}" y1="${f2(y - 0.05)}" x2="${f2(x1)}" y2="${f2(y + 0.05)}"/><text x="${f2((x0 + x1) / 2)}" y="${f2(y + (low ? 0.29 : 0.17))}" font-size="0.1" text-anchor="middle">${mm(L)}</text></g>`;
 }
 
 /** Rooms worth an elevation sheet: wet rooms and kitchens always, others when they have wall boxes. */

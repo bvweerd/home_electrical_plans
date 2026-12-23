@@ -334,5 +334,7 @@ export function voltageDrop(c, run, rho) {
   const I = c.prot;
   const far = run.farthest ?? run.rawLength ?? run.length / 1.1;
   const L = (c.points?.length ?? 1) > 1 ? far / 2 : far;
+  // two phases and neutral: the neutral carries as much as a phase, 60° behind it
+  if (c.on) return (1.5 * L * I * rho / A) / 230 * 100;
   return c.poles === 3 ? (Math.sqrt(3) * L * I * rho / A) / 400 * 100 : (2 * L * I * rho / A) / 230 * 100;
 }

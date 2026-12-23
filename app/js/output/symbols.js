@@ -28,6 +28,9 @@ const arm = (y, way = 1) => { const q = (x, dy) => [+(x * way).toFixed(3), +(y +
 /** Telecommunication outlet: a square-cornered cup on a stem, its use written below. */
 const telecom = (s) => line(0, 0, 0, 0.06) + '<path d="M -0.14 0.2 L -0.14 0.06 L 0.14 0.06 L 0.14 0.2"/>' + text(0, 0.29, s, 0.11);
 
+/** What stands at a data outlet. */
+export const dataText = (p) => (p.ports ? `${p.ports}×RJ` : 'RJ');
+
 export const SYMBOLS = {
   outlet: (p) => outlet({ sockets: p.sockets ?? 2 }),
   outlet_switched: (p) => outlet({ sockets: p.sockets ?? 2, side: -1, extra: line(0, 0.13, 0.13, 0.03) + line(0.13, 0.03, 0.18, 0.08) }),
@@ -46,7 +49,7 @@ export const SYMBOLS = {
   // two-way: two arms in opposite directions (two arms on the same side would be a two-circuit switch)
   switch2: () => circle(0, 0.2, 0.06) + arm(0.2) + arm(0.2, -1),
   dimmer: () => circle(0, 0.12, 0.06) + line(0.038, 0.166, 0.15, 0.3) + '<path d="M 0 0.32 L 0.17 0.34 L 0.17 0.24 Z"/>',
-  data: (p) => telecom(p.ports ? `${p.ports}×RJ` : 'RJ'),
+  data: (p) => telecom(p.bare ? '' : dataText(p)),
   tv: () => telecom('TV'),
   ap: () => circle(0, 0, S) + text(0, 0, 'AP', 0.12),
   doorbell: () => circle(0, 0.16, 0.1) + circle(0, 0.16, 0.05) + line(0, 0, 0, 0.06),

@@ -120,7 +120,9 @@ protection:
   # bundle (an estimate from the routes; practice). The electrician spreads conduits to avoid derating.
   bundle_angle_deg: 20
   bundle_min_m: 1.5
-  light_load_share: 0.3           # IEC 60364-5-52 note to B.52.17: a group at ≤ 30 % of its rating is left out
+  light_load_share: 0.3           # IEC 60364-5-52 note to B.52.17: a group at ≤ 30 % of its grouped rating is left out. Read
+                                  # on 2026-12-23 in https://www.tlc-direct.co.uk/Book/4.3.5.htm (grouped rating) and, for
+                                  # Sweden, https://www.diva-portal.org/smash/get/diva2:645445/FULLTEXT01.pdf (30 %); verify
   # Loop impedance at the main panel when the grid operator has not given it: practice for a villa near the
   # transformer is 0.2–0.5 Ω (verify: ask the grid operator, nätägaren).
   zs_supply_ohm: 0.35

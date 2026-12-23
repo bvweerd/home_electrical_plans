@@ -3,7 +3,8 @@
 // view puts it on an A3 sheet with legend and title block. Coordinates are metres, y down.
 import { centroid, area, bbox } from '../core/geom.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES } from '../core/types.js';
-import { pointSymbol, LEGEND, SYMBOLS, LABEL_AT } from './symbols.js';
+import { pointSymbol, LEGEND, SYMBOLS, dataText } from './symbols.js';
+import { placeTexts } from './labels.js';
 import { dimensionsSvg, outerBox } from './dimensions.js';
 import { sheetSVG, AREA, LEGEND_BOX, PLAN_SCALES } from './sheet.js';
 
@@ -26,36 +27,66 @@ export function heightNote(p) {
   return pt?.mount === 'wall' && Number.isFinite(p.h) && !(usual != null && Math.abs(p.h - usual) < 0.005) ? mmText(p.h) : '';
 }
 
-const hits = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-const around = (x, y, w, h) => ({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 });
 const onWall = (p) => p.h != null;
-const way = (p) => { const a = ((p.angle ?? 0) * Math.PI) / 180; return { x: Math.cos(a), y: Math.sin(a) }; };
-/** The space the symbol of a point takes. */
-const symbolBox = (p) => (onWall(p) ? around(p.x + way(p).x * 0.2, p.y + way(p).y * 0.2, 0.36, 0.36) : around(p.x, p.y, 0.32, 0.32));
+const symbolOf = (p) => (p.kind ? { media: 'panel_media', sub: 'panel_sub' }[p.kind] ?? 'panel_main' : POINT_TYPES[p.type]?.sym);
 
-/** Where the name of a room stands on paper: the centre, or above or below it when a ceiling point is there. */
-function roomLabelAt(floor, r, name) {
-  const c = centroid(r.poly), ys = r.poly.map((q) => q.y), taken = floor.points.filter((p) => p.roomId === r.id || !onWall(p)).map(symbolBox);
-  const free = (dy) => c.y + dy - 0.35 > Math.min(...ys) && c.y + dy + 0.3 < Math.max(...ys) && !taken.some((b) => hits(b, around(c.x, c.y + dy - 0.05, name.length * 0.14, 0.55)));
-  return { x: c.x, y: c.y + ([0, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1].find(free) ?? 0) };
+/** Names and areas of the rooms: in the middle, or on the places found for paper. */
+function roomNames(floor, t, paper = null) {
+  return floor.rooms.map((r) => {
+    const at = paper?.rooms.get(r.id), c = at ?? centroid(r.poly), k = at?.k ?? 1;
+    return `<text class="roomlabel" x="${f3(c.x)}" y="${f3(c.y - (at ? 0.03 * k : 0.15))}" font-size="${f3(0.24 * k)}" text-anchor="middle">${esc(roomName(r, t))}</text>\n`
+      + `<text class="roomarea" x="${f3(c.x)}" y="${f3(c.y + (at ? 0.24 * k : 0.2))}" font-size="${f3(0.17 * k)}" text-anchor="middle">${roomArea(r)}</text>`;
+  }).join('\n');
 }
 
-/** The place of every group number (with its height note): the first free one going out from the symbol. */
-function labelPlaces(floor, labelOf, noteOf) {
-  const taken = [...floor.points, ...floor.panels].map(symbolBox), out = new Map();
-  for (const p of floor.points) {
-    const label = labelOf(p), note = noteOf(p);
-    if (!label && !note) continue;
-    const w = Math.max(label.length * 0.1, note.length * 0.075) + 0.03, d = way(p);
-    const spots = onWall(p)
-      ? [0, 0.17, 0.34, 0.51].flatMap((k) => [0, 0.2, -0.2].map((q) => ({ x: p.x + d.x * (LABEL_AT + k) - d.y * q, y: p.y + d.y * (LABEL_AT + k) + d.x * q })))
-      : [[0.28, -0.24], [-0.28, -0.24], [0.28, 0.24], [-0.28, 0.24], [0, -0.3], [0, 0.3]].map(([x, y]) => ({ x: p.x + x, y: p.y + y }));
-    const box = (q) => (note ? around(q.x, q.y + 0.07, w, 0.3) : around(q.x, q.y, w, 0.15));
-    const at = spots.find((q) => !taken.some((b) => hits(b, box(q)))) ?? spots[0];
-    taken.push(box(at));
-    out.set(p.id, at);
+/** Points above each other on a wall (an outlet at 250 and one at 1200) stand behind each other on paper: id → the shift. */
+function stacked(floor) {
+  const out = new Map(), wall = floor.points.filter(onWall).sort((a, b) => a.h - b.h);
+  for (const [i, p] of wall.entries()) {
+    const under = wall.slice(0, i).filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 0.06 && Math.abs((q.angle ?? 0) - (p.angle ?? 0)) < 1).length, a = ((p.angle ?? 0) * Math.PI) / 180;
+    if (under) out.set(p.id, { x: p.x + Math.cos(a) * 0.32 * under, y: p.y + Math.sin(a) * 0.32 * under });
   }
   return out;
+}
+
+/** What stands at the points and panels of a floor: { label, note, p with what its symbol needs, circuit } per id. */
+function pointTexts(floor, L, an, t, paper = false) {
+  // group numbers of sub-panels get the panel's short name: "U1:3"
+  const prefix = new Map(), out = new Map();
+  if (an) for (const bd of an.plan.boards) if (bd.panel.kind !== 'main') for (const c of bd.circuits) prefix.set(c, `${boardShort(an.plan, bd)}:`);
+  const shift = paper ? stacked(floor) : new Map();
+  for (const p of floor.panels) out.set(p.id, { p: { ...p, h: p.h ?? 1.5 }, label: p.kind === 'media' ? '' : t(p.name ?? ''), note: '' });
+  for (const p of floor.points) {
+    const c = an?.plan.byPoint.get(p.id);
+    // on paper the code of an appliance or data outlet stands with its group number, so it finds a free place too
+    const code = paper && p.type === 'data' ? dataText(p) : SHORT[p.appliance] ?? '', number = c && L.has('labels') ? `${prefix.get(c) ?? ''}${c.numberLabel}` : '';
+    out.set(p.id, {
+      p: { ...p, ...shift.get(p.id), bare: paper, applianceShort: paper ? '' : code, phaseMark: c ? (c.poles === 3 ? '3~' : '1~') : undefined }, c,
+      label: paper ? [number, code].filter(Boolean).join(' ') : number, note: L.has('heights') ? heightNote(p) : '',
+    });
+  }
+  return out;
+}
+
+/** The texts of a floor on paper, each on a place of its own (labels.js). */
+function paperTexts(floor, L, an, t) {
+  const at = pointTexts(floor, L, an, t, true);
+  return placeTexts(floor, {
+    points: L.has('points') ? [...floor.panels, ...floor.points].filter(symbolOf).map((o) => ({ id: o.id, key: symbolOf(o), ...at.get(o.id) })) : [],
+    rooms: L.has('labels') ? floor.rooms.map((r) => ({ id: r.id, poly: r.poly, name: roomName(r, t), area: roomArea(r) })) : [],
+    fixtures: L.has('fixtures') ? floor.fixtures.map((x) => ({ ...x, ...fixtureSize(x) })).filter((x) => x.w * x.d > 0.6).map((x) => ({ ...x, label: t(x.label) })) : [],
+  });
+}
+const roomName = (r, t) => r.name ?? t(ROOM_TYPES[r.type] ?? r.type ?? '');
+const roomArea = (r) => `${area(r.poly).toFixed(1)} m²`;
+const fixtureSize = (x) => { const ft = FIXTURE_TYPES[x.type] ?? { w: 0.6, d: 0.6, label: x.type }; return { w: x.w ?? ft.w, d: x.d ?? ft.d, label: ft.label }; };
+
+/** A group number with its height on paper, and a thin line to its symbol when it stands further away. */
+function paperLabel(at, label, note, colour) {
+  const text = (y, font, cls, s) => `<text class="${cls}" x="${f3(at.x)}" y="${f3(y)}" font-size="${font}" text-anchor="middle" dominant-baseline="central">${esc(s)}</text>`;
+  const end = { x: Math.min(Math.max(at.home.x, at.box.x0), at.box.x1), y: Math.min(Math.max(at.home.y, at.box.y0), at.box.y1) };
+  return `<g class="sym paper"${colour ? ` style="color:${colour}"` : ''}>${at.leader ? `<line class="leader" x1="${f3(at.home.x)}" y1="${f3(at.home.y)}" x2="${f3(end.x)}" y2="${f3(end.y)}"/>` : ''}`
+    + `${label ? text(at.y, 0.15, 'lab', label) : ''}${note ? text(label ? at.y + 0.15 : at.y, 0.12, 'lab note', note) : ''}</g>`;
 }
 
 /** Bounds of a floor in metres (walls, rooms and points), with a margin. */
@@ -113,7 +144,7 @@ function openingSvg(floor, o, sel) {
   return `<g class="opening ${o.kind}${sel ? ' selected' : ''}" data-id="${o.id}">${s}</g>`;
 }
 
-function fixtureSvg(x, t, sel) {
+function fixtureSvg(x, t, sel, at) {
   const ft = FIXTURE_TYPES[x.type] ?? { w: 0.6, d: 0.6, label: x.type };
   const w = x.w ?? ft.w, d = x.d ?? ft.d;
   const rot = (x.rot ?? 90) - 90;
@@ -123,8 +154,9 @@ function fixtureSvg(x, t, sel) {
   if (x.type === 'shower') inner += `<line x1="${f3(-w / 2)}" y1="${f3(-d / 2)}" x2="${f3(w / 2)}" y2="${f3(d / 2)}"/><line x1="${f3(w / 2)}" y1="${f3(-d / 2)}" x2="${f3(-w / 2)}" y2="${f3(d / 2)}"/>`;
   if (x.type === 'stairs') for (let k = 1; k < 10; k++) inner += `<line x1="${f3(-w / 2)}" y1="${f3(-d / 2 + (d * k) / 10)}" x2="${f3(w / 2)}" y2="${f3(-d / 2 + (d * k) / 10)}"/>`;
   const big = w * d > 0.6;
-  const label = big ? `<text x="0" y="0" font-size="0.16" text-anchor="middle" dominant-baseline="central" transform="rotate(${-rot})">${esc(t(ft.label))}</text>` : '';
-  return `<g class="fixture${sel ? ' selected' : ''}" data-id="${x.id}" transform="translate(${f3(x.x)} ${f3(x.y)}) rotate(${rot})">${inner}${label}</g>`;
+  const label = big && at === undefined ? `<text x="0" y="0" font-size="0.16" text-anchor="middle" dominant-baseline="central" transform="rotate(${-rot})">${esc(t(ft.label))}</text>` : '';
+  return `<g class="fixture${sel ? ' selected' : ''}" data-id="${x.id}" transform="translate(${f3(x.x)} ${f3(x.y)}) rotate(${rot})">${inner}${label}</g>`
+    + (at ? `<g class="fixture"><text x="${f3(at.x)}" y="${f3(at.y)}" font-size="${at.font}" text-anchor="middle" dominant-baseline="central">${esc(t(ft.label))}</text></g>` : '');
 }
 
 const SHORT = { heat_pump_air_air: 'LLVP', heat_pump_air_water: 'LVVP', washing_machine: 'TM', tumble_dryer: 'TT', dishwasher: 'DM', fridge: 'K', freezer: 'F', fridge_freezer: 'KF', oven: 'U', microwave: 'MV', hood: 'FL', water_heater: 'VVB', heat_pump: 'VP', fan: 'FL', floor_heating: 'GV', sauna: 'B', media: 'IT', pv_inverter: 'SOL', battery: 'BAT' };
@@ -139,6 +171,7 @@ export function renderFloor(project, building, floor, ctx = {}) {
   const sel = ctx.selected ?? new Set();
   const an = ctx.analysis;
   const ox = building.offset?.x ?? 0, oy = building.offset?.y ?? 0;
+  const paper = ctx.print ? ctx.texts ?? paperTexts(floor, L, an, t) : null;
   const out = [];
   if (L.has('background') && floor.background?.src) {
     const bg = floor.background;
@@ -155,45 +188,34 @@ export function renderFloor(project, building, floor, ctx = {}) {
   }
   out.push('</g>');
   for (const o of floor.openings) out.push(openingSvg(floor, o, sel.has(o.id)));
-  if (L.has('fixtures')) for (const x of floor.fixtures) out.push(fixtureSvg(x, t, sel.has(x.id)));
-  if (L.has('labels')) {
-    for (const r of floor.rooms) {
-      const name = r.name ?? t(ROOM_TYPES[r.type] ?? r.type ?? '');
-      const c = ctx.print ? roomLabelAt(floor, r, name) : centroid(r.poly);
-      out.push(`<text class="roomlabel" x="${f3(c.x)}" y="${f3(c.y - 0.15)}" font-size="0.24" text-anchor="middle">${esc(name)}</text>`);
-      out.push(`<text class="roomarea" x="${f3(c.x)}" y="${f3(c.y + 0.2)}" font-size="0.17" text-anchor="middle">${area(r.poly).toFixed(1)} m²</text>`);
-    }
-  }
+  if (L.has('fixtures')) for (const x of floor.fixtures) out.push(fixtureSvg(x, t, sel.has(x.id), paper ? paper.fixtures.get(x.id) ?? null : undefined));
+  if (L.has('labels') && !paper) out.push(roomNames(floor, t));
   // runs: the conduit routes (route drawing). In the wall: solid, along the wall; via the ceiling: a dashed arc
   // between the boxes with a dot and an arrow where the conduit goes up into the ceiling; junction boxes as dots.
   if (an && L.has('runs')) out.push(runsSvg(an, floor, ox, oy, { ...ctx, layers: L }));
   // control lines: which switch switches which light (as on Swedish installation drawings)
   if (L.has('points') && (L.has('links') || sel.size)) out.push(linksSvg(floor, L.has('links') ? null : sel, sel));
-  // group numbers of sub-panels get the panel's short name: "U1:3"
-  const prefix = new Map();
-  if (an) for (const bd of an.plan.boards) if (bd.panel.kind !== 'main') for (const c of bd.circuits) prefix.set(c, `${boardShort(an.plan, bd)}:`);
+  const texts = pointTexts(floor, L, an, t, !!paper);
   if (L.has('points')) {
     for (const p of floor.panels) {
-      const sym = p.kind === 'media' ? 'panel_media' : p.kind === 'sub' ? 'panel_sub' : 'panel_main';
-      out.push(pointSymbol({ ...p, h: p.h ?? 1.5 }, sym, { cls: `panel${sel.has(p.id) ? ' selected' : ''}${p.status ? ` st-${p.status}` : ''}`, attrs: `data-id="${p.id}"${STATUS_COLOUR[p.status] ? ` style="color:${STATUS_COLOUR[p.status]}"` : ''}`, label: p.kind === 'media' ? '' : esc(t(p.name ?? '')) }));
+      out.push(pointSymbol(texts.get(p.id).p, symbolOf(p), { cls: `panel${sel.has(p.id) ? ' selected' : ''}${p.status ? ` st-${p.status}` : ''}`, attrs: `data-id="${p.id}"${STATUS_COLOUR[p.status] ? ` style="color:${STATUS_COLOUR[p.status]}"` : ''}`, label: paper ? '' : esc(texts.get(p.id).label) }));
       if (p.status === 'remove') out.push(removeMark(p));
     }
-    const labelOf = (p) => { const c = an?.plan.byPoint.get(p.id); return c && L.has('labels') ? `${prefix.get(c) ?? ''}${c.numberLabel}` : ''; };
-    const noteOf = (p) => (L.has('heights') ? heightNote(p) : '');
-    const places = ctx.print ? labelPlaces(floor, labelOf, noteOf) : null; // on paper there is no zoom: labels keep clear of each other
     for (const p of floor.points) {
       const pt = POINT_TYPES[p.type];
       if (!pt) continue;
-      const c = an?.plan.byPoint.get(p.id);
-      const q = { ...p, applianceShort: SHORT[p.appliance] ?? '', phaseMark: c ? (c.poles === 3 ? '3~' : '1~') : undefined };
+      const { p: q, c, label, note } = texts.get(p.id);
       out.push(pointSymbol(q, pt.sym, {
-        label: esc(labelOf(p)), note: noteOf(p), at: places?.get(p.id),
+        label: paper ? '' : esc(label), note: paper ? '' : note,
         cls: `${p.pinned ? 'pinned ' : ''}${p.origin?.startsWith('rule:') ? 'suggested ' : ''}${sel.has(p.id) ? 'selected' : ''} t-${p.type}${p.status ? ` st-${p.status}` : ''}`,
         attrs: `data-id="${p.id}"${ctx.progress ? ` style="color:${PROGRESS[p.progress ?? 'none'].colour}"` : STATUS_COLOUR[p.status] ? ` style="color:${STATUS_COLOUR[p.status]}"` : c ? ` style="color:${runColour(c.number)}"` : ''}`,
       }));
       if (p.status === 'remove') out.push(removeMark(p));
     }
   }
+  // on paper the texts come last, over the lines
+  if (paper && L.has('labels')) out.push(`<g class="paper">${roomNames(floor, t, paper)}</g>`);
+  if (paper) for (const [id, { p, c, label, note }] of texts) { const at = paper.points.get(id); if (at) out.push(paperLabel(at, label, note, STATUS_COLOUR[p.status] ?? (c ? runColour(c.number) : ''))); }
   return out.join('\n');
 }
 
@@ -369,6 +391,9 @@ export const DRAWING_CSS = `
 .runs .up{stroke:none}
 .runs .jbox{fill:#fff;stroke-width:0.02}
 .runs .jdot{stroke:none}
+/* on paper: a white edge, so a line behind a text does not cross it */
+.paper text{paint-order:stroke;stroke:#fff;stroke-width:0.045;stroke-linejoin:round}
+.leader{stroke:currentColor;stroke-width:0.01}
 .sym .note{font-weight:400}
 .runs .runlen{stroke:none;fill:#202124;paint-order:stroke;font-weight:600}
 .runs.focus .run-group:not(.on){opacity:0.12}
@@ -451,16 +476,20 @@ export function detailLines(project, t = ident) {
 /** A title with the Swedish term behind it, once: in Swedish they are the same word. */
 export const withTerm = (title, term) => (title.toLowerCase() === term.toLowerCase() ? title : `${title} (${term})`);
 
-/** Room (m) that points, labels and door leaves outside the façade take on each side: the dimension lines stay clear of it. */
-function sideRoom(floor, box) {
+/** Room (m) that points and their texts take outside the façade on each side: the dimension lines stay clear of it. */
+function sideRoom(floor, box, texts) {
   const off = { top: 0.3, bottom: 0.3, left: 0.3, right: 0.3 };
-  const reach = (x, y, r) => {
-    off.left = Math.max(off.left, box.x0 - x + r); off.right = Math.max(off.right, x - box.x1 + r);
-    off.top = Math.max(off.top, box.y0 - y + r); off.bottom = Math.max(off.bottom, y - box.y1 + r);
+  const reach = (b, r) => {
+    off.left = Math.max(off.left, box.x0 - b.x0 + r); off.right = Math.max(off.right, b.x1 - box.x1 + r);
+    off.top = Math.max(off.top, box.y0 - b.y0 + r); off.bottom = Math.max(off.bottom, b.y1 - box.y1 + r);
   };
-  for (const p of [...floor.points, ...floor.panels]) {
-    const a = ((p.angle ?? 0) * Math.PI) / 180, wall = p.h != null || p.kind;
-    reach(p.x + (wall ? Math.cos(a) * LABEL_AT : 0), p.y + (wall ? Math.sin(a) * LABEL_AT : 0), 0.3);
+  for (const p of [...floor.points, ...floor.panels]) reach({ x0: p.x, x1: p.x, y0: p.y, y1: p.y }, 0.4);
+  for (const at of texts.points.values()) reach(at.box, 0.25);
+  for (const o of floor.openings.filter((q) => q.kind === 'door' && q.width < 1.6)) {
+    const w = floor.walls.find((q) => q.id === o.wallId);
+    if (!w) continue;
+    const d = wallDir(w), out = (o.swing?.side ?? 1) * (w.thickness / 2 + o.width), x = w.a.x + d.dx * o.t - d.dy * out, y = w.a.y + d.dy * o.t + d.dx * out;
+    reach({ x0: x, x1: x, y0: y, y1: y }, 0.1);
   }
   return off;
 }
@@ -474,8 +503,12 @@ export function renderSheet(project, building, floor, ctx = {}) {
   const trace = ctx.sheet === 'trace' || !!ctx.focus;
   const layers = new Set(ctx.layers ?? (trace ? ['rooms', 'points', 'labels', 'runs'] : ['rooms', 'fixtures', 'points', 'labels', 'links', 'heights', 'dims']));
   layers.delete('background');
-  const box = layers.has('dims') ? outerBox(floor) : null, off = box && sideRoom(floor, box);
+  const box = layers.has('dims') ? outerBox(floor) : null, texts = paperTexts(floor, layers, ctx.analysis, t), off = box && sideRoom(floor, box, texts);
   const plain = floorBounds(floor, 0.4, { background: false });
+  for (const { box: q } of texts.points.values()) {
+    const x = Math.min(plain.x, q.x0 - 0.1), y = Math.min(plain.y, q.y0 - 0.1);
+    Object.assign(plain, { x, y, w: Math.max(plain.x + plain.w, q.x1 + 0.1) - x, h: Math.max(plain.y + plain.h, q.y1 + 0.1) - y });
+  }
   // the bounds at a scale: the dimension lines take the same room on paper at every scale
   const bounds = (k) => {
     if (!box) return plain;
@@ -485,7 +518,7 @@ export function renderSheet(project, building, floor, ctx = {}) {
   const fits = (s) => { const b = bounds(1000 / s); return (b.w * 1000) / s <= AREA.w && (b.h * 1000) / s <= AREA.h; };
   const scale = PLAN_SCALES.find(fits) ?? PLAN_SCALES.at(-1);
   const k = 1000 / scale, b = bounds(k); // k: mm per metre on paper
-  const g = renderFloor(project, building, floor, { ...ctx, layers, selected: new Set(), print: true });
+  const g = renderFloor(project, building, floor, { ...ctx, layers, selected: new Set(), print: true, texts });
   const fc = ctx.focus ? ctx.analysis?.plan.boards.flatMap((x) => x.circuits).find((c) => c.key === ctx.focus) : null;
   const title = fc ? `${t('Group')} ${fc.numberLabel}: ${t(fc.label)} · ${fc.cable} · ${fc.length ?? ''} m` : trace ? withTerm(t('Conduit routes'), t('route drawing')) : withTerm(t('Installation drawing'), t('installationsritning'));
   const used = usedSymbols([floor]), rows = LEGEND.filter(([key]) => used.has(key));

@@ -97,6 +97,8 @@ Found while running the engine over hundreds of generated houses (`npm run check
 - **Load estimate** multiplies the summed group demand by a simultaneity factor of 0.7 (verify; the electrician
   calculates the real demand per SS 437 01 02 § 8). Heating (radiators, floor heating, heat pumps) keeps its own
   diversity in any group and is left out of that factor: on a cold day it is on together.
+- **A hob** on a 3-phase connection takes two phases and neutral (2 × 16 A): it is counted on the two least loaded ones, and
+  a message names them.
 - **A group of your own** gets the poles, breaker and cable of its heaviest appliance, and the RCD type of an EV charger or
   inverter; sharing the group with one of those gives a warning.
 - **Renovation**: an existing consumer unit keeps its devices; the shopping list has only the breakers and RCDs of groups
@@ -194,7 +196,8 @@ Not usual on Swedish drawings, which show points and group numbers; the app draw
 
 - **Cable capacity** (`rules/placement.yaml` → `protection`): IEC 60364-5-52 tables for the installation method
   (A1 timber, B1 masonry/concrete, B2 cable in a channel, D1 ground; C when set by hand: clipped cable without a channel) × the grouping factor of the groups that leave the panel
-  in the same direction. Groups loaded at most 30 % of their capacity do not count (IEC rule). An error when the
+  in the same direction. Groups loaded at most 30 % of their grouped
+  capacity do not count (IEC rule); the load of a group with outlets is an estimate, and the app says so. An error when the
   cable alone is too small for the breaker; a warning when only the bunching makes it too small (how far the
   conduits really run together is for the electrician to judge). A feed in the ground takes the lower value of the
   ground and the walls at its ends.
