@@ -15,22 +15,22 @@
  ],
  "schedule": [
   "C 1 C10 1P RCBO L3 3G1.5 4.2m 1p Washing machine | Laundry",
-  "C 2 C16 1P RCBO L2 3G2.5 3.5m 1p Tumble dryer | Laundry",
+  "C 2 C16 1P RCBO L1 3G2.5 3.5m 1p Tumble dryer | Laundry",
   "C 3 C10 1P RCBO L2 3G1.5 9m 1p Fridge/freezer | Kitchen",
-  "C 4 C10 1P RCBO L3 3G1.5 12.6m 1p Dishwasher | Kitchen",
+  "C 4 C10 1P RCBO L2 3G1.5 12.6m 1p Dishwasher | Kitchen",
   "C 5–7 C16 3P RCBO L1-L3 5G2.5 13.6m 1p Hob | Kitchen",
-  "C 8 C16 1P RCBO L1 3G2.5 12.5m 1p Air-to-air heat pump / air conditioner | Living room",
-  "C 9 C10 1P RCBO L2 3G1.5 55.2m 6p Window outlets | Bedroom, Living room, Kitchen",
-  "C 10 C10 1P RCBO L2 3G1.5 11.6m 2p Outdoor | Hall",
-  "C 11 C10 1P RCBO L3 3G1.5 13.9m 2p Worktop 1 | Kitchen",
-  "C 12 C10 1P RCBO L1 3G1.5 12.8m 1p Worktop 2 | Kitchen",
-  "C 13 C10 1P RCBO L2 3G1.5 47m 12p Wet rooms | Laundry, Bathroom",
-  "C 14 C10 1P RCBO L3 3G1.5 22.1m 6p Lighting and outlets | Entrance",
-  "C 15 C10 1P RCBO L2 3G1.5 29.8m 7p Lighting and outlets | Hall",
+  "C 8 C16 1P RCBO L3 3G2.5 12.5m 1p Air-to-air heat pump / air conditioner | Living room",
+  "C 9 C10 1P RCBO L1 3G1.5 55.2m 6p Window outlets | Bedroom, Living room, Kitchen",
+  "C 10 C10 1P RCBO L3 3G1.5 11.6m 2p Outdoor | Hall",
+  "C 11 C10 1P RCBO L2 3G1.5 13.9m 2p Worktop 1 | Kitchen",
+  "C 12 C10 1P RCBO L2 3G1.5 12.8m 1p Worktop 2 | Kitchen",
+  "C 13 C10 1P RCBO L1 3G1.5 47m 12p Wet rooms | Laundry, Bathroom",
+  "C 14 C10 1P RCBO L1 3G1.5 22.1m 6p Lighting and outlets | Entrance",
+  "C 15 C10 1P RCBO L3 3G1.5 29.8m 7p Lighting and outlets | Hall",
   "C 16 C10 1P RCBO L2 3G1.5 63.6m 12p Lighting and outlets | Bedroom, Living room",
-  "C 17 C10 1P RCBO L3 3G1.5 24.4m 7p Lighting and outlets | Kitchen",
+  "C 17 C10 1P RCBO L1 3G1.5 24.4m 7p Lighting and outlets | Kitchen",
   "C 18 C10 1P RCBO L3 3G1.5 29.9m 6p Lighting and outlets | Bedroom",
-  "C 19 C10 1P RCBO L1 3G1.5 4.6m 1p Media cabinet | "
+  "C 19 C10 1P RCBO L2 3G1.5 4.6m 1p Media cabinet | "
  ],
  "boards": [
   "main 72 modules, 0 RCD"
@@ -41,6 +41,7 @@
   "info isolator",
   "info legal",
   "info not_checked",
+  "info two_phases",
   "info zone_ip",
   "warn iz_group"
  ],
