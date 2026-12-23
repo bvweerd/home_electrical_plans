@@ -303,7 +303,6 @@
  "Sub-panel": "Undercentral",
  "Sub-panel without a feed from the main panel.": "Undercentral utan matning från huvudcentralen.",
  "Suggest": "Föreslå",
- "Suggest again for this floor": "Föreslå igen för denna våning",
  "Suggest points, groups and panels; your own edits are kept": "Föreslå punkter, grupper och centraler; dina egna ändringar behålls",
  "suggestion": "förslag",
  "suggestion, edited": "förslag, ändrat",
@@ -837,5 +836,9 @@
  "Which rooms are these?": "Vilka rum är det här?",
  "These rooms have no type, so the app does not know what they need. A room without a type stays empty.": "De här rummen saknar typ, så appen vet inte vad de behöver. Ett rum utan typ förblir tomt.",
  "unknown": "okänd",
- "Suggested: {n} points in {g} groups. {k} rooms without a type stayed empty; choose their type and press Suggest again.": "Föreslaget: {n} punkter i {g} grupper. {k} rum utan typ förblev tomma; välj typ och tryck Föreslå igen."
+ "Suggested: {n} points in {g} groups. {k} rooms without a type stayed empty; choose their type and press Suggest again.": "Föreslaget: {n} punkter i {g} grupper. {k} rum utan typ förblev tomma; välj typ och tryck Föreslå igen.",
+ "Suggest for this room": "Föreslå för detta rum",
+ "Choose the type of the room first.": "Välj rummets typ först.",
+ "Suggested for this room: {n} points. The other rooms did not change.": "Föreslaget för detta rum: {n} punkter. De andra rummen ändrades inte.",
+ "Its window outlets are not on the switch for the window outlets yet.": "Rummets fönsteruttag är ännu inte kopplade till strömbrytaren för fönsteruttagen."
 }

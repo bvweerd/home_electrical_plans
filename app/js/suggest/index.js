@@ -3,7 +3,7 @@
 // suggestions ("origin: rule:…").
 import { area, centroid, dist, manhattan, pointInPoly, add, mul, adjacent } from '../core/geom.js';
 import { uid, floorsOf } from '../core/model.js';
-import { withoutRemoved, dropRemoved } from '../core/removed.js';
+import { withoutRemoved, dropRemoved, isSingle } from '../core/removed.js';
 import { WET_ROOMS, APPLIANCES, isLowVoltage } from '../core/types.js';
 import { furnishRoom } from './furnish.js';
 import { roomEdges, posOn, facing, freeSpans, hingeSide } from './roomgeo.js';
@@ -26,6 +26,22 @@ function mainEntranceRoom(floor) {
   return withExt.find((r) => r.type === 'entrance') ?? withExt.find((r) => r.type === 'hall') ?? withExt[0] ?? null;
 }
 
+/** The points that belong to one room. */
+function roomPoints(project, floor, room, entrance, rules) {
+  if (room.type === 'outdoor') return;
+  const pl = new RoomPlanner({ project, floor, room, rules, fixtures: floor.fixtures, points: floor.points });
+  kitchen(pl);
+  fixturePoints(pl);
+  wetRoom(pl);
+  windowOutlets(pl);
+  const lp = lights(pl);
+  const also = pl.mine(['wall_light']).filter((p) => p.origin === 'rule:light.mirror');
+  switches(pl, [...lp, ...also]);
+  exteriorDoors(pl, entrance?.id);
+  fillOutlets(pl);
+  dataPoints(pl);
+}
+
 /** Suggest everything for one floor. A room without a type stays empty: what it needs is not guessed (check room_type). */
 export function suggestFloor(project, building, floor, rules) {
   const typed = floor.rooms.filter((r) => r.type);
@@ -36,20 +52,7 @@ export function suggestFloor(project, building, floor, rules) {
   }
   // 2. points per room
   const entrance = mainEntranceRoom(floor);
-  for (const room of typed) {
-    const pl = new RoomPlanner({ project, floor, room, rules, fixtures: floor.fixtures, points: floor.points });
-    if (room.type === 'outdoor') continue;
-    kitchen(pl);
-    fixturePoints(pl);
-    wetRoom(pl);
-    windowOutlets(pl);
-    const lp = lights(pl);
-    const also = pl.mine(['wall_light']).filter((p) => p.origin === 'rule:light.mirror');
-    switches(pl, [...lp, ...also]);
-    exteriorDoors(pl, entrance?.id);
-    fillOutlets(pl);
-    dataPoints(pl);
-  }
+  for (const room of typed) roomPoints(project, floor, room, entrance, rules);
   // 3. floor-level points
   smokeAlarms(project, floor, rules);
   accessPoints(project, floor, rules);
@@ -338,4 +341,60 @@ export function suggestProject(project, rules, { only } = {}) {
   pvAndBattery(project);
   for (const { floor } of floorsOf(project)) dropRemoved(floor, { single: true });
   return project;
+}
+
+// --- one room --------------------------------------------------------------------------------------------
+
+/** Placed once for the whole home or floor, whatever room they stand in: a run for one room leaves them alone. */
+const forTheHome = (o) => isSingle(o) || /^rule:(smoke\.|data\.access_point$)/.test(o.origin);
+
+/**
+ * Put new suggestions in the place of the old ones: the nearest old one of the same kind gives its id and its place
+ * in the list, so that links, routes and groups elsewhere still fit. Returns { list, ids: new id → old id }.
+ */
+function inPlaceOf(all, old, fresh) {
+  const kind = (o) => `${o.origin}|${o.type}|${o.appliance ?? ''}`;
+  const pairs = old.flatMap((a) => fresh.filter((b) => kind(a) === kind(b)).map((b) => ({ a, b, d: dist(a, b) }))).sort((p, q) => p.d - q.d);
+  const next = new Map(), ids = new Map();
+  for (const { a, b } of pairs) {
+    if (next.has(a) || ids.has(b.id)) continue;
+    next.set(a, b);
+    ids.set(b.id, a.id);
+  }
+  const gone = new Set(old), rest = fresh.filter((b) => !ids.has(b.id));
+  const list = all.flatMap((o) => (!gone.has(o) ? [o] : next.has(o) ? [next.get(o)] : [])).concat(rest);
+  for (const b of fresh) b.id = ids.get(b.id) ?? b.id;
+  return { list, ids };
+}
+
+/**
+ * Suggest again for one room only: its furniture and the points that belong to it (also the switch of a wet room
+ * outside its door). Pinned and own objects, other rooms and what is placed for the whole home (panels, meter, EV
+ * charger, smoke alarms, access points …) stay as they are. Returns false when the room has no type.
+ */
+export function suggestRoom(project, roomId, rules) {
+  const floor = [...floorsOf(project)].map((x) => x.floor).find((f) => f.rooms.some((r) => r.id === roomId));
+  const room = floor?.rooms.find((r) => r.id === roomId);
+  if (!room?.type) return false;
+  const mine = (o) => isSuggestion(o) && !forTheHome(o) && (o.forRoomId ?? o.roomId) === roomId;
+
+  const oldFixtures = floor.fixtures.filter(mine), keptFixtures = floor.fixtures.filter((o) => !mine(o));
+  const furniture = withoutRemoved(floor, 'fixtures', furnishRoom(floor, room, rules, keptFixtures.filter((f) => !f.roomId || f.roomId === roomId)));
+  floor.fixtures = inPlaceOf(floor.fixtures, oldFixtures, furniture).list;
+
+  const before = floor.points, oldPoints = before.filter(mine), kept = new Set(before.filter((o) => !mine(o)));
+  floor.points = [...kept];
+  roomPoints(project, floor, room, mainEntranceRoom(floor), rules);
+  const points = withoutRemoved(floor, 'points', floor.points.filter((o) => !kept.has(o)));
+  const { list, ids } = inPlaceOf(before, oldPoints, points);
+  floor.points = list;
+  // links between the new points, then the links from elsewhere to a point that is gone
+  const all = new Set([...floorsOf(project)].flatMap((x) => x.floor.points.map((o) => o.id)));
+  for (const o of points) {
+    if (o.controls) o.controls = o.controls.map((id) => ids.get(id) ?? id).filter((id) => all.has(id));
+    if (o.partner) o.partner = ids.get(o.partner) ?? o.partner;
+  }
+  const lost = new Set(oldPoints.map((o) => o.id).filter((id) => !all.has(id)));
+  for (const { floor: f } of floorsOf(project)) for (const o of f.points) if (o.controls?.some((id) => lost.has(id))) o.controls = o.controls.filter((id) => !lost.has(id));
+  return true;
 }

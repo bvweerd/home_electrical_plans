@@ -97,6 +97,13 @@ Found while running the engine over hundreds of generated houses (`npm run check
 - **Load estimate** multiplies the summed group demand by a simultaneity factor of 0.7 (verify; the electrician
   calculates the real demand per SS 437 01 02 § 8).
 
+- **One room** (*Suggest for this room*, in the list of the floor and in the panel of the room) replaces the unpinned
+  furniture and points of that room only, with the switch of a wet room outside its door. A new suggestion takes the
+  id and the place in the list of the nearest old one of its kind, so links and routes from other rooms still fit; only a
+  link to a point that is gone is taken out.
+  What is placed once for the home (panels, meter, EV charger, heat pump, inverter, battery, smoke alarms, access
+  points, the switch for the window outlets) waits for a full run.
+
 ## 7. Construction and wiring method
 
 Set per project (Settings); they change the boxes and cables in the shopping list, not the points.

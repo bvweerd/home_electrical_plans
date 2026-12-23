@@ -194,7 +194,7 @@ export class SidePanel {
       h += field('Type', select('type', `<option value="">—</option>${opts(ROOM_TYPES, o.type)}`));
       const items = objectsByRoom(floor, this.listKinds()).find((g) => g.room === o)?.items ?? [];
       h += `<p class="muted">${area(o.poly).toFixed(1)} m² · ${floor.points.filter((p) => p.roomId === o.id).length} ${esc(t('points'))}</p>`;
-      h += `<div class="row"><button class="btn" data-act="suggestRoom">${esc(t('Suggest again for this floor'))}</button><button class="btn" data-act="elevations">${esc(t('Wall elevations'))}</button></div>`;
+      h += `<div class="row"><button class="btn" data-act="suggestRoom" data-room="${esc(o.id)}">${esc(t('Suggest for this room'))}</button><button class="btn" data-act="elevations">${esc(t('Wall elevations'))}</button></div>`;
       h += this.fold('inroom', `${t('In this room')} (${items.length})`, items.map((i) => this.row(i.kind, i.obj, floor)).join(''));
     } else if (kind === 'walls') {
       h += field('Length (m)', input('length', num(dist(o.a, o.b)), 'number', 'step="0.01" min="0.1"'));
@@ -268,7 +268,7 @@ export class SidePanel {
       const rows = items.map((i) => this.row(i.kind, i.obj, floor)).join('');
       if (!room) { h += this.fold('noroom', `${t('Not in a room')} (${items.length})`, rows); continue; }
       const type = t(ROOM_TYPES[room.type] ?? '?'), name = room.name || type;
-      h += this.fold(room.id, name, `<button class="listrow" data-select="${room.id}" data-text=""><b>${esc(t('Name and type of the room'))}</b><span class="muted">${esc(type)}</span></button>${rows}`, `${name === type ? '' : `${type} · `}${area(room.poly).toFixed(1)} m² · ${items.length}`);
+      h += this.fold(room.id, name, `<button class="listrow" data-select="${room.id}" data-text=""><b>${esc(t('Name and type of the room'))}</b><span class="muted">${esc(type)}</span></button>${rows}<div class="row"><button class="btn small" data-act="suggestRoom" data-room="${esc(room.id)}">${esc(t('Suggest for this room'))}</button></div>`, `${name === type ? '' : `${type} · `}${area(room.poly).toFixed(1)} m² · ${items.length}`);
     }
     if (plan) h += this.fold('walls', `${t('Walls')} (${floor.walls.length})`, floor.walls.map((w) => this.row('walls', w, floor, true)).join(''));
     return h;
@@ -613,7 +613,8 @@ export class SidePanel {
       if (act === 'selectFound') { st.select([...this.el.querySelectorAll('details .listrow:not([hidden])')].map((x) => x.dataset.select)); this.focusTitle(); return; }
       if (act === 'openGroup') { this.app.showRun(e.target.closest('[data-key]').dataset.key); this.show('groups'); this.focusTitle(); return; }
       if (act === 'allowRemoved') { st.commit(() => allowRemoved(st.floor)); this.app.suggest(); return; }
-      if (act === 'suggestRoom' || act === 'suggest') { this.app.suggest(); return; }
+      if (act === 'suggest') { this.app.suggest(); return; }
+      if (act === 'suggestRoom') { this.app.suggestRoom(e.target.closest('[data-room]').dataset.room); return; }
       if (act === 'moveGroup') { this.moveGroup(e.target.closest('[data-key]').dataset.key, parseInt(e.target.closest('[data-dir]').dataset.dir, 10)); return; }
       if (act === 'clearFocus') { const k = this.selGroup; this.app.showRun(null); this.focusRow(k); return; }
       if (act === 'csvPull') { this.app.download(`${this.app.fileName(st.project.name, 'Pull list')}.csv`, '﻿' + pullCSV(pullRows(st.project, this.app.analysis, t), t), 'text/csv'); return; }
