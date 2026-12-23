@@ -18,6 +18,8 @@ export const STATUS = {
 export const DETAILS = {
   address: 'Address',
   property: 'Property designation (fastighetsbeteckning)',
+  client: 'Client (byggherre)',
+  designer: 'Drawn by',
   company: 'Installer: company',
   person: 'Installer: person',
   registration: 'Registration or authorisation number',

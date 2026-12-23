@@ -11,6 +11,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const ident = (s) => s;
 const f2 = (v) => (Math.round(v * 100) / 100).toString();
 const SHORT = { outlet: 'W', worktop_outlet: 'W', window_outlet: 'Wf', appliance: 'A', fixed: 'F', hob: 'H', switch: 'S', switch2: 'S2', dimmer: 'D', wall_light: 'L', under_cabinet: 'L', data: 'RJ', tv: 'TV', cee: 'CEE', outdoor_outlet: 'W' };
+/** Point type behind each short code, for the legend of the sheet. */
+export const CODES = [['W', 'outlet'], ['Wf', 'window_outlet'], ['A', 'appliance'], ['F', 'fixed'], ['H', 'hob'], ['S', 'switch'], ['S2', 'switch2'], ['D', 'dimmer'], ['L', 'wall_light'], ['RJ', 'data'], ['TV', 'tv'], ['CEE', 'cee']].map(([code, type]) => [code, POINT_TYPES[type].label]);
+/** Lengths on a drawing: whole mm. */
+const mm = (v) => String(Math.round(v * 1000));
 
 /** One elevation per wall face of the room that is longer than 0.4 m. */
 export function roomElevations(project, floor, room, rules) {
@@ -50,14 +54,14 @@ export function roomElevations(project, floor, room, rules) {
 /** The elevations as one SVG (width in metres: the walls next to each other in rows). */
 export function elevationsSvg(project, floor, room, rules, { t = ident, title = '' } = {}) {
   const list = roomElevations(project, floor, room, rules);
-  const gap = 0.9, rowW = 12;
+  const gap = 0.9, rowW = 11.8;
   let x = 0, y = title ? 1.0 : 0.6, rowH = 0;
   const parts = [];
   list.forEach((el, n) => {
     if (x > 0 && x + el.len > rowW) { x = 0; y += rowH + 1.4; rowH = 0; }
     const ox = x, oy = y + el.H; // floor line at oy, up is minus
     let g = `<g class="elev">`;
-    g += `<text x="${f2(ox)}" y="${f2(y - 0.2)}" font-size="0.2" font-weight="700">${esc(t('Wall'))} ${n + 1} · ${f2(el.len)} m</text>`;
+    g += `<text x="${f2(ox)}" y="${f2(y - 0.2)}" font-size="0.2" font-weight="700">${esc(t('Wall'))} ${n + 1} · ${mm(el.len)}</text>`;
     for (const c of el.cells) g += `<rect x="${f2(ox + c.s - 0.026)}" y="${f2(oy - c.h - 0.051)}" width="0.052" height="0.102" class="z${c.z}"/>`;
     g += `<rect x="${f2(ox)}" y="${f2(oy - el.H)}" width="${f2(el.len)}" height="${f2(el.H)}" class="face"/>`;
     for (const f of el.fix) g += `<rect x="${f2(ox + f.s0)}" y="${f2(oy - f.h)}" width="${f2(f.s1 - f.s0)}" height="${f2(f.h)}" class="fix"/>`;
@@ -67,7 +71,7 @@ export function elevationsSvg(project, floor, room, rules, { t = ident, title = 
     const labels = []; // placed label boxes: a label that would overlap one moves down a line
     for (const b of el.boxes) {
       const bx = ox + b.s, by = oy - b.h;
-      const text = `${SHORT[b.p.type] ?? b.p.type} ${f2(b.h)}`, w = text.length * 0.065;
+      const text = `${SHORT[b.p.type] ?? b.p.type} ${mm(b.h)}`, w = text.length * 0.065;
       let ly = by - 0.05;
       while (labels.some((q) => bx + 0.06 < q.x1 && bx + 0.06 + w > q.x0 && Math.abs(ly - q.y) < 0.12)) ly += 0.13;
       labels.push({ x0: bx + 0.06, x1: bx + 0.06 + w, y: ly });
@@ -100,12 +104,12 @@ export function elevationsSvg(project, floor, room, rules, { t = ident, title = 
 .elev .fix{fill:#f1ede6;stroke:#aaa;stroke-width:0.01}.elev .box{fill:#fff;stroke:#c0392b;stroke-width:0.02}.elev .lead{stroke:#c0392b;stroke-width:0.006;stroke-dasharray:0.03 0.03}
 .elev .z1{fill:#9cc3ea}.elev .z2{fill:#d6e7f7}.elev .dim line{stroke:#1a73e8;stroke-width:0.008}.elev .dim text{fill:#1a73e8}.elev text,.key text{font-family:system-ui,sans-serif}
 .key polygon{fill:#f6f7f9;stroke:#222;stroke-width:0.03}.key circle{fill:#fff;stroke:#1a73e8;stroke-width:0.015}.key text{fill:#1a73e8}`;
-  const legend = list.some((e) => e.cells.length) ? `<g transform="translate(0 ${f2(Hh - 0.35)})" font-size="0.15"><rect width="0.25" height="0.15" fill="#9cc3ea"/><text x="0.32" y="0.13">${esc(t('Zone 1'))}</text><rect x="1.3" width="0.25" height="0.15" fill="#d6e7f7"/><text x="1.62" y="0.13">${esc(t('Zone 2'))}</text><text x="2.8" y="0.13">${esc(t('Heights: box centre above the finished floor (m); distances from the left corner (m).'))}</text></g>` : `<text x="0" y="${f2(Hh - 0.2)}" font-size="0.15">${esc(t('Heights: box centre above the finished floor (m); distances from the left corner (m).'))}</text>`;
+  const legend = list.some((e) => e.cells.length) ? `<g transform="translate(0 ${f2(Hh - 0.35)})" font-size="0.15"><rect width="0.25" height="0.15" fill="#9cc3ea"/><text x="0.32" y="0.13">${esc(t('Zone 1'))}</text><rect x="1.3" width="0.25" height="0.15" fill="#d6e7f7"/><text x="1.62" y="0.13">${esc(t('Zone 2'))}</text><text x="2.8" y="0.13">${esc(t('In mm. Heights: box centre above the finished floor; distances from the left corner.'))}</text></g>` : `<text x="0" y="${f2(Hh - 0.2)}" font-size="0.15">${esc(t('In mm. Heights: box centre above the finished floor; distances from the left corner.'))}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.3 0 ${f2(W + 0.6)} ${f2(Hh)}" width="100%"><style>${css}</style>${title ? `<text x="0" y="0.3" font-size="0.25" font-weight="700">${esc(title)}</text>` : ''}${parts.join('')}${legend}</svg>`;
 }
 
 function dimH(x0, x1, y, L) {
-  return `<g class="dim"><line x1="${f2(x0)}" y1="${f2(y)}" x2="${f2(x1)}" y2="${f2(y)}"/><line x1="${f2(x0)}" y1="${f2(y - 0.05)}" x2="${f2(x0)}" y2="${f2(y + 0.05)}"/><line x1="${f2(x1)}" y1="${f2(y - 0.05)}" x2="${f2(x1)}" y2="${f2(y + 0.05)}"/><text x="${f2((x0 + x1) / 2)}" y="${f2(y + 0.17)}" font-size="0.1" text-anchor="middle">${f2(L)}</text></g>`;
+  return `<g class="dim"><line x1="${f2(x0)}" y1="${f2(y)}" x2="${f2(x1)}" y2="${f2(y)}"/><line x1="${f2(x0)}" y1="${f2(y - 0.05)}" x2="${f2(x0)}" y2="${f2(y + 0.05)}"/><line x1="${f2(x1)}" y1="${f2(y - 0.05)}" x2="${f2(x1)}" y2="${f2(y + 0.05)}"/><text x="${f2((x0 + x1) / 2)}" y="${f2(y + 0.17)}" font-size="0.1" text-anchor="middle">${mm(L)}</text></g>`;
 }
 
 /** Rooms worth an elevation sheet: wet rooms and kitchens always, others when they have wall boxes. */

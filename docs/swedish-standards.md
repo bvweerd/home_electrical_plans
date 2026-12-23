@@ -46,7 +46,7 @@ Sources: [Elsäkerhetsverket FAQ](https://www.elsakerhetsverket.se/fragor-och-sv
 | **SS 424 14 37 / SS 424 14 38** | Cable laying in the ground / in buildings | ✅ (referenced by SS 437 01 02) |
 | **SS-EN 60445** | Marking of terminals and conductors (colours) | ✅ |
 | **IEC 60617 / SS-EN 60617** | Graphical symbols for diagrams (online database at IEC) | ✅ |
-| **SS-ISO 14617-15** | Graphical symbols for installation diagrams and network maps | ✅ (being replaced by SS-ISO 14617-2:2025) |
+| **SS-ISO 14617-15** | Graphical symbols for installation diagrams and network maps | withdrawn, replaced by SS-ISO 14617-2:2025 |
 | **BFS 2024:7** (Boverket; replaces the fire part of BBR) | Smoke alarms (ch. 2 § 34–35), home batteries above 20 kWh | ✅ in force from 2025-07-01 |
 | **ELSÄK-FS 2022:1** (Elsäkerhetsverket) | Installations must follow good practice; SS 436 40 00 is one way to show it | ✅ in force from 2022-12-01, replaces 2008:1 |
 | **ELSÄK-FS 2017:3** (Elsäkerhetsverket) | Installation work and the installer's self-inspection programme | ✅ |
@@ -202,8 +202,37 @@ Sources: [SIS: SS-EN 50173-4](https://www.sis.se/en/produkter/telecommunications
 
 ## 7. Drawings and symbols
 
-✅ Symbols: **IEC 60617** (SS-EN 60617); installation plans: **SS-ISO 14617-15**. 🟡 A Swedish plan set holds an installation
-drawing, a single-line diagram and a group schedule; A3 at 1:50 is common.
+The app draws *based on* IEC 60617 (SS-EN 60617); it does not claim conformity. ❓ The paid standards were not read. The shapes
+were compared (2026-12-23) with public sources: the [title list of the IEC 60617 database](http://www.normservis.cz/download/view/iec/info_iec60617_DB.pdf)
+(names and numbers), a [chart of the symbols](http://www.consultform.ro/electrotehnica/wp-content/uploads/2020/11/IEC_60617_SYMBOLS.pdf),
+the symbol list and the example drawing in a [Swedish textbook](https://www.studentlitteratur.se/globalassets/inriver/resources/978-91-44-13074-3_02_book_errata.pdf)
+(Studentlitteratur) and [Byggipedia: Elritningar](https://byggipedia.se/ritningslasning/installationsritningar/elritningar/).
+
+| Symbol | Drawn as | Status |
+|---|---|---|
+| Earthed outlet, several sockets | bar on the round side (S00460); stroke with the number | ✅ chart, textbook |
+| Outlet with switch | switch arm at the stem (S00462) | ✅ chart |
+| Telecommunication outlet | square-cornered cup with its use: RJ, TV, FIB (S00465) | ✅ chart, Byggipedia |
+| Switch, two-way switch, dimmer | open circle; opposite arms; wedge (S00466, S00471, S00473) | ✅ chart, textbook |
+| Lighting outlet (*lamputtag*), on the wall | cross; cross against a line (S00481, S00482) | ✅ chart, textbook |
+| Push-button, junction box, wiring going upwards | two circles; circle with a dot; dot with an arrow | ✅ chart |
+| Switch-disconnector | contact with a circle and a bar (S00290) | ✅ chart |
+| Circuit breaker, RCD, RCBO in the single-line diagram | contact with a cross; ring round the conductor, linked to the contact | ❓ verify |
+| Smoke alarm (S01902 exists) | the app's own | ❓ verify |
+| Appliance and fixed connection, hob, safety switch, EV charger, access point, alarm, meter, panels | the app's own, in the legend | – |
+
+SS-ISO 14617-15 (installation diagrams) is [withdrawn and replaced by SS-ISO 14617-2:2025](https://www.sis.se/produkter/terminologi-och-dokumentation/grafiska-symboler/ritningar-scheman-och-kartor/ss-iso-14617-22025/).
+
+Sheets:
+
+- Scale 1:50, 1:100 or 1:200 and a scale bar on every drawing; prints on A3 🟡
+  ([NBF, Ritningsanvisning](https://fastighet.nbf.se/wp-content/uploads/2023/05/Ritningsanvisning-NBF.pdf) § 6–7, a property owner's rules).
+- Drawing numbers start with the discipline and the system: E63 = electric power, **E60** = electricity and telecom on one
+  drawing, which the app uses with a running number ✅
+  ([Locum](https://www.locum.se/globalassets/global/3.-verktygen/styrdokument-fastigheter/overgripande-anvisningar/cadbim--och-dokumentanvisningar/riktlinjer-filbenamningar-ritningar-2022-02-28.pdf), a client's rules; other clients
+  differ, and the numbering standard SS 03 22 71 was not read).
+- Dimensions and heights in mm. The set: installation drawing, conduit routes, wall elevations, single-line diagram with the
+  consumer unit. The group schedule and the lists are in the report (A4).
 
 ---
 

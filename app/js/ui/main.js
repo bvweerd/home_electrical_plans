@@ -9,6 +9,7 @@ import { t, setLanguage, chooseLanguage, LANGUAGES, translateDom, language } fro
 import { suggestProject, suggestRoom, suggestGeneration } from '../suggest/index.js';
 import { analyse } from '../analysis/index.js';
 import { reportHTML, REPORT_CSS } from '../output/report.js';
+import { drawingSet, printableSet } from '../output/sheets.js';
 import { elevationsSvg } from '../output/elevation.js';
 import { pointSymbol } from '../output/symbols.js';
 import { normalise, newProject, uid, floorsOf } from '../core/model.js';
@@ -228,6 +229,7 @@ class App {
     $('btnSuggest').onclick = () => this.suggest();
     $('btnSettings').onclick = () => this.settings();
     $('btnReport').onclick = () => this.report();
+    $('btnDrawings').onclick = () => this.drawings();
     $('btnDxf').onclick = () => {
       const b = this.store.building, f = this.store.floor;
       this.download(`${this.fileName(this.store.project.name, b.name, f.name)}.dxf`, floorDxf(this.store.project, b, f, this.analysis, { t }), 'image/vnd.dxf');
@@ -260,13 +262,14 @@ class App {
   async settings() {
     const s = await this.dialogs.settings(this.store.project);
     if (s && s !== true) {
-      const { drawingStatus, revisionNote, details, ...settings } = s;
+      const { drawingStatus, revisionNote, details, north, ...settings } = s;
       this.store.commit((p) => {
         // asked for (again) in the settings: an earlier deletion of its suggestion no longer counts
         const again = [['rule:ev', 'ev'], ['rule:heat_pump', 'heatPump'], ['rule:appliance.fan', 'ventilation'], ['rule:pv_inverter', 'pvKw'], ['rule:battery', 'batteryKwh'], ['rule:battery', 'batteryKw']].filter(([, k]) => settings[k] !== p.settings[k]).map(([rule]) => rule);
         for (const { floor } of floorsOf(p)) allowRemoved(floor, again);
         Object.assign(p.settings, settings);
         p.drawingStatus = drawingStatus;
+        if (north == null) delete p.north; else p.north = north;
         if (Object.keys(details).length) p.details = details; else delete p.details;
         if (revisionNote) (p.revisions ??= []).push({ rev: nextRevision(p), date: new Date().toISOString().slice(0, 10), note: revisionNote });
         // the inverter and battery connections follow their settings at once (other suggestions wait for Suggest)
@@ -437,6 +440,13 @@ class App {
   report() {
     if (!this.analysis) return;
     this.openPrintable(this.fileName(this.store.project.name), reportHTML(this.store.project, this.analysis, this.rules, { t }));
+  }
+
+  /** The drawing set on A3 sheets, at a true scale. */
+  drawings() {
+    if (!this.analysis) return;
+    const title = `${t(this.store.project.name)} – ${t('Drawings')}`;
+    this.openPrintable(this.fileName(title), printableSet(drawingSet(this.store.project, this.analysis, this.rules, { t }), title, t));
   }
 
   /** Wall elevations of a room in a new window (to print or take to site). */

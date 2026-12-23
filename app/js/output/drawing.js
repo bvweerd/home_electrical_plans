@@ -3,7 +3,9 @@
 // view puts it on an A3 sheet with legend and title block. Coordinates are metres, y down.
 import { centroid, area, bbox } from '../core/geom.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES } from '../core/types.js';
-import { pointSymbol, LEGEND, SYMBOLS } from './symbols.js';
+import { pointSymbol, LEGEND, SYMBOLS, LABEL_AT } from './symbols.js';
+import { dimensionsSvg, outerBox } from './dimensions.js';
+import { sheetSVG, AREA, LEGEND_BOX, PLAN_SCALES } from './sheet.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const f3 = (v) => (Math.round(v * 1000) / 1000).toString();
@@ -12,6 +14,49 @@ const ident = (s) => s;
 // colours for circuit runs (repeating); readable in print and colour-blind safe enough with dash patterns
 const RUN_COLOURS = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00', '#56b4e9', '#7f3c8d', '#3a7d44', '#b8860b', '#a23b72'];
 export const runColour = (n) => RUN_COLOURS[(n - 1 + RUN_COLOURS.length) % RUN_COLOURS.length];
+
+// The usual height per symbol (stands in the legend); an appliance outlet or fixed connection has no usual height
+const USUAL = new Map();
+for (const v of Object.values(POINT_TYPES)) if (v.mount === 'wall' && !USUAL.has(v.sym) && !['outlet_appliance', 'fixed'].includes(v.sym)) USUAL.set(v.sym, v.h);
+const mmText = (h) => `h ${Math.round(h * 1000)}`;
+
+/** The height of a wall point in mm where it differs from the legend, else ''. */
+export function heightNote(p) {
+  const pt = POINT_TYPES[p.type], usual = USUAL.get(pt?.sym);
+  return pt?.mount === 'wall' && Number.isFinite(p.h) && !(usual != null && Math.abs(p.h - usual) < 0.005) ? mmText(p.h) : '';
+}
+
+const hits = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+const around = (x, y, w, h) => ({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 });
+const onWall = (p) => p.h != null;
+const way = (p) => { const a = ((p.angle ?? 0) * Math.PI) / 180; return { x: Math.cos(a), y: Math.sin(a) }; };
+/** The space the symbol of a point takes. */
+const symbolBox = (p) => (onWall(p) ? around(p.x + way(p).x * 0.2, p.y + way(p).y * 0.2, 0.36, 0.36) : around(p.x, p.y, 0.32, 0.32));
+
+/** Where the name of a room stands on paper: the centre, or above or below it when a ceiling point is there. */
+function roomLabelAt(floor, r, name) {
+  const c = centroid(r.poly), ys = r.poly.map((q) => q.y), taken = floor.points.filter((p) => p.roomId === r.id || !onWall(p)).map(symbolBox);
+  const free = (dy) => c.y + dy - 0.35 > Math.min(...ys) && c.y + dy + 0.3 < Math.max(...ys) && !taken.some((b) => hits(b, around(c.x, c.y + dy - 0.05, name.length * 0.14, 0.55)));
+  return { x: c.x, y: c.y + ([0, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1].find(free) ?? 0) };
+}
+
+/** The place of every group number (with its height note): the first free one going out from the symbol. */
+function labelPlaces(floor, labelOf, noteOf) {
+  const taken = [...floor.points, ...floor.panels].map(symbolBox), out = new Map();
+  for (const p of floor.points) {
+    const label = labelOf(p), note = noteOf(p);
+    if (!label && !note) continue;
+    const w = Math.max(label.length * 0.1, note.length * 0.075) + 0.03, d = way(p);
+    const spots = onWall(p)
+      ? [0, 0.17, 0.34, 0.51].flatMap((k) => [0, 0.2, -0.2].map((q) => ({ x: p.x + d.x * (LABEL_AT + k) - d.y * q, y: p.y + d.y * (LABEL_AT + k) + d.x * q })))
+      : [[0.28, -0.24], [-0.28, -0.24], [0.28, 0.24], [-0.28, 0.24], [0, -0.3], [0, 0.3]].map(([x, y]) => ({ x: p.x + x, y: p.y + y }));
+    const box = (q) => (note ? around(q.x, q.y + 0.07, w, 0.3) : around(q.x, q.y, w, 0.15));
+    const at = spots.find((q) => !taken.some((b) => hits(b, box(q)))) ?? spots[0];
+    taken.push(box(at));
+    out.set(p.id, at);
+  }
+  return out;
+}
 
 /** Bounds of a floor in metres (walls, rooms and points), with a margin. */
 export function floorBounds(floor, margin = 1, { background = true } = {}) {
@@ -113,14 +158,14 @@ export function renderFloor(project, building, floor, ctx = {}) {
   if (L.has('fixtures')) for (const x of floor.fixtures) out.push(fixtureSvg(x, t, sel.has(x.id)));
   if (L.has('labels')) {
     for (const r of floor.rooms) {
-      const c = centroid(r.poly);
       const name = r.name ?? t(ROOM_TYPES[r.type] ?? r.type ?? '');
+      const c = ctx.print ? roomLabelAt(floor, r, name) : centroid(r.poly);
       out.push(`<text class="roomlabel" x="${f3(c.x)}" y="${f3(c.y - 0.15)}" font-size="0.24" text-anchor="middle">${esc(name)}</text>`);
       out.push(`<text class="roomarea" x="${f3(c.x)}" y="${f3(c.y + 0.2)}" font-size="0.17" text-anchor="middle">${area(r.poly).toFixed(1)} m²</text>`);
     }
   }
   // runs: the conduit routes (route drawing). In the wall: solid, along the wall; via the ceiling: a dashed arc
-  // between the boxes with a ▲ where the conduit goes up into the ceiling; junction boxes as dots.
+  // between the boxes with a dot and an arrow where the conduit goes up into the ceiling; junction boxes as dots.
   if (an && L.has('runs')) out.push(runsSvg(an, floor, ox, oy, { ...ctx, layers: L }));
   // control lines: which switch switches which light (as on Swedish installation drawings)
   if (L.has('points') && (L.has('links') || sel.size)) out.push(linksSvg(floor, L.has('links') ? null : sel, sel));
@@ -133,14 +178,16 @@ export function renderFloor(project, building, floor, ctx = {}) {
       out.push(pointSymbol({ ...p, h: p.h ?? 1.5 }, sym, { cls: `panel${sel.has(p.id) ? ' selected' : ''}${p.status ? ` st-${p.status}` : ''}`, attrs: `data-id="${p.id}"${STATUS_COLOUR[p.status] ? ` style="color:${STATUS_COLOUR[p.status]}"` : ''}`, label: p.kind === 'media' ? '' : esc(t(p.name ?? '')) }));
       if (p.status === 'remove') out.push(removeMark(p));
     }
+    const labelOf = (p) => { const c = an?.plan.byPoint.get(p.id); return c && L.has('labels') ? `${prefix.get(c) ?? ''}${c.numberLabel}` : ''; };
+    const noteOf = (p) => (L.has('heights') ? heightNote(p) : '');
+    const places = ctx.print ? labelPlaces(floor, labelOf, noteOf) : null; // on paper there is no zoom: labels keep clear of each other
     for (const p of floor.points) {
       const pt = POINT_TYPES[p.type];
       if (!pt) continue;
       const c = an?.plan.byPoint.get(p.id);
-      const label = c ? `${prefix.get(c) ?? ''}${c.numberLabel}` : '';
       const q = { ...p, applianceShort: SHORT[p.appliance] ?? '', phaseMark: c ? (c.poles === 3 ? '3~' : '1~') : undefined };
       out.push(pointSymbol(q, pt.sym, {
-        label: L.has('labels') ? esc(label) : '',
+        label: esc(labelOf(p)), note: noteOf(p), at: places?.get(p.id),
         cls: `${p.pinned ? 'pinned ' : ''}${p.origin?.startsWith('rule:') ? 'suggested ' : ''}${sel.has(p.id) ? 'selected' : ''} t-${p.type}${p.status ? ` st-${p.status}` : ''}`,
         attrs: `data-id="${p.id}"${ctx.progress ? ` style="color:${PROGRESS[p.progress ?? 'none'].colour}"` : STATUS_COLOUR[p.status] ? ` style="color:${STATUS_COLOUR[p.status]}"` : c ? ` style="color:${runColour(c.number)}"` : ''}`,
       }));
@@ -181,6 +228,10 @@ function crossSvg(sg, floor, P, ds, cls) {
   const [x, y] = P(sg.riser).split(' ');
   return s + `<g class="riser"><circle cx="${x}" cy="${y}" r="0.11"/><text x="${x}" y="${y}" font-size="0.14" text-anchor="middle" dominant-baseline="central">⇅</text></g>`;
 }
+
+// marks of the wiring, based on IEC 60617: wiring going upwards (a dot with an arrow to the top of the sheet), junction box
+const upMark = (x, y) => `<path class="up" d="M ${f3(x - 0.035)} ${f3(y)} a 0.035 0.035 0 1 0 0.07 0 a 0.035 0.035 0 1 0 -0.07 0 Z M ${f3(x - 0.008)} ${f3(y - 0.008)} L ${f3(x + 0.09)} ${f3(y - 0.106)} L ${f3(x + 0.106)} ${f3(y - 0.09)} L ${f3(x + 0.008)} ${f3(y + 0.008)} Z M ${f3(x + 0.15)} ${f3(y - 0.15)} L ${f3(x + 0.062)} ${f3(y - 0.112)} L ${f3(x + 0.112)} ${f3(y - 0.062)} Z"/>`;
+const jboxMark = (x, y) => `<circle class="jbox" cx="${f3(x)}" cy="${f3(y)}" r="0.09"/><circle class="jdot" cx="${f3(x)}" cy="${f3(y)}" r="0.035"/>`;
 
 export function runsSvg(an, floor, ox, oy, ctx = {}) {
   const out = [`<g class="runs${ctx.focus ? ' focus' : ''}">`];
@@ -256,9 +307,9 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
       if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
       if (ctx.focus === c.key) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.14" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m · ${esc(sg.cable)}</text>`;
     }
-    // ▲: the conduit goes up from the box into the ceiling (installation layer or attic)
-    for (const u of ups.values()) g += `<path class="up" d="M ${f3(u.x - 0.08)} ${f3(u.y + 0.05)} L ${f3(u.x + 0.08)} ${f3(u.y + 0.05)} L ${f3(u.x)} ${f3(u.y - 0.1)} Z"/>`;
-    for (const j of (r.junctions ?? []).filter((x) => x.floorId === floor.id)) g += `<circle class="jbox" cx="${f3(j.x - ox)}" cy="${f3(j.y - oy)}" r="0.09"/>`;
+    // ↗ with a dot: the conduit goes up from the box into the ceiling (installation layer or attic)
+    for (const u of ups.values()) g += upMark(u.x, u.y);
+    for (const j of (r.junctions ?? []).filter((x) => x.floorId === floor.id)) g += jboxMark(j.x - ox, j.y - oy);
     out.push(`<g class="run-group${on ? ' on' : ''}" data-circuit="${esc(c.key)}" stroke="${col}" fill="${col}" color="${col}">${g}</g>`);
   }
   if (ctx.layers?.has?.('data') && !ctx.focus) {
@@ -316,7 +367,9 @@ export const DRAWING_CSS = `
 .run.sw.two_way{stroke-width:0.03;stroke-dasharray:0.02 0.04}
 .run.data{stroke:#5f6368;stroke-dasharray:0.04 0.06;stroke-width:0.02}
 .runs .up{stroke:none}
-.runs .jbox{stroke:none}
+.runs .jbox{fill:#fff;stroke-width:0.02}
+.runs .jdot{stroke:none}
+.sym .note{font-weight:400}
 .runs .runlen{stroke:none;fill:#202124;paint-order:stroke;font-weight:600}
 .runs.focus .run-group:not(.on){opacity:0.12}
 .runs.focus .run-group.on .run{stroke-width:0.05}
@@ -343,7 +396,7 @@ export function removeMark(p, r = 0.16) {
 }
 
 /** Legend as SVG rows (width ~ 5 m in drawing units). */
-export function legendSvg(t = ident, x = 0, y = 0, used = null) {
+export function legendSvg(t = ident, x = 0, y = 0, used = null, { heights = false } = {}) {
   const rows = LEGEND.filter(([k]) => !used || used.has(k));
   return rows.map(([k, label, props], i) => {
     const yy = y + i * 0.55;
@@ -351,7 +404,7 @@ export function legendSvg(t = ident, x = 0, y = 0, used = null) {
       const sym = pointSymbol({ x: 0.3, y: -0.2, h: 1, angle: 90, sockets: 2 }, 'outlet');
       return `<g transform="translate(${x} ${yy})"><g class="${k === 'status_existing' ? 'st-existing' : 'st-remove'}" style="color:${k === 'status_existing' ? '#8a8a8a' : '#c00'}">${sym}</g>${k === 'status_remove' ? removeMark({ x: 0.3, y: -0.05 }) : ''}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}</text></g>`;
     }
-    return `<g transform="translate(${x} ${yy})">${pointSymbol({ x: 0.3, y: -0.2, h: k.startsWith('panel') || ['ceiling', 'ap', 'smoke'].includes(k) ? (['ceiling', 'ap', 'smoke'].includes(k) ? null : 1) : 1, angle: 90, ...props }, k)}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}</text></g>`;
+    return `<g transform="translate(${x} ${yy})">${pointSymbol(['ceiling', 'ap', 'smoke'].includes(k) ? { x: 0.3, y: 0 } : { x: 0.3, y: -0.2, h: 1, angle: 90, ...props }, k)}<text x="0.9" y="0" font-size="0.22" dominant-baseline="central">${esc(t(label))}${heights && USUAL.has(k) ? ` · ${mmText(USUAL.get(k))}` : ''}</text></g>`;
   }).join('');
 }
 
@@ -360,8 +413,8 @@ export function routeLegend(t = ident, x = 0, y = 0) {
   const rows = [
     ['<path class="run inwall" d="M 0 0 L 0.6 0" stroke="#0072b2"/>', 'In the wall at box height'],
     ['<path class="run ceil" d="M 0 0 Q 0.3 -0.15 0.6 0" stroke="#0072b2"/>', 'Via the ceiling (installation layer or attic)'],
-    ['<path class="up" d="M 0.22 0.05 L 0.38 0.05 L 0.3 -0.1 Z" fill="#0072b2"/>', 'Up from the box into the ceiling'],
-    ['<circle class="jbox" cx="0.3" cy="0" r="0.09" fill="#0072b2"/>', 'Junction box (kopplingsdosa)'],
+    [`<g fill="#0072b2">${upMark(0.24, 0.05)}</g>`, 'Up from the box into the ceiling'],
+    [`<g fill="#0072b2" stroke="#0072b2">${jboxMark(0.3, 0)}</g>`, 'Junction box (kopplingsdosa)'],
     ['<path class="run ceil storey" d="M 0 0 L 0.6 0" stroke="#0072b2"/>', 'To another floor'],
     ['<path class="run sw switch" d="M 0 0 Q 0.3 0.15 0.6 0" stroke="#0072b2"/>', 'Switch wiring: light → switch (3G1.5)'],
     ['<path class="run sw two_way" d="M 0 0 Q 0.3 0.15 0.6 0" stroke="#0072b2"/>', 'Two-way switch travellers (5G1.5)'],
@@ -392,56 +445,61 @@ export function usedSymbols(floors) {
 export function detailLines(project, t = ident) {
   const d = project.details ?? {};
   const line = (label, ...parts) => { const s = parts.filter(Boolean).join(' · '); return s ? [`${t(label)}: ${s}`] : []; };
-  return [...line('Address', d.address, d.property), ...line('Installer', d.company, d.person, d.registration)];
+  return [...line('Address', d.address, d.property), ...line('Client', d.client), ...line('Drawn by', d.designer), ...line('Installer', d.company, d.person, d.registration)];
+}
+
+/** A title with the Swedish term behind it, once: in Swedish they are the same word. */
+export const withTerm = (title, term) => (title.toLowerCase() === term.toLowerCase() ? title : `${title} (${term})`);
+
+/** Room (m) that points, labels and door leaves outside the façade take on each side: the dimension lines stay clear of it. */
+function sideRoom(floor, box) {
+  const off = { top: 0.3, bottom: 0.3, left: 0.3, right: 0.3 };
+  const reach = (x, y, r) => {
+    off.left = Math.max(off.left, box.x0 - x + r); off.right = Math.max(off.right, x - box.x1 + r);
+    off.top = Math.max(off.top, box.y0 - y + r); off.bottom = Math.max(off.bottom, y - box.y1 + r);
+  };
+  for (const p of [...floor.points, ...floor.panels]) {
+    const a = ((p.angle ?? 0) * Math.PI) / 180, wall = p.h != null || p.kind;
+    reach(p.x + (wall ? Math.cos(a) * LABEL_AT : 0), p.y + (wall ? Math.sin(a) * LABEL_AT : 0), 0.3);
+  }
+  return off;
 }
 
 /**
- * A printable sheet (A3 landscape) for one floor: drawing scaled to fit, legend, title block, disclaimer.
- * Returns a complete <svg> document string.
+ * An A3 sheet of one floor: the drawing at a true scale with dimensions, legend and title block (sheet.js). ctx: { analysis, t,
+ * date, id, n, of, layers, sheet: 'trace' for the conduit routes, focus: one circuit's key }. Returns an <svg> string.
  */
 export function renderSheet(project, building, floor, ctx = {}) {
   const t = ctx.t ?? ident;
-  const PW = 420, PH = 297; // mm
-  const details = detailLines(project, t).map((s) => (s.length > 70 ? `${s.slice(0, 69)}…` : s));
-  const M = 10, legendW = 80, titleH = 38 + 5 * details.length;
-  const areaW = PW - 2 * M - legendW - 5, areaH = PH - 2 * M - 5;
-  const b = floorBounds(floor, 0.8, { background: false });
-  const scales = [20, 25, 50, 75, 100, 150, 200, 250];
-  const mmPerM = 1000;
-  const scale = scales.find((s) => (b.w * mmPerM) / s <= areaW && (b.h * mmPerM) / s <= areaH) ?? 250;
-  const k = mmPerM / scale; // mm per metre on paper
   const trace = ctx.sheet === 'trace' || !!ctx.focus;
-  const layers = new Set(ctx.layers ?? (trace ? ['rooms', 'points', 'labels', 'runs'] : ['rooms', 'fixtures', 'points', 'labels', 'links']));
+  const layers = new Set(ctx.layers ?? (trace ? ['rooms', 'points', 'labels', 'runs'] : ['rooms', 'fixtures', 'points', 'labels', 'links', 'heights', 'dims']));
   layers.delete('background');
+  const box = layers.has('dims') ? outerBox(floor) : null, off = box && sideRoom(floor, box);
+  const plain = floorBounds(floor, 0.4, { background: false });
+  // the bounds at a scale: the dimension lines take the same room on paper at every scale
+  const bounds = (k) => {
+    if (!box) return plain;
+    const end = 10 / k, x = Math.min(plain.x, box.x0 - off.left - end), y = Math.min(plain.y, box.y0 - off.top - end);
+    return { x, y, w: Math.max(plain.x + plain.w, box.x1 + off.right + end) - x, h: Math.max(plain.y + plain.h, box.y1 + off.bottom + end) - y };
+  };
+  const fits = (s) => { const b = bounds(1000 / s); return (b.w * 1000) / s <= AREA.w && (b.h * 1000) / s <= AREA.h; };
+  const scale = PLAN_SCALES.find(fits) ?? PLAN_SCALES.at(-1);
+  const k = 1000 / scale, b = bounds(k); // k: mm per metre on paper
   const g = renderFloor(project, building, floor, { ...ctx, layers, selected: new Set(), print: true });
   const fc = ctx.focus ? ctx.analysis?.plan.boards.flatMap((x) => x.circuits).find((c) => c.key === ctx.focus) : null;
-  const kindLine = fc ? `${t('Group')} ${fc.numberLabel}: ${t(fc.label)} · ${fc.cable} · ${fc.length ?? ''} m` : trace ? `${t('Conduit routes')} (${t('route drawing')})` : `${t('Installation drawing')} (${t('installationsritning')})`;
-  const used = usedSymbols([floor]);
-  const lx = PW - M - legendW;
-  const date = ctx.date ?? new Date().toISOString().slice(0, 10);
-  const title = `${esc(project.name)} · ${esc(building.name)} · ${esc(floor.name)}`;
-  const legendRows = LEGEND.filter(([key]) => used.has(key));
-  const legendScale = Math.min(10, (PH - 2 * M - titleH - 20) / Math.max(1, legendRows.length * 0.55 + (trace ? 3.9 : 0.6)));
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}">
-<style>${DRAWING_CSS}
-.frame{fill:none;stroke:#000;stroke-width:0.5}.tb text{font-size:2.9px}.tb .big{font-size:4.2px;font-weight:700}.tb .small{font-size:2.2px;fill:#444}</style>
-<rect class="frame" x="${M}" y="${M}" width="${PW - 2 * M}" height="${PH - 2 * M}"/>
-<g transform="translate(${M + 2} ${M + 2}) scale(${k}) translate(${f3(-b.x)} ${f3(-b.y)})">${g}</g>
-<line x1="${lx - 2}" y1="${M}" x2="${lx - 2}" y2="${PH - M}" stroke="#000" stroke-width="0.3"/>
-<text x="${lx + 2}" y="${M + 7}" font-size="4.2" font-weight="700">${esc(t('Legend'))}</text>
-<g transform="translate(${lx + 2} ${M + 14}) scale(${f3(legendScale)})">${legendSvg(t, 0, 0, used)}${trace ? routeLegend(t, 0, legendRows.length * 0.55 + 0.3) : layers.has('links') ? linkLegend(t, 0, legendRows.length * 0.55 + 0.3) : ''}</g>
-<g class="tb" transform="translate(${lx - 2} ${PH - M - titleH})">
-<rect x="0" y="0" width="${legendW + 2}" height="${titleH}" fill="#fff" stroke="#000" stroke-width="0.4"/>
-<text x="3" y="7" class="big" ${title.length > 34 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${title}</text>
-<text x="3" y="13" ${kindLine.length > 44 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(kindLine)} · 1:${scale} (A3)</text>
-<text x="3" y="18">${esc(t('Date'))}: ${date} · ${esc(t('Revision'))} ${esc(project.revisions?.at(-1)?.rev ?? '–')}</text>
-<text x="3" y="23">${esc(t(trace ? 'Routes are a proposal; the electrician decides.' : 'Numbers at the points: group numbers.'))}</text>
-${details.map((s, i) => `<text x="3" y="${28 + 5 * i}" ${s.length > 54 ? `textLength="${legendW - 4}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(s)}</text>`).join('')}
-<text x="3" y="${titleH - 9}" class="small">${esc(t({ construction: 'For construction: checked by the installer.', asbuilt: 'As built (relationsritning).' }[project.drawingStatus] ?? 'Planning basis, not a drawing for execution.'))}</text>
-<text x="3" y="${titleH - 5.5}" class="small">${esc(t('The registered electrical installer decides.'))}</text>
-</g>
-<g transform="translate(${M + 4} ${PH - M - 6})"><rect x="0" y="0" width="${k}" height="1.5" fill="#000"/><rect x="${k}" y="0" width="${k}" height="1.5" fill="#fff" stroke="#000" stroke-width="0.2"/><text x="0" y="-1" font-size="2.6">0</text><text x="${2 * k}" y="-1" font-size="2.6" text-anchor="middle">2 m</text></g>
-</svg>`;
+  const title = fc ? `${t('Group')} ${fc.numberLabel}: ${t(fc.label)} · ${fc.cable} · ${fc.length ?? ''} m` : trace ? withTerm(t('Conduit routes'), t('route drawing')) : withTerm(t('Installation drawing'), t('installationsritning'));
+  const used = usedSymbols([floor]), rows = LEGEND.filter(([key]) => used.has(key));
+  const under = rows.length * 0.55 + 0.3, heights = layers.has('heights');
+  const tall = under + (trace ? 3.6 : heights ? 1.2 : 0.4), wide = 0.95 + Math.max(10, ...rows.map(([, l]) => t(l).length + (heights ? 9 : 0))) * 0.125;
+  const ls = Math.min(11, LEGEND_BOX.h / tall, LEGEND_BOX.w / wide);
+  const legend = `<g transform="translate(${LEGEND_BOX.x} ${f3(LEGEND_BOX.y + 0.2 * ls)}) scale(${f3(ls)})">${legendSvg(t, 0, 0, used, { heights })}${trace ? routeLegend(t, 0, under) : layers.has('links') ? linkLegend(t, 0, under) : ''}`
+    + (heights ? [t('h: box centre above the finished floor, mm; noted where it differs.'), t('Dimensions in mm, from the plan: check them on site.')].map((x, i) => `<text x="0" y="${f3(under + 0.5 + i * 0.32)}" font-size="0.2"${x.length * 0.11 * ls > LEGEND_BOX.w ? ` textLength="${f3(LEGEND_BOX.w / ls)}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(x)}</text>`).join('') : '') + '</g>';
+  const x = AREA.x + Math.max(0, (AREA.w - b.w * k) / 2), y = AREA.y + Math.max(0, (AREA.h - b.h * k) / 2);
+  return sheetSVG(project, {
+    id: ctx.id, n: ctx.n, of: ctx.of, title, place: `${t(building.name)} · ${t(floor.name)}`, scale, date: ctx.date ?? new Date().toISOString().slice(0, 10),
+    note: t(trace ? 'Routes are a proposal; the electrician decides.' : 'Numbers at the points: group numbers.'), north: true, css: DRAWING_CSS, legend,
+    body: `<g transform="translate(${f3(x)} ${f3(y)}) scale(${f3(k)}) translate(${f3(-b.x)} ${f3(-b.y)})">${g}${box ? dimensionsSvg(floor, k, off) : ''}</g>`,
+  }, t);
 }
 
 export { SYMBOLS, APPLIANCES };

@@ -23,13 +23,14 @@ test('address and installer: from the settings to the protocol and the title blo
   await page.getByRole('button', { name: 'Save' }).last().click();
   const report = await openReport(page);
   await expect(report.locator('.protocol')).toContainText('El & Son AB · Kim Berg · SE-77');
-  await expect(report.locator('.sheet svg').first()).toContainText('Address: Storgatan 1, 123 45 Lund · Lunden 4:12');
+  await expect(report.locator('.sheet svg').first()).toContainText(/Storgatan 1, 123 45 Lund\s*Property\s*Lunden 4:12/);
   await shot(report.locator('.sheet svg').first(), 'sheet', info);
   await page.getByRole('button', { name: 'Copy link' }).click();
   await expect(page.getByRole('status')).toContainText('without the background image, the address and the names');
   const other = await context.newPage();
   await other.goto(await page.evaluate(() => navigator.clipboard.readText()));
-  await other.waitForFunction(() => window.__app?.store.project);
+  // the own plan is shown first; the message comes once the one from the link is loaded
+  await expect(other.getByRole('status')).toContainText('Plan loaded from the link');
   expect((await project(other)).details).toBeUndefined();
   // the field is empty again after it was cleared
   await page.getByRole('button', { name: 'Settings' }).click();

@@ -7,7 +7,8 @@
 //                removed[] (deleted suggestions, see removed.js) }
 //   overrides  per circuit key: protection/cable chosen by the user
 //   measurements { by, date, instrument, list[] }: the test protocol, see analysis/measure.js
-//   details    { address, property, company, person, registration }: free text, left out of share links
+//   details    { address, property, client, designer, company, person, registration }: free text, left out of share links
+//   north      direction of north on the plan, degrees clockwise from up; absent = not known, no arrow on the drawings
 //
 // Every object made by the suggestion engine has origin 'rule:<id>'. A user edit sets pinned: true;
 // a new suggestion run only replaces objects that are not pinned.

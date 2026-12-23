@@ -13,6 +13,7 @@ import { analyse } from '../app/js/analysis/index.js';
 import { setMeasured } from '../app/js/analysis/measure.js';
 import { renderFloor } from '../app/js/output/drawing.js';
 import { reportHTML } from '../app/js/output/report.js';
+import { drawingSet, printableSet } from '../app/js/output/sheets.js';
 import { elevationsSvg } from '../app/js/output/elevation.js';
 
 const rules = loadData();
@@ -21,7 +22,7 @@ const house = (seed = 3) => { const p = generateHouse({ seed, floors: 2, bedroom
 
 function outputs(p) {
   const a = analyse(p, rules);
-  const html = [reportHTML(p, a, rules)];
+  const html = [reportHTML(p, a, rules), printableSet(drawingSet(p, a, rules), p.name)];
   for (const b of p.buildings) for (const f of b.floors) {
     html.push(renderFloor(p, b, f, { analysis: a, layers: new Set(['background', 'rooms', 'fixtures', 'points', 'runs', 'data', 'links', 'labels']) }));
     for (const r of f.rooms) html.push(elevationsSvg(p, f, r, rules, {}));
@@ -51,12 +52,13 @@ test('a project written by the app passes unchanged', () => {
 test('markup in any value of a project never reaches the drawing or the report as markup', () => {
   const payload = '"><img src=x onerror=alert(1)>';
   const base = house();
-  base.details = { address: 'Storgatan 1', property: 'Lunden 4:12', company: 'El AB', person: 'Kim', registration: '77' };
+  base.details = { address: 'Storgatan 1', property: 'Lunden 4:12', client: 'Lo', designer: 'Kim', company: 'El AB', person: 'Kim', registration: '77' };
   setMeasured(base, analyse(base, rules).tests.rows.find((r) => r.of === 'group'), 'zs', 0.8, 'C 1');
   base.measurements.list.push({ of: 'group', key: 'gone', sig: 'x', name: 'Old group', riso: 5, date: '2026-01-01' });
   Object.assign(base.measurements, { by: 'Kim', date: '2026-01-01', instrument: 'Meter' });
   Object.assign(base.measurements.list[0], { by: 'Lo', instrument: 'Other' });
   base.revisions = [{ rev: 'A', date: '2026-01-01', note: 'first' }];
+  base.north = 30;
   base.buildings[0].floors[0].background = { src: 'data:image/png;base64,AAAA', x: 0, y: 0, scale: 50, w: 100, h: 100, opacity: 0.3 };
   const all = [...places(base)].length;
   assert.ok(all > 1000);

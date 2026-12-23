@@ -7,6 +7,7 @@ import { bomHTML, labourHTML } from './bomview.js';
 import { CONSTRUCTION, WIRING } from '../core/model.js';
 import { protocolHTML, notificationHTML, revisionsHTML, tradesHTML } from './documents.js';
 import { elevationsSvg, elevationRooms } from './elevation.js';
+import { drawingSet } from './sheets.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ident = (s) => s;
@@ -25,7 +26,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #d
 th{background:#f1f3f4}td.num{text-align:right;white-space:nowrap}tr.group th{background:#e8f0fe}
 .verify{color:#b06000;font-size:11px}.na{color:#bbb}.note{color:#5f6368}
 .msg.error{color:#c5221f}.msg.warn{color:#b06000}.msg.info{color:#1a73e8}
-.sheet svg{width:100%;height:auto;border:1px solid #dadce0;page-break-inside:avoid}
+.sheet>svg{width:100%;height:auto;border:1px solid #dadce0;page-break-inside:avoid}
 .doorlabel{display:inline-block;vertical-align:top;margin:0 24px 8px 0}.doorlabel ol{padding-left:0;list-style:none;margin:0}
 .settings td:first-child{width:35%}
 @media print{body{padding:0}h2{page-break-before:auto}.sheet{page-break-after:always}.noprint{display:none}}
@@ -40,7 +41,7 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   parts.push(`<h1>${esc(t(project.name))}</h1><div>${esc(t('Electrical installation plan'))} · ${d}</div>${detailLines(project, t).map((x) => `<div>${esc(x)}</div>`).join('')}${revisionsHTML(project, t)}`);
   parts.push(`<div class="disclaimer">${esc(t('Planning basis. Fixed electrical installation work in Sweden must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). This plan was checked against the rules listed below; it does not claim compliance. The electrician decides.'))}</div>`);
   // settings
-  const set = [
+  const facts = [
     [t('Construction'), t(CONSTRUCTION[s.construction]?.label ?? s.construction)],
     [t('Wiring method'), t(WIRING[s.wiring] ?? s.wiring)],
     [t('Supply'), `${s.phases === 1 ? '1' : '3'}~, ${t('main fuse')} ${s.mainFuse} A, ${s.earthing}`],
@@ -48,22 +49,22 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
     [t('Window outlets'), t({ switch: 'Switch at the entrance', timer: 'Timer in the consumer unit', smart: 'Smart relay', none: 'Not switched' }[s.windowControl] ?? s.windowControl)],
     [t('Load estimate'), analysis.load ? `${analysis.load.worst} A ${t('on the busiest phase')} (${['L1', 'L2', 'L3'].map((k) => `${k} ${analysis.load.amps[k]} A`).join(', ')})` : '—'],
   ];
-  parts.push(`<table class="settings">${set.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`);
+  parts.push(`<table class="settings">${facts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`);
   // checks
   const order = { error: 0, warn: 1, info: 2 };
   const msgs = analysis.checks.slice().sort((a, b) => order[a.level] - order[b.level]);
   parts.push(`<h2>${esc(t('Checks'))}</h2><ul>${msgs.map((m) => `<li class="msg ${m.level}"><b>${esc(t(m.level))}</b>: ${esc(messageText(m, t))}${m.source ? ` <span class="note">(${esc(m.source)})</span>` : ''}</li>`).join('')}</ul>`);
   // drawings
   parts.push(`<h2>${esc(t('Installation drawings'))}</h2>`);
-  for (const b of project.buildings) for (const f of b.floors) {
-    if (!f.rooms.length && !f.points.length) continue;
-    parts.push(`<div class="sheet">${renderSheet(project, b, f, { analysis, t, date: d })}</div>`);
-  }
+  const set = drawingSet(project, analysis, rules, { t, date: d });
+  const sheets = (kind) => set.filter((x) => x.kind === kind).forEach((x) => parts.push(`<div class="sheet">${x.svg}</div>`));
+  parts.push(`<p class="note">${esc(t('Reduced to fit this report: the stated scale holds for the A3 drawings (button Drawings). Measure here with the scale bar.'))}</p>`);
+  sheets('plan');
   // conduit routes: one route sheet per floor, the pull list, then one sheet per group
   parts.push(`<h2>${esc(t('Conduit routes'))} (${esc(t('route drawing'))})</h2><p class="note">${esc(t('Routes are a proposal; the electrician decides.'))}</p>`);
   const floorsWith = [];
   for (const b of project.buildings) for (const f of b.floors) if (f.rooms.length || f.points.length) floorsWith.push([b, f]);
-  for (const [b, f] of floorsWith) parts.push(`<div class="sheet">${renderSheet(project, b, f, { analysis, t, date: d, sheet: 'trace' })}</div>`);
+  sheets('routes');
   // wall elevations of the wet rooms and the kitchen
   const elev = floorsWith.flatMap(([b, f]) => elevationRooms(f).map((r) => [b, f, r]));
   if (elev.length) {

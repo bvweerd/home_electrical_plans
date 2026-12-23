@@ -179,6 +179,7 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
         [`${t('Installation method of the cables')}: ${s.installMethod && s.installMethod !== 'auto' ? s.installMethod : `${t('automatic')} (${auto})`}`, s.bundled ? `${t('Groups bunched together near the panel')}: ${s.bundled}` : '']))
       + step(t('5. Drawings and shopping list'),
         field('Status', sel('drawingStatus', STATUS, project.drawingStatus ?? 'planning'))
+        + field('North on the plan (°)', `<input name="north" type="number" min="-360" max="360" step="any" placeholder="${esc(t('not known'))}" value="${esc(project.north ?? '')}">`, t('Degrees clockwise from the top of the plan: 0 = up, 90 = right. Empty: no north arrow.'))
         + `<div class="field"><label>${esc(t('New revision'))} ${esc(nextRevision(project))}</label><input name="revisionNote" placeholder="${esc(t('what changed (empty: no new revision)'))}"></div>`
         + ((project.revisions ?? []).length ? `<p class="muted">${project.revisions.map((r) => `${esc(r.rev)} ${esc(r.date)}: ${esc(r.note)}`).join('<br>')}</p>` : '')
         + `<div class="field" role="group" aria-label="${esc(t('Stores in the shopping list'))}"><span class="fieldname">${esc(t('Stores in the shopping list'))}</span><span>${stores.map(([k, v]) => `<label class="tick"><input type="checkbox" name="store_${k}"${s.stores.includes(k) ? ' checked' : ''}> ${esc(v.name)}</label>`).join('')}</span></div>`)
@@ -197,6 +198,7 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
       for (const k of ['smokeWired', 'data', 'accessPoints', 'ev', 'evLoadBalancing']) out[k] = fd.get(k) === 'on';
       out.stores = stores.map(([k]) => k).filter((k) => fd.get(`store_${k}`) === 'on');
       out.drawingStatus = fd.get('drawingStatus');
+      out.north = Number.isFinite(parseFloat(fd.get('north'))) ? parseFloat(fd.get('north')) : null;
       out.details = Object.fromEntries(Object.keys(DETAILS).map((k) => [k, String(fd.get(`details_${k}`) ?? '').trim()]).filter(([, v]) => v));
       out.revisionNote = String(fd.get('revisionNote') ?? '').trim();
       return out;

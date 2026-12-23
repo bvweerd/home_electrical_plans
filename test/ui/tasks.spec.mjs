@@ -158,6 +158,20 @@ test('a deleted suggestion stays away until it is asked for again', async ({ pag
   expect((await floor(page)).points).toHaveLength(n);
 });
 
+test('the drawings open as A3 sheets, numbered, with the north from the settings', async ({ page }) => {
+  await openExample(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.locator('dialog [name=north]').fill('45');
+  await page.locator('dialog').getByRole('button', { name: 'Save' }).click();
+  const [set] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Drawings', exact: true }).click()]);
+  await expect(set.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible();
+  const first = set.locator('.page svg.a3').first();
+  await expect(first).toContainText('E60-01');
+  await expect(first).toContainText('sheet 1/');
+  await expect(first.locator('.north')).toHaveAttribute('transform', /rotate\(45\)/);
+  await expect(first.locator('.dims')).toHaveCount(1);
+});
+
 test('the report opens in its own window with drawing, schedule and disclaimer', async ({ page }) => {
   await openExample(page);
   const [report] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Report / print' }).click()]);

@@ -1,5 +1,5 @@
-// Installation symbols in the style of IEC 60617 / SS-EN 60617 as used on Swedish installation drawings
-// (simplified). Each symbol is drawn in a local frame in metres: the wall is the line y = 0, the room is
+// Installation symbols based on IEC 60617 / SS-EN 60617, checked against public charts and a Swedish textbook (verify: the
+// paid standard itself was not read; docs/swedish-standards.md § 7 lists the sources and the symbols of the app's own). Each symbol is drawn in a local frame in metres: the wall is the line y = 0, the room is
 // towards +y; ceiling symbols are centred on (0, 0). All output is SVG markup (strings, no DOM).
 
 const S = 0.16;            // symbol radius in metres
@@ -7,40 +7,51 @@ const W = 0.022;           // stroke width in metres
 
 const line = (x1, y1, x2, y2, extra = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${extra}/>`;
 const circle = (cx, cy, r, extra = '') => `<circle cx="${cx}" cy="${cy}" r="${r}"${extra}/>`;
-const text = (x, y, s, size = 0.14, extra = '') => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" dominant-baseline="central" stroke="none" fill="currentColor"${extra}>${s}</text>`;
+// data-up: pointSymbol turns the text back, so it reads upright on every wall
+const text = (x, y, s, size = 0.14, extra = '') => `<text data-up="${x} ${y}" x="${x}" y="${y}" font-size="${size}" text-anchor="middle" dominant-baseline="central" stroke="none" fill="currentColor"${extra}>${s}</text>`;
 // a cup: half circle touching (0, d), open towards the room
 const cup = (d, r = S) => `<path d="M ${-r} ${d + r} A ${r} ${r} 0 0 1 ${r} ${d + r}"/>`;
 
-/** Outlet: a cup on a stem from the wall, closed by the earth line (Swedish wall outlets are earthed). */
-function outlet({ sockets = 2, extra = '' } = {}) {
-  const d = 0.06;
-  let s = line(0, 0, 0, d) + cup(d) + line(-S, d + S, S, d + S);
-  if (sockets > 1) s += text(0, d + S + 0.13, String(sockets), 0.13);
+/**
+ * Outlet: a cup on a stem from the wall, open towards the room; the bar across its top is the protective contact. More
+ * than one socket: a stroke through the stem with the number beside it. side: where the number stands (1 right, −1 left).
+ */
+function outlet({ sockets = 2, extra = '', side = 1 } = {}) {
+  const d = 0.13;
+  let s = line(0, 0, 0, d) + cup(d) + line(-S, d, S, d);
+  if (sockets > 1) s += line(-0.05 * side, 0.095, 0.05 * side, 0.035) + text(0.12 * side, 0.06, String(sockets), 0.12);
   return s + extra;
 }
 
+/** A switch arm from the edge of the circle at (0, y), with its hook; way −1: the opposite direction. */
+const arm = (y, way = 1) => { const q = (x, dy) => [+(x * way).toFixed(3), +(y + dy * way).toFixed(3)]; return line(...q(0.038, 0.046), ...q(0.15, 0.18)) + line(...q(0.15, 0.18), ...q(0.211, 0.129)); };
+/** Telecommunication outlet: a square-cornered cup on a stem, its use written below. */
+const telecom = (s) => line(0, 0, 0, 0.06) + '<path d="M -0.14 0.2 L -0.14 0.06 L 0.14 0.06 L 0.14 0.2"/>' + text(0, 0.29, s, 0.11);
+
 export const SYMBOLS = {
   outlet: (p) => outlet({ sockets: p.sockets ?? 2 }),
-  outlet_switched: (p) => outlet({ sockets: p.sockets ?? 2, extra: line(-0.2, 0.42, 0.2, 0.18) }),
-  outlet_ip44: (p) => outlet({ sockets: p.sockets ?? 2, extra: text(0, 0.62, 'IP44', 0.11) }),
-  outlet_appliance: (p) => outlet({ sockets: 1, extra: text(0, 0.6, p.applianceShort ?? '', 0.12) }),
-  fixed: (p) => `<rect x="-0.13" y="0.05" width="0.26" height="0.26"/>` + line(-0.13, 0.05, 0.13, 0.31) + line(0, 0, 0, 0.05) + text(0, 0.47, p.applianceShort ?? '', 0.12),
+  outlet_switched: (p) => outlet({ sockets: p.sockets ?? 2, side: -1, extra: line(0, 0.13, 0.13, 0.03) + line(0.13, 0.03, 0.18, 0.08) }),
+  outlet_ip44: (p) => outlet({ sockets: p.sockets ?? 2, extra: text(0, 0.36, 'IP44', 0.11) }),
+  outlet_appliance: (p) => outlet({ sockets: 1, extra: text(0, 0.36, p.applianceShort ?? '', 0.12) }),
+  fixed: (p) => `<rect x="-0.13" y="0.05" width="0.26" height="0.26"/>` + line(-0.13, 0.05, 0.13, 0.31) + line(0, 0, 0, 0.05) + text(0, 0.4, p.applianceShort ?? '', 0.12),
   hob: (p) => `<rect x="-0.16" y="0.05" width="0.32" height="0.26"/>` + text(0, 0.18, p.phaseMark ?? '3~', 0.13) + line(0, 0, 0, 0.05),
   // safety switch (säkerhetsbrytare) of an outdoor unit: a box with a switch blade, the unit's code below
-  isolator: (p) => `<rect x="-0.17" y="0.04" width="0.34" height="0.3" fill="white"/>` + line(-0.1, 0.27, 0.1, 0.1) + circle(-0.1, 0.27, 0.025, ' fill="currentColor"') + line(0, 0, 0, 0.04) + text(0, 0.48, p.applianceShort ?? 'VP', 0.11),
-  cee: () => outlet({ sockets: 1, extra: text(0, 0.62, '16A 3~', 0.1) }),
+  isolator: (p) => `<rect x="-0.17" y="0.04" width="0.34" height="0.3" fill="white"/>` + line(-0.1, 0.27, 0.1, 0.1) + circle(-0.1, 0.27, 0.025, ' fill="currentColor"') + line(0, 0, 0, 0.04) + text(0, 0.42, p.applianceShort ?? 'VP', 0.11),
+  cee: () => outlet({ sockets: 1, extra: text(0, 0.36, '16A 3~', 0.1) }),
   ev: () => `<rect x="-0.2" y="0.03" width="0.4" height="0.3" fill="white"/>` + text(0, 0.18, 'EV', 0.14),
-  ceiling: () => circle(0, 0, S) + line(-S * 0.7, -S * 0.7, S * 0.7, S * 0.7) + line(-S * 0.7, S * 0.7, S * 0.7, -S * 0.7),
-  wall_light: () => line(0, 0, 0, 0.08) + circle(0, 0.08 + S * 0.85, S * 0.85) + line(-S * 0.6, 0.08 + S * 0.25, S * 0.6, 0.08 + S * 1.45) + line(-S * 0.6, 0.08 + S * 1.45, S * 0.6, 0.08 + S * 0.25),
-  switch: () => circle(0, 0.12, 0.07, ' fill="currentColor"') + line(0, 0.12, 0.17, 0.32) + line(0.17, 0.32, 0.25, 0.27),
-  switch2: () => circle(0, 0.12, 0.07, ' fill="currentColor"') + line(0, 0.12, 0.17, 0.32) + line(0.17, 0.32, 0.25, 0.27) + line(0, 0.12, -0.17, -0.08 + 0.24) + line(-0.17, 0.16, -0.25, 0.11),
-  dimmer: () => circle(0, 0.12, 0.07, ' fill="currentColor"') + line(0, 0.12, 0.17, 0.32) + line(0.17, 0.32, 0.25, 0.27) + `<path d="M -0.2 0.36 L 0.06 0.36 L -0.07 0.28 Z" fill="currentColor"/>`,
-  data: (p) => `<path d="M -0.15 0.04 L 0.15 0.04 L 0 0.3 Z"/>` + text(0, 0.45, p.ports ? `${p.ports}×` : 'D', 0.11),
-  tv: () => `<path d="M -0.15 0.04 L 0.15 0.04 L 0 0.3 Z"/>` + text(0, 0.45, 'TV', 0.11),
+  // lighting outlets: a cross; the lamp itself (a cross in a circle) is not part of the installation
+  ceiling: () => line(-S * 0.7, -S * 0.7, S * 0.7, S * 0.7) + line(-S * 0.7, S * 0.7, S * 0.7, -S * 0.7),
+  wall_light: () => line(-0.13, 0.01, 0.13, 0.01) + line(-0.11, 0.01, 0.11, 0.23) + line(-0.11, 0.23, 0.11, 0.01),
+  switch: () => circle(0, 0.12, 0.06) + arm(0.12),
+  // two-way: two arms in opposite directions (two arms on the same side would be a two-circuit switch)
+  switch2: () => circle(0, 0.2, 0.06) + arm(0.2) + arm(0.2, -1),
+  dimmer: () => circle(0, 0.12, 0.06) + line(0.038, 0.166, 0.15, 0.3) + '<path d="M 0 0.32 L 0.17 0.34 L 0.17 0.24 Z"/>',
+  data: (p) => telecom(p.ports ? `${p.ports}×RJ` : 'RJ'),
+  tv: () => telecom('TV'),
   ap: () => circle(0, 0, S) + text(0, 0, 'AP', 0.12),
-  doorbell: () => circle(0, 0.16, 0.1) + circle(0, 0.16, 0.03, ' fill="currentColor"') + line(0, 0, 0, 0.06),
+  doorbell: () => circle(0, 0.16, 0.1) + circle(0, 0.16, 0.05) + line(0, 0, 0, 0.06),
   alarm: () => `<rect x="-0.13" y="0.04" width="0.26" height="0.22"/>` + text(0, 0.15, 'L', 0.12),
-  fibre: () => `<path d="M -0.15 0.04 L 0.15 0.04 L 0 0.3 Z"/>` + text(0, 0.45, 'FIB', 0.1),
+  fibre: () => telecom('FIB'),
   smoke: () => circle(0, 0, S) + circle(0, 0, 0.04, ' fill="currentColor"') + text(0, S + 0.12, 'B', 0.11),
   meter: () => `<rect x="-0.25" y="-0.06" width="0.5" height="0.28" fill="white"/>` + text(0, 0.08, 'kWh', 0.12),
   panel_main: () => `<rect x="-0.35" y="0" width="0.7" height="0.22" fill="white"/><path d="M -0.35 0 L 0.35 0 L 0.35 0.22 Z" fill="currentColor"/>`,
@@ -48,16 +59,22 @@ export const SYMBOLS = {
   panel_media: () => `<rect x="-0.3" y="0" width="0.6" height="0.2" fill="white"/>` + text(0, 0.1, 'IT', 0.12),
 };
 
+/** Distance of the group number from the wall, in metres. */
+export const LABEL_AT = 0.65;
+
 /** SVG for one point (or panel) at its position and angle. */
-export function pointSymbol(p, symKey, { label = '', cls = '', attrs = '' } = {}) {
+export function pointSymbol(p, symKey, { label = '', note = '', cls = '', attrs = '', at = null } = {}) {
   const fn = SYMBOLS[symKey] ?? SYMBOLS.outlet;
   const wall = p.h != null || symKey.startsWith('panel');
   // the symbol frame: y towards the room (angle = direction into the room, in degrees, y down)
   const rot = wall ? (p.angle ?? 0) - 90 : 0;
+  const lx = at ? at.x : p.x + (wall ? Math.cos(((p.angle ?? 0) * Math.PI) / 180) * LABEL_AT : 0.28), ly = at ? at.y : p.y + (wall ? Math.sin(((p.angle ?? 0) * Math.PI) / 180) * LABEL_AT : -0.24);
+  // the note (a height that differs from the legend) under the group number
+  const under = note ? `<text class="lab note" x="${lx.toFixed(3)}" y="${(ly + 0.15).toFixed(3)}" font-size="0.12" text-anchor="middle" dominant-baseline="central" stroke="none">${note}</text>` : '';
   const lab = label
-    ? `<text class="lab" x="${(p.x + (wall ? Math.cos(((p.angle ?? 0) * Math.PI) / 180) * 0.75 : 0.28)).toFixed(3)}" y="${(p.y + (wall ? Math.sin(((p.angle ?? 0) * Math.PI) / 180) * 0.75 : -0.24)).toFixed(3)}" font-size="0.15" text-anchor="middle" dominant-baseline="central" stroke="none">${label}</text>`
+    ? `<text class="lab" x="${lx.toFixed(3)}" y="${ly.toFixed(3)}" font-size="0.15" text-anchor="middle" dominant-baseline="central" stroke="none">${label}</text>`
     : '';
-  return `<g class="sym ${cls}" ${attrs}><g transform="translate(${p.x.toFixed(3)} ${p.y.toFixed(3)}) rotate(${rot})" fill="none" stroke="currentColor" stroke-width="${W}">${fn(p)}</g>${lab}</g>`;
+  return `<g class="sym ${cls}" ${attrs}><g transform="translate(${p.x.toFixed(3)} ${p.y.toFixed(3)}) rotate(${rot})" fill="none" stroke="currentColor" stroke-width="${W}">${fn(p).replace(/data-up="(\S+) (\S+)"/g, rot ? `transform="rotate(${-rot} $1 $2)"` : '')}</g>${lab}${under}</g>`;
 }
 
 /** Legend entries: [symbol key, label, sample point props]. */

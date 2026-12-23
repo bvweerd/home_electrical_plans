@@ -6,7 +6,9 @@ outlets, switches, ceiling points, window outlets (*fönsteruttag*), the consume
 (*VP-rör* or *förtrådat rör*), Ethernet, outbuildings, EV chargers and sub-panels. You can change every suggestion.
 From the result it produces:
 
-- an installation drawing with standard symbols (IEC/SS-EN 60617),
+- a set of numbered A3 drawings at a true scale (installation drawing with dimensions and mounting heights, conduit routes,
+  wall elevations, single-line diagram with the consumer unit), with a title block, a scale bar and symbols based on
+  IEC/SS-EN 60617,
 - a group schedule (*gruppförteckning*) and a single-line diagram of the consumer unit,
 - cable and conduit lengths per run,
 - a shopping list (BOM) priced at Swedish DIY stores (Bauhaus, Byggmax, Hornbach, Jula, Kjell),
