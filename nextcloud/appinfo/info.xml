@@ -8,7 +8,7 @@
 	<summary lang="nl">Plan de elektrische installatie van een Zweeds huis vanaf een plattegrond</summary>
 	<summary lang="sv">Planera elinstallationen i ett svenskt hus från en planritning</summary>
 	<description>Points, groups, conduit runs, consumer unit, drawings and a priced shopping list, as a planning basis for your electrician. Every plan is a file in your own Nextcloud.</description>
-	<version>1.0.0</version>
+	<version>1.1.0</version>
 	<author>bvweerd</author>
 	<namespace>HomeElectricalPlans</namespace>
 	<category>organization</category>
@@ -17,6 +17,14 @@
 		<php min-version="8.3"/>
 		<nextcloud min-version="35" max-version="35"/>
 	</dependencies>
+	<repair-steps>
+		<post-migration>
+			<step>OCA\HomeElectricalPlans\Direct\Known</step>
+		</post-migration>
+		<install>
+			<step>OCA\HomeElectricalPlans\Direct\Known</step>
+		</install>
+	</repair-steps>
 	<navigations>
 		<navigation>
 			<name>Electrical plans</name>

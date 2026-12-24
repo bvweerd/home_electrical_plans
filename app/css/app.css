@@ -288,7 +288,8 @@ table.mini .num { text-align: right; }
 .costsum .muted, .costsum .verify { font-size: 0.85em; }
 
 /* Nextcloud: the state of the open plan, the dialog with all plans and a message (cloudmenu.js) */
-#cloud { white-space: nowrap; }
+#cloud { white-space: nowrap; } @media (max-width: 640px) { #cloud:is([data-state=saved], [data-state=saving], [data-state=offline], [data-state=loose]) span { display: none; } } /* a phone: the cloud and its colour say it */
+
 #cloud:is([data-state=offline], [data-state=conflict], [data-state=gone], [data-state=readonly]) { background: var(--warn-bg); color: var(--warn); border-color: currentColor; }
 .cloud-box { max-width: 620px; width: 92vw; }
 .cloud-box ul { list-style: none; margin: 10px 0; padding: 0; max-height: 44vh; overflow-y: auto; } .cloud-box li { padding: 6px 0; border-bottom: 1px solid var(--line); } .cloud-box li small { display: block; color: var(--muted); }

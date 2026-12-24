@@ -80,6 +80,8 @@ same in all three: `icons.js` (one set of line icons), `shell.js` (menus, the me
 (guides, free space, the bar at what is selected, a tool dragged onto the plan). They know nothing of one app. To change one: change it
 here, run `npm run common -- --give` with the three repositories beside each other, and test all three. `npm run common` compares the files
 with `tools/common.json`; a test does the same, so that a change in one app only does not go unseen.
+Of the Nextcloud apps `nextcloud/lib/Direct/`, `DirectController.php` (opening from the phone app) and `nextcloud/js/files.js` are shared too; there
+only the PHP namespace differs. What an app calls itself, its files and its folder stand in `nextcloud/lib/AppInfo/Application.php`.
 
 ## Nextcloud
 

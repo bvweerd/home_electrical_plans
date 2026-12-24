@@ -18,7 +18,8 @@ For Nextcloud 35 with PHP 8.3 or later, on a server where you may add apps.
    `docker exec -u www-data <container> sh -c 'cd custom_apps && tar xzf /tmp/home_electrical_plans.tar.gz && php ../occ app:enable home_electrical_plans'`.
 3. *Electrical plans* is in the menu of apps. For some people only: *Apps* → the app → *Limit to groups*.
 
-**Update**: remove the folder `home_electrical_plans` and unpack the new one. The plans are in Files, not in that folder.
+**Update**: remove the folder `home_electrical_plans`, unpack the new one and run `php occ upgrade` in the same way (without it
+Nextcloud shows its update page). The plans are in Files, not in that folder.
 **Remove**: `occ app:remove home_electrical_plans`; the plans stay in Files.
 
 An existing plan comes along with *Open* and a file saved on the public site.
@@ -40,6 +41,20 @@ An existing plan comes along with *Open* and a file saved on the public site.
   site. The drawing itself does not leave the browser. A server without internet access is no problem; a browser without it imports
   no PDF and reads no room names.
 
+## On a phone
+
+In the Nextcloud app for Android (and iOS, where it offers this), under Files: **tap a plan** and it opens in this app, without logging in
+again; the **+** button makes a new one. In Files on the web a click does the same.
+
+- It uses *direct editing* of Nextcloud. The phone app reads once in a while what the server can open, so after installing it may take a new
+  start of the phone app before it knows.
+- Inside the phone app there is no saving of a file, no opening of one and no printing: the app says so. The browser of the phone does it all.
+- The page works with a key instead of a login: for one person, only for these plans in the folder of the opened file, until twelve hours after
+  the last use. The server keeps only a hash of it.
+- The server knows the files by a type of their own. `occ files:scan` or an upload by another way can give a file the plain type of its
+  ending; it is right again after the next save, and after an update of the app.
+- Tested through the interface that the phone app uses, with a browser of the size of a phone; not in the phone app itself.
+
 ## Inside
 
 `tools/nextcloud.mjs` puts `nextcloud/` (a page, a frame, the translations; no database), `app/`, `rules/` and `catalog/` together.
@@ -51,4 +66,4 @@ four modules are the same in home_electrical_plans and timber_frame_construction
 
 For a new Nextcloud: raise `max-version` in `nextcloud/appinfo/info.xml` and `VERSION` in `tools/nextcloud-server.sh`, and run
 `npm run ui:nextcloud`. That installs a real Nextcloud in `.cache/nextcloud` and tries saving, two devices, sharing, moving, deleting and
-working without a network. A new version of pdf.js or Tesseract also goes into `LIBRARIES` of `nextcloud/lib/Controller/PageController.php`.
+working without a network. A new version of pdf.js or Tesseract also goes into `LIBRARIES` of `nextcloud/lib/Service/Frame.php`.

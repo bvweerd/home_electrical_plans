@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { newProject } from '../app/js/core/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), ID = 'home_electrical_plans';
 const DIST = path.join(ROOT, 'dist'), OUT = path.join(DIST, ID);
@@ -32,5 +33,6 @@ if ((page.match(/"\{base\}/g) ?? []).length !== 3 || /Content-Security-Policy|\.
 put(path.join(WEB, 'app/index.html'), page);
 put(path.join(WEB, 'app/examples/example-floorplan.png'), fs.readFileSync(path.join(ROOT, 'docs/img/example-floorplan.png')));
 put(path.join(OUT, 'web/current'), `${version}\n`);
+put(path.join(OUT, 'web/new.json'), JSON.stringify(newProject())); // for + in the Nextcloud app of a phone (nextcloud/lib/Direct/Creator.php)
 execFileSync('tar', ['--owner=0', '--group=0', '-czf', `${ID}.tar.gz`, ID], { cwd: DIST });
 console.log(`dist/${ID}.tar.gz · ${version} · ${Math.round(fs.statSync(path.join(DIST, `${ID}.tar.gz`)).size / 1024)} kB`);

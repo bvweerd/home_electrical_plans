@@ -2,6 +2,7 @@
 // goes on without a network. When somebody else saved too, nothing is overwritten: the user chooses.
 import { Cloud, nameOf } from './cloud.js';
 import { CloudSync } from './cloudsync.js';
+import { withKey, inPhone } from './common/direct.js';
 import { host } from './host.js';
 import { t, language } from './i18n.js';
 
@@ -10,7 +11,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 /** @param {{ button: HTMLElement, ext: string, folder: string, plans: import('./cloudsync.js').Plans }} o */
 export function cloudMenu({ button, ext, folder, plans }) {
-  const cloud = new Cloud(/** @type {any} */ (host), { ext, folder }), sync = new CloudSync(cloud, plans);
+  const cloud = new (withKey(Cloud, host))(/** @type {any} */ (host), { ext, folder }), sync = new CloudSync(cloud, plans);
   const link = (id) => sync.link(id), setLink = (id, l) => sync.setLink(id, l), dirty = (p, l) => sync.dirty(p, l), mark = (p) => sync.mark(p);
   const box = document.createElement('dialog'), note = document.createElement('div');
   box.className = 'cloud-box'; note.className = 'cloud-note'; note.setAttribute('role', 'status');
@@ -18,7 +19,7 @@ export function cloudMenu({ button, ext, folder, plans }) {
   let state = 'loose', chain = Promise.resolve(), timer = 0, asked = null, told = '';
   const TEXT = { loose: () => t('Not a file yet'), saved: () => t('Saved'), saving: () => t('Saving…'), offline: () => t('Not saved yet'), conflict: () => t('Choose a version'), readonly: () => t('Read only'), gone: () => t('File is gone') };
   /** @param {string} s */
-  const show = (s) => { state = s; button.textContent = `☁ ${TEXT[s]()}`; button.dataset.state = s; };
+  const show = (s) => { state = s; button.innerHTML = `☁ <span>${esc(TEXT[s]())}</span>`; button.setAttribute('aria-label', TEXT[s]()); button.dataset.state = s; };
   const say = (text) => { note.textContent = text; note.classList.add('on'); setTimeout(() => { if (note.textContent === text) note.classList.remove('on'); }, 8000); };
   /** One thing at a time, also with a slow server. @template T @param {() => Promise<T>} fn */
   const queue = (fn) => { const r = chain.then(fn); chain = r.then(() => {}, () => {}); return r; };
@@ -99,6 +100,14 @@ export function cloudMenu({ button, ext, folder, plans }) {
     if (!moved) show('gone');
   }).catch(() => {});
 
+  /** Open a file of the list; what is changed here is kept. @param {import('./cloud.js').Meta} f */
+  async function pick(f) {
+    const known = plans.list().find((p) => link(p.id)?.id === f.id);
+    await queue(() => guard(async () => {
+      if (known && !link(known.id).gone) { if (known.id !== plans.id()) plans.open(known.id); asked = null; if (f.rev !== link(known.id).rev) await choose(); return; }
+      try { await open(f); } catch (e) { if (e.status) throw e; say(t('This file is not a plan.')); }
+    }));
+  }
   /** The dialog with all plans. */
   async function menu() {
     if (plans.id()) plans.keep();
@@ -112,18 +121,14 @@ export function cloudMenu({ button, ext, folder, plans }) {
     const again = state === 'gone' || state === 'readonly';
     const r = await ask(`<h2>${esc(t('My plans'))}</h2>${warn ? `<p class="warn">${esc(warn)}</p>` : ''}${rows.length ? `<ul>${rows.join('')}</ul>` : ''}
       <p><small>${esc(t('Every plan is a file in Nextcloud and is saved by itself. To share or delete one, or to go back to an older version, use Files.'))}</small></p>
-      <div class="buttons">${again ? `<button class="btn" value="again">${esc(t('Save as a file of my own'))}</button>` : ''}${state === 'conflict' ? `<button class="btn" value="choose">${esc(t('Choose a version'))}</button>` : ''}<a class="btn" href="${esc(l && !l.gone ? host?.show + l.id : host?.files)}" target="_blank" rel="noopener">${esc(t('Show in Files'))}</a><button class="btn" value="new">${esc(t('New plan'))}</button><button class="btn primary" value="">${esc(t('Close'))}</button></div>`);
+      <div class="buttons">${again ? `<button class="btn" value="again">${esc(t('Save as a file of my own'))}</button>` : ''}${state === 'conflict' ? `<button class="btn" value="choose">${esc(t('Choose a version'))}</button>` : ''}${host?.direct ? '' : `<a class="btn" href="${esc(l && !l.gone ? host?.show + l.id : host?.files)}" target="_blank" rel="noopener">${esc(t('Show in Files'))}</a>`}<button class="btn" value="new">${esc(t('New plan'))}</button><button class="btn primary" value="">${esc(t('Close'))}</button></div>`);
     const [act, id] = r.split(':');
     if (act === 'new') plans.fresh();
     if (act === 'local') plans.open(id);
     if (act === 'again') { setLink(/** @type {string} */ (plans.id()), null); show('saving'); saveAll(); }
     if (act === 'choose') { asked = null; queue(() => guard(choose)); }
     if (act === 'file' && (id !== l?.id || l.gone)) {
-      const f = /** @type {import('./cloud.js').Meta} */ (files?.find((x) => x.id === id)), known = plans.list().find((p) => link(p.id)?.id === id);
-      await queue(() => guard(async () => {
-        if (known && !link(known.id).gone) { if (known.id !== plans.id()) plans.open(known.id); asked = null; if (f.rev !== link(known.id).rev) await choose(); return; }
-        try { await open(f); } catch (e) { if (e.status) throw e; say(t('This file is not a plan.')); }
-      }));
+      await pick(/** @type {import('./cloud.js').Meta} */ (files?.find((x) => x.id === id)));
     }
   }
 
@@ -138,8 +143,10 @@ export function cloudMenu({ button, ext, folder, plans }) {
   }
   /** On a device that has no plan yet: the one that was saved last. @returns {Promise<boolean>} */
   async function first() {
-    try { const [f] = await cloud.list(); if (f) await open(f); return !!f; } catch (e) { console.warn('Nextcloud', e); return false; }
+    try { const all = await cloud.list(), f = all.find((x) => x.id === host?.file) ?? all[0]; if (f) await open(f); return !!f; } catch (e) { console.warn('Nextcloud', e); return false; }
   }
+  /** The page was opened for one file (from Files, or in the app of a phone). */
+  async function wanted() { const f = (await cloud.list().catch(() => [])).find((x) => x.id === host?.file); if (f) await pick(f); }
   function begin() {
     button.hidden = false; button.addEventListener('click', () => { if (!box.open) menu(); });
     changed();
@@ -147,7 +154,8 @@ export function cloudMenu({ button, ext, folder, plans }) {
     window.addEventListener('online', soon);
     window.addEventListener('beforeunload', (e) => { if (state === 'saving' || state === 'offline') { saveAll(); e.preventDefault(); } });
     setInterval(() => { look(); if (state === 'offline') soon(); }, LOOK);
-    return look().then(saveAll);
+    inPhone(host, () => say(t('This does not work inside the app of Nextcloud. Open the plan in the browser of your phone for it.')));
+    return (host?.file && link(plans.id())?.id !== host.file ? wanted() : look()).then(saveAll);
   }
   return { first, begin, changed, menu, look, saveAll, relabel: () => show(state), linked: (id) => !!link(id) && !link(id).gone };
 }

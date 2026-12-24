@@ -107,5 +107,34 @@ test('languages, the report and the drawings work inside Nextcloud', async ({ de
   await expect(a.app.locator('a[href*="bvweerd.github.io"]').first()).toHaveAttribute('href', /^https:\/\/bvweerd\.github\.io\//);
 });
 test('without an account there is nothing to see', async ({ page }) => {
-  for (const p of ['', 'frame', 'data/nl']) { await page.goto(`${SITE}/index.php/apps/${ID}/${p}`); await expect(page.locator('#user')).toBeVisible(); }
+  for (const p of ['', 'frame']) { await page.goto(`${SITE}/index.php/apps/${ID}/${p}`); await expect(page.locator('#user')).toBeVisible(); }
+  // the translations and rules are public, as in the repository: the page in the app of a phone has no session. Nothing else is there
+  const data = async (name) => (await fetch(`${SITE}/index.php/apps/${ID}/data/${name}`, { redirect: 'manual' })).status;
+  expect(await data('nl')).toBe(200); for (const name of ['nothing', '..%2Findex', '..%2F..%2Fappinfo%2Finfo', 'nl.json']) expect(await data(name), name).toBe(404);
+});
+
+// --- the app of a phone: no session, only a key in the address (nextcloud/lib/Controller/DirectController.php) ------------
+const ocs = async (method, path, body) => (await (await fetch(`${SITE}/ocs/v2.php/apps/files/api/v1/directEditing${path}?format=json`, { method, body: body && JSON.stringify(body), headers: { ...auth('anna'), 'OCS-APIRequest': 'true', 'Content-Type': 'application/json' } })).json()).ocs.data;
+test('the Nextcloud app of a phone opens a plan by tapping it, makes a new one, and needs no login', async ({ browser, device }) => {
+  const a = await begin(device);
+  const type = async (path) => (await (await dav('anna', 'PROPFIND', path, { headers: { Depth: '0' } })).text()).match(/getcontenttype>([^<]+)/)?.[1];
+  expect(await type(FILE)).toBe('application/x-elplan');
+  const can = await ocs('GET', ''); expect(can.editors[ID].mimetypes).toEqual(['application/x-elplan']); expect(can.creators[ID].extension).toBe('elplan.json');
+  const context = await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }), bad = [];
+  await context.addInitScript(() => { window.DirectEditingMobileInterface = { loaded() { window.__loaded = true; } }; });
+  const phone = async (url) => { const p = await context.newPage(); p.on('pageerror', (e) => bad.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('favicon.ico')) bad.push(m.text()); }); await p.goto(url); await p.waitForFunction(() => window.__loaded); return p; };
+  const page = await phone((await ocs('POST', '/open', { path: `/${FOLDER}/My plan${EXT}` })).url), name = page.locator('#projectName'), state = (s) => expect(page.locator('#cloud')).toHaveAttribute('data-state', s);
+  await expect(name).toHaveValue('My plan'); await state('saved');
+  await page.evaluate(() => window.__app.store.commit((p) => { p.north = 17; })); await expect.poll(async () => value(await plan())).toBe(17 + BASE); await state('saved');
+  await page.reload(); await expect(name).toHaveValue('My plan'); // the key holds for more than one time
+  await name.fill('Other name'); await name.press('Tab'); await expect.poll(async () => (await dav('anna', 'GET', file('Other name'))).status).toBe(200);
+  const fresh = await phone((await ocs('POST', '/create', { path: '/Electrical plans/From the phone.elplan.json', editorId: ID, creatorId: ID })).url);
+  await expect(fresh.locator('#projectName')).toHaveValue('From the phone');
+  const key = page.url(); expect(bad).toEqual([]);
+  // another key gives nothing, and the page has no session
+  expect((await fetch(`${key.slice(0, -4)}zzzz/files`)).status).toBe(401); expect((await fetch(`${key}/files/1/x`)).status).toBe(404);
+  await page.goto(`${SITE}/index.php/apps/${ID}/`); await expect(page.locator('#user')).toBeVisible(); await context.close();
+  // in Files on the web a click opens the plan in the app
+  await a.page.goto(`${SITE}/index.php/apps/files/files?dir=/Electrical plans`); await a.page.locator('[data-cy-files-list-row-name="From the phone.elplan.json"] [data-cy-files-list-row-name-link]').click();
+  await a.page.waitForURL(/apps\/home_electrical_plans\/\?file=\d+/); await expect(a.app.locator('#projectName')).toHaveValue('From the phone');
 });

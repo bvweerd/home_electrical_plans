@@ -22,7 +22,7 @@ if [ ! -f "$DIR/ready" ]; then
 fi
 node "$ROOT/tools/nextcloud.mjs"
 rm -rf "$DIR/nextcloud/apps/home_electrical_plans"; cp -r "$ROOT/dist/home_electrical_plans" "$DIR/nextcloud/apps/home_electrical_plans"
-cd "$DIR/nextcloud"; php occ app:enable home_electrical_plans
+cd "$DIR/nextcloud"; php occ app:enable home_electrical_plans; php occ upgrade -q || true # another version than the last time
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
 trap 'exit 0' TERM INT
 for n in 2 1 0; do # 8130 last: the tests start when that one answers

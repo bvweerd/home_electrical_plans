@@ -1,6 +1,8 @@
 {
  "translations": {
-  "Electrical plans": "Elektraplan"
+  "Electrical plans": "Elektraplan",
+  "New electrical plan": "Nieuw elektraplan",
+  "Open in Electrical plans": "Openen in Elektraplan"
  },
  "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -1,5 +1,14 @@
 {
-  "icons.js": "7271ad0ddb1499c3",
-  "onplan.js": "cae1483712ae2361",
-  "shell.js": "64f29065042a5dc9"
+  "app/js/ui/common/direct.js": "562e966ad2f9f779",
+  "app/js/ui/common/icons.js": "7271ad0ddb1499c3",
+  "app/js/ui/common/onplan.js": "cae1483712ae2361",
+  "app/js/ui/common/shell.js": "64f29065042a5dc9",
+  "nextcloud/lib/Direct/Creator.php": "d1f78673b1e82a66",
+  "nextcloud/lib/Direct/Editor.php": "184c0462b7a855d1",
+  "nextcloud/lib/Direct/Keys.php": "279890459c5bc110",
+  "nextcloud/lib/Direct/Known.php": "01b4183529e0585e",
+  "nextcloud/lib/Direct/Listener.php": "43e9c64a6cec3581",
+  "nextcloud/js/files.js": "a79a1c245dfe637a",
+  "tools/common.mjs": "d2577a4980835ba5",
+  "nextcloud/lib/Controller/DirectController.php": "b90bb6af9e6ab57d"
 }

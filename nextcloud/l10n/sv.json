@@ -1,6 +1,8 @@
 {
  "translations": {
-  "Electrical plans": "Elritning"
+  "Electrical plans": "Elritning",
+  "New electrical plan": "Ny elritning",
+  "Open in Electrical plans": "Öppna i Elritning"
  },
  "pluralForm": "nplurals=2; plural=(n != 1);"
 }

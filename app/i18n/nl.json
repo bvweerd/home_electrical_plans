@@ -971,5 +971,6 @@
  "What is selected": "Wat geselecteerd is",
  "Duplicate": "Dupliceren",
  "Duplicate the selection.": "De selectie dupliceren.",
- "Ctrl/⌘ + D": "Ctrl/⌘ + D"
+ "Ctrl/⌘ + D": "Ctrl/⌘ + D",
+ "This does not work inside the app of Nextcloud. Open the plan in the browser of your phone for it.": "Dat werkt niet binnen de Nextcloud-app. Open het plan daarvoor in de browser van je telefoon."
 }
