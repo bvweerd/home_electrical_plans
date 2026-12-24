@@ -176,7 +176,7 @@ items:
     name_sv: Apparatdosa infälld
     group: boxes
     unit: pcs
-    offers: [{store: bauhaus, product: "Apparatdosa ELKO Plus infälld 1", price: null, url: https://www.bauhaus.se/apparatdosa-elko-plus-infalld-1-rod}, {store: jula, price: null, url: https://www.jula.se/catalog/el-och-belysning/elinstallation/installationsmateriel/apparatdosor/apparatdosa-412011/}]
+    offers: [{store: bauhaus, product: "Apparatdosa ELKO Plus infälld 1½ (check the size)", price: 25, ord: 94, seen: 2026-12-24, url: https://www.bauhaus.se/apparatdosa-elko-plus-infalld-1-rod, verify: true}, {store: jula, price: null, url: https://www.jula.se/catalog/el-och-belysning/elinstallation/installationsmateriel/apparatdosor/apparatdosa-412011/}]
   box_cast_in:
     name: Cast-in box (concrete)
     name_sv: Ingjutningsdosa
@@ -240,7 +240,7 @@ items:
     name_sv: Vägguttag jordat med lock IP44, utanpåliggande
     group: devices
     unit: pcs
-    offers: [{store: bauhaus, product: "Exxact Primo 2-väg jordad med lock utanpåliggande", price: null, url: https://www.bauhaus.se/vagguttag-schneider-electric-exxact-primo-2-vag-jordad-med-lock-utanpaliggande}]
+    offers: [{store: bauhaus, product: "Exxact Primo 2-väg jordad med lock utanpåliggande", price: 279, seen: 2026-12-24, url: https://www.bauhaus.se/vagguttag-schneider-electric-exxact-primo-2-vag-jordad-med-lock-utanpaliggande}]
   switch_1way:
     name: Switch (Exxact)
     name_sv: Strömbrytare trapp 1-pol (Exxact)
@@ -268,7 +268,7 @@ items:
     name_sv: Dimmer (Exxact)
     group: devices
     unit: pcs
-    offers: [{store: bauhaus, product: "Tryckdimmer Schneider Electric Wiser Exxact 0–130 W", price: null, url: https://www.bauhaus.se/tryckdimmer-schneider-electric-wiser-exxact-vit-0-130w}]
+    offers: [{store: bauhaus, product: "Tryckdimmer Schneider Electric Wiser Exxact 0–130 W", price: 829, seen: 2026-12-24, url: https://www.bauhaus.se/tryckdimmer-schneider-electric-wiser-exxact-vit-0-130w}]
   dcl_outlet:
     name: Ceiling socket DCL (lamputtag)
     name_sv: Lamputtag DCL
@@ -318,7 +318,7 @@ items:
     group: safety
     unit: pcs
     offers:
-      - {store: bauhaus, product: "Brandvarnare Nexa nätansluten inkl. long life-batteri", price: 269, seen: 2026-12-14, url: https://www.bauhaus.se/brandvarnare-nexa-natansluten-inkl-long-life-batteri}
+      - {store: bauhaus, product: "Brandvarnare Nexa nätansluten inkl. long life-batteri", price: 349, seen: 2026-12-24, url: https://www.bauhaus.se/brandvarnare-nexa-natansluten-inkl-long-life-batteri}
       - {store: clas, product: "Housegard optisk brandvarnare 230 V SA411S (seriekopplingsbar)", price: 399, seen: 2026-12-14, url: "https://www.clasohlson.com/se/Housegard-optisk-brandvarnare-230-V,-SA411S/p/36-9536"}
   ev_charger:
     name: EV charger 11 kW (type 2, with 6 mA DC detection)
@@ -390,7 +390,7 @@ items:
     wholesale: {enr: "2106217", product: "Hager MCN110 minibrytare 1P C10 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn110-minibrytare-1-p-10a-c-6ka}
     offers:
       - {store: hornbach, product: "Dvärgbrytare Hager 10 A 1P C Quick Connect", price: 59.00, seen: 2026-12-14, url: https://www.hornbach.se/p/dvargbrytare-hager-10a-1p-c-quick-connect/5842164/}
-      - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C10", price: 69.95, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-abb-10a-sh201-c10}
+      - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C10", price: 89.95, seen: 2026-12-24, url: https://www.bauhaus.se/dvargbrytare-abb-10a-sh201-c10}
   mcb_1p_c16:
     name: MCB 1-pole C16
     name_sv: Dvärgbrytare 1-polig C16
@@ -406,7 +406,7 @@ items:
     group: panel
     unit: pcs
     wholesale: {enr: "2106297", product: "Hager MCN310 minibrytare 3P C10 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn310-minibrytare-3-p-10a-c-6ka}
-    offers: [{store: bauhaus, product: "Dvärgbrytare ABB SH203-C10", price: null, url: https://www.bauhaus.se/dvargbrytare-10a-sh203-c10-3-polig-c}]
+    offers: [{store: bauhaus, product: "Dvärgbrytare ABB SH203-C10", price: 329, seen: 2026-12-24, url: https://www.bauhaus.se/dvargbrytare-10a-sh203-c10-3-polig-c}]
   mcb_3p_c16:
     name: MCB 3-pole C16
     name_sv: Dvärgbrytare 3-polig C16
