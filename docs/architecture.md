@@ -75,6 +75,7 @@ place for every plan, instead of the one plan of the public site.
 |---|---|
 | `npm test` | worked examples of the electrical rules, cleaning of untrusted projects, storage and share links, the report |
 | `npm run check` | 300 generated houses with random settings plus the example: no exceptions, no rule errors with default settings, every point in a group, only catalogue items, pinned edits kept, stable re-runs; then the layers |
+| `npm run prices` | the catalogue against today's prices at Bauhaus and Byggmax ([prices.md](prices.md)); by hand, not in CI |
 | `npm run snapshot` | summaries of the example and six houses against `tools/snapshots/` (`-- --update` to accept a change) |
 | `npm run detect` | generated houses drawn as images in varied styles; the detection must find the rooms back |
 | `npm run example` | re-imports `docs/img/example-floorplan.png`, a broker plan without dimensions; the scale follows from the doors, 0.9 m wide (`-- --write` updates `app/examples/example.json`) |

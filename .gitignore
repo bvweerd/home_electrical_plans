@@ -4,3 +4,4 @@ tools/out/
 .DS_Store
 dist/
 .cache/
+/prices/
