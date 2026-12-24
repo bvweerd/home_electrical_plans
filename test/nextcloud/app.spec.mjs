@@ -82,6 +82,12 @@ test('moved in Files: goes on there; deleted: not made again by itself', async (
   await dav('anna', 'DELETE', there); await a.look(); await a.state('gone'); await a.change(13); await a.state('gone'); expect(await plan()).toBe(null);
   await a.app.locator('#cloud').click(); await a.app.locator('.cloud-box [value=again]').click(); await a.state('saved'); expect(value(await plan())).toBe(13 + BASE);
 });
+test('a server that is busy for a moment: saved a few seconds later, not half a minute', async ({ device }) => {
+  const a = await begin(device);
+  let refused = 0; await a.context.route('**/remote.php/dav/files/**', (r) => (r.request().method() === 'PUT' && !refused++ ? r.fulfill({ status: 503, body: '' }) : r.fallback()));
+  await a.change(13); await a.state('offline'); await a.state('saved'); expect(refused).toBe(2);
+  expect(value(await plan())).toBe(13 + BASE);
+});
 test('no network: work goes on, and is saved later', async ({ device }) => {
   const a = await begin(device);
   await a.context.setOffline(true); await a.change(12); await a.state('offline');
