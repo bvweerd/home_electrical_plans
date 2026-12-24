@@ -15,36 +15,47 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-      <div>
-        <input id="projectName" class="pname" data-t-title title="Project name">
-        <p data-t>Planning basis · Swedish practice</p>
-      </div>
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+    <input id="projectName" class="pname" maxlength="120" data-t-title title="Project name">
+    <div class="history">
+      <button id="btnUndo" class="btn quiet icon" data-icon="undo" data-t-title title="Undo (Ctrl+Z)"></button>
+      <button id="btnRedo" class="btn quiet icon wide" data-icon="redo" data-t-title title="Redo (Ctrl+Y)"></button>
     </div>
     <nav class="actions">
-      <button id="btnNew" class="btn" data-t>New</button>
-      <button id="btnOpen" class="btn" data-t>Open</button>
-      <button id="btnSave" class="btn" data-t>Save</button>
-      <button id="cloud" class="btn" data-t-title title="My plans in Nextcloud" hidden></button>
-      <button id="btnShare" class="btn" data-t>Copy link</button>
-      <span class="sep"></span>
-      <button id="btnUndo" class="btn icon" data-t-title title="Undo (Ctrl+Z)">↶</button>
-      <button id="btnRedo" class="btn icon" data-t-title title="Redo (Ctrl+Y)">↷</button>
-      <span class="sep"></span>
-      <button id="btnSuggest" class="btn primary" data-t-title title="Suggest points, groups and panels; your own edits are kept" data-t>Suggest</button>
-      <button id="btnSettings" class="btn" data-t>Settings</button>
-      <button id="btnDrawings" class="btn" data-t-title title="The drawings on A3 sheets at a true scale, with title block and sheet numbers" data-t>Drawings</button>
-      <button id="btnReport" class="btn" data-t>Report / print</button>
-      <button id="btnDxf" class="btn" data-t-title title="This floor as DXF for CAD (walls, rooms, points, conduit routes)" data-t>DXF</button>
-      <button id="btnHelp" class="btn icon" data-t-title title="Help: mouse and keys (?)">?</button>
-      <label class="lang"><select id="lang" data-t-title aria-label="Language"></select></label>
+      <button id="cloud" class="btn quiet" data-t-title title="My plans in Nextcloud" hidden></button>
+      <button id="btnSettings" class="btn quiet wide" data-icon="settings"><span data-t>Settings</span></button>
+      <button id="btnShare" class="btn quiet wide" data-icon="share"><span data-t>Copy link</span></button>
+      <button id="outBtn" class="btn wide" data-icon="print" popovertarget="out"><span data-t>Print and export</span></button>
+      <button id="btnSuggest" class="btn primary" data-icon="suggest" data-t-title title="Suggest points, groups and panels; your own edits are kept"><span data-t>Suggest</span></button>
+      <button id="menuBtn" class="btn icon" data-icon="menu" popovertarget="menu" data-t-title title="Menu"></button>
     </nav>
+    <div id="out" class="menu" popover>
+      <button id="btnDrawings" data-icon="drawings"><span><span data-t>Drawings</span><small data-t>A3 sheets at a true scale, with title block</small></span></button>
+      <button id="btnReport" data-icon="print"><span><span data-t>Report / print</span><small data-t>Plan, groups, checks, shopping list and test protocol</small></span></button>
+      <button id="btnDxf" data-icon="cad"><span><span data-t>DXF</span><small data-t>This floor for CAD: walls, rooms, points, conduit routes</small></span></button>
+    </div>
+    <div id="menu" class="menu" popover>
+      <button data-for="btnRedo" class="narrow" data-icon="redo"><span data-t>Redo</span></button>
+      <button data-for="btnSettings" class="narrow" data-icon="settings"><span data-t>Settings</span></button>
+      <button data-for="btnShare" class="narrow" data-icon="share"><span data-t>Copy link</span></button>
+      <hr class="narrow">
+      <button id="btnNew" data-icon="fresh"><span data-t>New</span></button>
+      <button id="btnOpen" data-icon="open"><span data-t>Open</span></button>
+      <button id="btnSave" data-icon="save"><span data-t>Save</span></button>
+      <hr class="narrow">
+      <button data-for="btnDrawings" class="narrow" data-icon="drawings"><span data-t>Drawings</span></button>
+      <button data-for="btnReport" class="narrow" data-icon="print"><span data-t>Report / print</span></button>
+      <button data-for="btnDxf" class="narrow" data-icon="cad"><span data-t>DXF</span></button>
+      <hr>
+      <button id="btnHelp" data-icon="help"><span data-t>Help: mouse and keys (?)</span></button>
+      <label class="lang"><select id="lang" data-t-title aria-label="Language"></select></label>
+      <p class="muted">© 2026 bvweerd · <span data-t>All rights reserved.</span> · <a href="../index.html" data-t>About</a> · <span data-t>Uses</span> <a href="https://github.com/nodeca/js-yaml/blob/master/LICENSE" target="_blank" rel="noopener">js-yaml</a> <span data-t>(MIT licence, third-party library)</span></p>
+    </div>
     <input type="file" id="fileOpen" accept=".json,application/json" hidden>
     <input type="file" id="fileImport" accept="image/*,.pdf,application/pdf" hidden>
   </header>
 
-  <main class="layout">
+  <main class="layout" id="layout">
     <aside class="tools" id="tools" data-t-title aria-label="Tools"></aside>
 
     <section class="stage">
@@ -54,37 +65,39 @@
       </div>
       <div class="canvaswrap" id="canvaswrap">
         <svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="application" data-t-title aria-label="Floor plan" aria-describedby="hint"></svg>
-        <div class="hint" id="hint"></div>
-        <div class="zoom">
-          <button class="btn icon" id="zoomIn" data-t-title title="Zoom in">+</button>
-          <button class="btn icon" id="zoomOut" data-t-title title="Zoom out">−</button>
-          <button class="btn icon" id="zoomFit" data-t-title title="Fit to window">⤢</button>
+        <div class="hint" id="tip"><span id="hint"></span><button id="toolStop" class="btn small" data-t>Done</button></div>
+        <div class="actbar" id="actbar" role="toolbar" data-t-title aria-label="What is selected" hidden>
+          <button type="button" data-act="duplicate" data-icon="copy" data-t-title title="Duplicate"></button>
+          <button type="button" data-act="rotate" data-icon="rotate" data-t-title title="Rotate 90°"></button>
+          <button type="button" data-act="delete" data-icon="remove" data-t-title title="Delete"></button>
         </div>
-        <div class="layers" id="layersBox"><button class="btn" id="layersToggle" aria-expanded="false" aria-controls="layers" data-t>Layers</button><div id="layers" role="group" data-t-title aria-label="Layers"></div></div>
+        <div class="zoom">
+          <button class="btn icon" id="zoomIn" data-icon="add" data-t-title title="Zoom in"></button>
+          <button class="btn icon" id="zoomOut" data-icon="less" data-t-title title="Zoom out"></button>
+          <button class="btn icon" id="zoomFit" data-icon="fit" data-t-title title="Fit to window"></button>
+        </div>
+        <div class="layers" id="layersBox"><button class="btn" id="layersToggle" aria-expanded="false" aria-controls="layers" data-icon="layers"><span data-t>Layers</span></button><div id="layers" role="group" data-t-title aria-label="Layers"></div></div>
       </div>
-      <div class="status" id="status"></div>
+      <div class="status"><span id="statusTip" aria-hidden="true"></span><span id="status"></span></div>
     </section>
 
     <aside class="side" data-t-title aria-label="Details">
-      <div class="tabs" role="tablist" id="tabs">
+      <div class="tabbar"><div class="tabs" role="tablist" id="tabs">
         <button role="tab" id="tab-props" data-tab="props" aria-controls="tabbody" aria-selected="true" class="on" data-t>Properties</button>
         <button role="tab" id="tab-checks" data-tab="checks" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Checks</button>
         <button role="tab" id="tab-groups" data-tab="groups" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Groups</button>
         <button role="tab" id="tab-panel" data-tab="panel" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Panel</button>
         <button role="tab" id="tab-bom" data-tab="bom" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Shopping list</button>
-      </div>
+      </div><div class="grip"><button id="sideLess" class="btn quiet icon" data-icon="down" data-t-title title="Smaller panel"></button><button id="sideMore" class="btn quiet icon" data-icon="up" data-t-title title="Larger panel"></button></div></div>
       <div class="tabbody" id="tabbody" role="tabpanel" aria-labelledby="tab-props" tabindex="0"></div>
     </aside>
   </main>
 
-  <footer class="foot">
-    <span data-t>Planning basis: fixed installation work must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). The electrician decides.</span>
-    <span>© 2026 bvweerd · <span data-t>All rights reserved.</span> · <a href="../index.html" data-t>About</a> · <span data-t>Uses</span> <a href="https://github.com/nodeca/js-yaml/blob/master/LICENSE" target="_blank" rel="noopener">js-yaml</a> <span data-t>(MIT licence, third-party library)</span></span>
-  </footer>
+  <footer class="foot" data-t>Planning basis: fixed installation work must be done by a registered electrical installation company (Elsäkerhetslagen 2016:732). The electrician decides.</footer>
 
   <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
   <div class="sr" id="say" aria-live="polite"></div>
-  <div class="toast" id="toast" role="status"></div>
+  <div class="toast" id="toast"><span role="status"></span><button type="button" hidden></button></div>
 
   <script type="module" src="js/ui/main.js"></script>
 </body>

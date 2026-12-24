@@ -1,5 +1,5 @@
 // Working on one object: pick it in the drawing or the list, and change it in the side panel, by dragging or by key.
-import { test, expect, openExample, drawing, project, floor, clickPlan, dragPlan, onScreen, mode, tab, panel } from './app.mjs';
+import { test, expect, openExample, drawing, project, floor, clickPlan, dragPlan, onScreen, mode, tab, panel, press } from './app.mjs';
 
 const point = async (page, type) => (await floor(page)).points.find((x) => x.type === type);
 const again = async (page, o) => (await floor(page)).points.find((x) => x.id === o.id);
@@ -132,11 +132,11 @@ test('settings: saving without a change changes nothing, a wrong value in a clos
   const settings = async () => { const s = (await project(page)).settings; return { ...s, stores: s.stores.sort() }; };
   const before = await settings();
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await press(page, 'Settings');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   expect(await settings()).toEqual(before);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await press(page, 'Settings');
   const part = dialog.getByRole('group', { name: '1. House and supply' });
   await part.getByText('More options').click();
   await page.getByLabel('Ceiling height (m)').fill('0');
@@ -148,11 +148,35 @@ test('settings: saving without a change changes nothing, a wrong value in a clos
 
 test('Enter in a field of a dialog keeps what was typed', async ({ page }) => {
   await openExample(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await press(page, 'Settings');
   const pv = page.locator('dialog [name="pvKw"]');
   await pv.evaluate((el) => { for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; });
   await pv.fill('7.5');
   await pv.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect.poll(async () => (await project(page)).settings.pvKw).toBe(7.5);
+});
+
+test('furniture lines up while it is dragged; the bar at it copies, turns and deletes', async ({ page }) => {
+  await openExample(page);
+  await mode(page, /Floor plan/);
+  const f = await floor(page), a = f.fixtures.find((x) => x.type === 'island') ?? f.fixtures.toSorted((p, q) => q.w * q.d - p.w * p.d)[0], b = f.fixtures.find((x) => x.roomId === a.roomId && x !== a);
+  await clickPlan(page, a);
+  const bar = page.getByRole('toolbar', { name: 'What is selected' }); await expect(bar).toBeVisible();
+  const from = await onScreen(page, a), to = await onScreen(page, { x: b.x + 0.04, y: a.y + 0.25 });
+  await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move((from.x + to.x) / 2, to.y, { steps: 3 }); await page.mouse.move(to.x, to.y, { steps: 3 });
+  await expect(page.locator('#canvas .guides line').first()).toBeAttached(); await expect(bar).toBeHidden();
+  await page.mouse.up(); await expect(page.locator('#canvas .guides')).toHaveCount(0);
+  const now = () => floor(page).then((x) => x.fixtures), count = f.fixtures.length, rot = a.rot ?? 90;
+  await bar.getByRole('button', { name: /Rotate/ }).click(); expect((await now()).find((x) => x.id === a.id).rot).toBe((rot + 90) % 360);
+  await bar.getByRole('button', { name: 'Duplicate' }).click(); expect(await now()).toHaveLength(count + 1);
+  await bar.getByRole('button', { name: 'Delete' }).click(); expect(await now()).toHaveLength(count); await expect(bar).toBeHidden();
+});
+
+test('a door is shown where it would come before the click', async ({ page }) => {
+  await openExample(page);
+  await mode(page, /Floor plan/);
+  await page.keyboard.press('d');
+  const w = (await floor(page)).walls.filter((x) => !x.exterior).sort((p, q) => Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) - Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y))[0], q = await onScreen(page, { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 });
+  await page.mouse.move(q.x, q.y); await expect(page.locator('#canvas .ghost')).toBeAttached();
 });

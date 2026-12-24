@@ -5,7 +5,7 @@ const value = (p) => p?.north; // what change() changes
 const APP = ({ app, frame }) => ({
   name: app.locator('#projectName'),
   start: async () => { await app.locator('dialog [data-choice=example]').click(); await expect(app.locator('#cloud')).not.toHaveAttribute('data-state', 'loose'); },
-  another: async () => { await app.locator('#btnNew').click(); await app.locator('dialog [data-choice=empty]').click(); },
+  another: async () => { await app.locator('#menuBtn').click(); await app.locator('#btnNew').click(); await app.locator('dialog [data-choice=empty]').click(); },
   rename: async (n) => { await app.locator('#projectName').fill(n); await app.locator('#projectName').press('Tab'); },
   change: (n) => frame().evaluate((v) => window.__app.store.commit((p) => { p.north = v; }), n),
   value: () => frame().evaluate(() => window.__app.store.project.north),
@@ -102,9 +102,9 @@ test('the picture under a plan is in the file, and comes back when the browser h
 });
 test('languages, the report and the drawings work inside Nextcloud', async ({ device }) => {
   const a = await begin(device);
-  await a.app.locator('#lang').selectOption('nl'); await expect(a.app.locator('#cloud')).toContainText('Bewaard'); await expect(a.app.locator('#btnSave')).toHaveText('Downloaden');
-  for (const b of ['#btnReport', '#btnDrawings']) { const [w] = await Promise.all([a.context.waitForEvent('page'), a.app.locator(b).click()]); await expect(w.locator('#print')).toBeVisible(); await expect(w.locator('svg').first()).toBeVisible(); await w.close(); }
-  await expect(a.app.locator('footer a').first()).toHaveAttribute('href', /^https:\/\/bvweerd\.github\.io\//);
+  await a.app.locator('#menuBtn').click(); await a.app.locator('#lang').selectOption('nl'); await expect(a.app.locator('#cloud')).toContainText('Bewaard'); await expect(a.app.locator('#btnSave')).toHaveText('Downloaden');
+  for (const b of ['#btnReport', '#btnDrawings']) { await a.app.locator('#outBtn').click(); const [w] = await Promise.all([a.context.waitForEvent('page'), a.app.locator(b).click()]); await expect(w.locator('#print')).toBeVisible(); await expect(w.locator('svg').first()).toBeVisible(); await w.close(); }
+  await expect(a.app.locator('a[href*="bvweerd.github.io"]').first()).toHaveAttribute('href', /^https:\/\/bvweerd\.github\.io\//);
 });
 test('without an account there is nothing to see', async ({ page }) => {
   for (const p of ['', 'frame', 'data/nl']) { await page.goto(`${SITE}/index.php/apps/${ID}/${p}`); await expect(page.locator('#user')).toBeVisible(); }

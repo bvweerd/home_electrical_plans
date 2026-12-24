@@ -3,9 +3,10 @@ import { renderFloor, floorBounds, DRAWING_CSS, PROGRESS, PROGRESS_ORDER } from 
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, isLight } from '../core/types.js';
 import { dist, centroid, closestOnSegment, sub, dot, pointInPoly } from '../core/geom.js';
 import { roomAt } from '../import/rooms.js';
-import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin, jointAt, moveJoint, moveWall, followWalls, snapFloor, restoreFloor } from './edit.js';
+import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin, jointAt, moveJoint, moveWall, followWalls, snapFloor, restoreFloor, roomAtPoint } from './edit.js';
 import { positionOf, nameOf, nudge, roundPosition, resizeOpening, resizeFixture, sidesOf, objectsByRoom } from './position.js';
 import { t } from './i18n.js';
+import { align, spaces, placeBar } from './common/onplan.js';
 import { explain } from '../core/why.js';
 import { floorsOf } from '../core/model.js';
 
@@ -49,6 +50,7 @@ export class Canvas {
     this.view.k = Math.min(r.width / b.w, r.height / b.h);
     this.view.x = b.x - (r.width / this.view.k - b.w) / 2;
     this.view.y = b.y - (r.height / this.view.k - b.h) / 2;
+    this.home = { ...this.view };
     this.render();
   }
   zoom(f, cx, cy) {
@@ -67,7 +69,7 @@ export class Canvas {
   }
 
   setTool(tool, arg = null) {
-    this.tool = tool; this.toolArg = arg; this.draft = null;
+    this.tool = tool; this.toolArg = arg; this.draft = null; this.hover = null;
     this.svg.classList.toggle('tool-select', tool === 'select');
     this.svg.classList.toggle('tool-draw', tool !== 'select');
     this.app.onTool?.(tool, arg);
@@ -112,10 +114,53 @@ export class Canvas {
       const p = makePoint(f, this.toolArg, this.hover);
       if (p) overlay += `<g class="ghost">${renderFloor(this.store.project, b, { ...f, walls: [], openings: [], rooms: [], fixtures: [], panels: [], points: [p], background: null }, { layers: new Set(['points']), t })}</g>`;
     }
+    if (this.hover && (this.tool === 'door' || this.tool === 'window' || this.tool.startsWith('fixture:'))) overlay += this.buildGhost(f, b);
+    overlay += this.guidesSvg();
     this.size = this.svg.getBoundingClientRect();
     const grid = this.layers.has('grid') ? this.gridSvg() : '';
     if (this.mode === 'routes') overlay += this.routeOverlay();
     this.svg.innerHTML = `<style>${DRAWING_CSS}</style><g transform="scale(${v.k}) translate(${-v.x} ${-v.y})">${grid}<g id="scene">${scene}</g><g id="overlay">${overlay}</g></g>${this.rulersSvg()}`;
+    this.bar();
+  }
+
+  /** The bar of buttons at one selected object; not while it is dragged. */
+  bar() {
+    const bar = this.svg.parentElement?.querySelector('#actbar'), st = this.store, id = st.selected.size === 1 ? [...st.selected][0] : null, fd = id && st.find(id);
+    if (!bar) return;
+    const kind = fd?.floor === st.floor && this.tool === 'select' && !this.drag && (this.mode === 'plan' || this.mode === 'points') && MODES[this.mode].pick.includes(fd.kind) ? fd.kind : null;
+    if (!kind) { bar.hidden = true; return; }
+    bar.querySelector('[data-act=duplicate]').hidden = !['points', 'fixtures', 'openings'].includes(kind); bar.querySelector('[data-act=rotate]').hidden = kind !== 'fixtures';
+    const r = this.size, v = this.view, box = this.boxOf(fd.floor, kind, fd.obj);
+    placeBar(bar, box && { left: r.left + (box.x0 - v.x) * v.k, right: r.left + (box.x1 - v.x) * v.k, top: r.top + (box.y0 - v.y) * v.k, bottom: r.top + (box.y1 - v.y) * v.k }, this.svg, 34);
+  }
+  /** The box round an object. */
+  boxOf(f, kind, o) {
+    if (kind === 'fixtures') { const q = sidesOf(o); return { x0: q.left.x, x1: q.right.x, y0: q.top.y, y1: q.bottom.y }; }
+    const w = kind === 'openings' ? f.walls.find((x) => x.id === o.wallId) : null, L = w ? dist(w.a, w.b) || 1 : 1;
+    const pts = kind === 'walls' ? [o.a, o.b] : kind === 'rooms' ? o.poly : w ? [-1, 1].map((s) => { const d = (o.t + (s * o.width) / 2) / L; return { x: w.a.x + (w.b.x - w.a.x) * d, y: w.a.y + (w.b.y - w.a.y) * d }; }) : o.x != null ? [o] : null;
+    return pts && { x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), y1: Math.max(...pts.map((p) => p.y)) };
+  }
+  /** Furniture lines up with other furniture and with the room, a ceiling point with other ceiling points and the middle of the room. */
+  lineUp(f, kind, o) {
+    this.guides = null;
+    const ceiling = (x) => POINT_TYPES[x.type]?.mount === 'ceiling';
+    if (kind !== 'fixtures' && !(kind === 'points' && ceiling(o))) return;
+    const box = this.boxOf(f, kind, o), mine = (kind === 'fixtures' ? f.fixtures : f.points.filter(ceiling)).filter((x) => x !== o).map((x) => this.boxOf(f, kind, x));
+    const room = roomAtPoint(f, o), others = room ? [...mine, this.boxOf(f, 'rooms', room)] : mine, a = align(box, others, 7 / this.view.k);
+    if (a.dx) o.x = Math.round((o.x + a.dx) * 1000) / 1000; if (a.dy) o.y = Math.round((o.y + a.dy) * 1000) / 1000;
+    this.guides = { lines: a.lines, spaces: kind === 'fixtures' ? spaces(this.boxOf(f, kind, o), mine) : [] };
+  }
+  guidesSvg() {
+    const g = this.guides, k = this.view.k;
+    if (!g) return '';
+    return `<g class="guides" stroke-width="${1.5 / k}">${g.lines.map(([a, b, c, d]) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke-dasharray="${5 / k} ${4 / k}"/>`).join('')}</g>${g.spaces.map(([a, b, c, d]) => this.dim({ x: a, y: b }, { x: c, y: d }, 0)).join('')}`;
+  }
+  /** A door, window or piece of furniture where it would come, on a copy of the floor. */
+  buildGhost(f, b) {
+    const copy = { ...f, openings: [], fixtures: [], rooms: this.tool === 'fixture:' ? f.rooms : [], points: [], panels: [], background: null };
+    if (this.tool.startsWith('fixture:')) addFixture(copy, this.toolArg, this.hover); else addOpening(copy, this.tool, this.hover, { width: this.tool === 'door' ? this.app.toolOpts.doorWidth : this.app.toolOpts.windowWidth });
+    if (!copy.openings.length && !copy.fixtures.length) return '';
+    return `<g class="ghost">${renderFloor(this.store.project, b, { ...copy, rooms: [], walls: copy.openings.length ? f.walls.filter((w) => w.id === copy.openings[0].wallId) : [] }, { layers: new Set(['fixtures']), t })}</g>`;
   }
 
   /** The distances of an object to the corners (the nearest one bold), and handles to change its size. */
@@ -129,7 +174,9 @@ export class Canvas {
       s += this.dim(at(0), at(x.a), out, x.near === 'a') + this.dim(at(x.len - x.b), at(x.len), out, x.near === 'b');
       if (ow) s += this.dim(at(x.a), at(x.len - x.b), out);
     }
-    const handle = (side, q) => `<g class="handle size" data-size="${side}" data-of="${o.id}"><circle class="hit" cx="${q.x}" cy="${q.y}" r="${13 / k}"/><circle cx="${q.x}" cy="${q.y}" r="${6 / k}" stroke-width="${2 / k}"/></g>`;
+    // on something small the handles leave its middle free, to drag it by
+    const small = kind === 'fixtures' ? Math.min(o.w ?? FIXTURE_TYPES[o.type]?.w ?? 0.6, o.d ?? FIXTURE_TYPES[o.type]?.d ?? 0.6) : o.width ?? 1, reach = Math.max(5, Math.min(13, (small * k) / 2 - 5));
+    const handle = (side, q) => `<g class="handle size" data-size="${side}" data-of="${o.id}"><circle class="hit" cx="${q.x}" cy="${q.y}" r="${reach / k}"/><circle cx="${q.x}" cy="${q.y}" r="${Math.min(6, reach) / k}" stroke-width="${2 / k}"/></g>`;
     // only when the object is large enough on the screen to be dragged between its handles
     if (ow && o.width * k > 44) {
       const L = dist(ow.a, ow.b), at = (d) => ({ x: ow.a.x + (ow.b.x - ow.a.x) * d / L, y: ow.a.y + (ow.b.y - ow.a.y) * d / L });
@@ -232,7 +279,14 @@ export class Canvas {
     s.addEventListener('dblclick', (e) => this.dbl(e));
     s.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', (e) => this.key(e));
-    new ResizeObserver(() => this.render()).observe(s);
+    // another size: what fitted fits again, else the middle of the view stays the middle
+    let was = null;
+    new ResizeObserver(() => {
+      const r = s.getBoundingClientRect(), v = this.view, h = this.home;
+      if (h && h.k === v.k && h.x === v.x && h.y === v.y) { this.fit(); }
+      else { if (was && r.width) { v.x += (was.width - r.width) / 2 / v.k; v.y += (was.height - r.height) / 2 / v.k; } this.render(); }
+      was = r;
+    }).observe(s);
   }
 
   targetOf(e) {
@@ -242,7 +296,8 @@ export class Canvas {
     // symbols and walls are thin lines: what is near the cursor wins over what lies under it (a room), so you
     // do not have to hit the line exactly. Only what the mode works on can be picked.
     const pick = MODES[this.mode].pick;
-    const ids = [this.nearestPoint(e), this.mode === 'plan' ? this.nearestBuilt(e) : null, el?.dataset.id];
+    const ids = [this.nearestPoint(e), this.mode === 'plan' ? this.nearestBuilt(e) : null, el?.dataset.id,
+      ...document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest('#canvas [data-id]')?.dataset.id)]; // also what lies under a symbol
     for (const id of ids) {
       const found = id && this.store.find(id);
       if (found && pick.includes(found.kind)) return { id, ...found };
@@ -631,14 +686,14 @@ export class Canvas {
         if (!fd || fd.floor !== st.floor) continue;
         const pos = id === this.drag.primary ? p : { x: fd.obj.x + delta.x, y: fd.obj.y + delta.y };
         moveObject(fd.floor, fd.kind, fd.obj, pos, delta);
-        if (st.selected.size === 1) roundPosition(fd.floor, fd.kind, fd.obj);
+        if (st.selected.size === 1) { roundPosition(fd.floor, fd.kind, fd.obj); if (!e.altKey) this.lineUp(fd.floor, fd.kind, fd.obj); else this.guides = null; }
       }
       this.redrawObject();
       return;
     }
     if (this.draft?.rect) { this.draft.rect.c = snapDraw(st.floor, p); this.render(); return; }
     if (this.tool === 'wall' && this.draft) { this.draft.cursor = snapDraw(st.floor, p, this.draft.pts.at(-1)); this.render(); return; }
-    if (this.tool.startsWith('point:')) { this.hover = p; this.render(); }
+    if (/^(point|fixture):|^(door|window)$/.test(this.tool) && e.pointerType !== 'touch') { this.hover = p; this.render(); }
   }
 
   /** Hover card: what the point under the cursor is, its group and why it is there. */
@@ -675,7 +730,7 @@ export class Canvas {
   dragOver(tool, arg, e) {
     const r = this.svg.getBoundingClientRect();
     const inside = e && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (tool === 'point:' && inside) { this.tool = 'point:'; this.toolArg = arg; this.hover = this.toWorld(e); }
+    if (/^(point|fixture):$/.test(tool) && inside) { this.tool = tool; this.toolArg = arg; this.hover = this.toWorld(e); }
     else this.hover = null;
     this.render();
     return inside;
@@ -718,7 +773,8 @@ export class Canvas {
   }
 
   up(e) {
-    const st = this.store;
+    const st = this.store, had = this.drag;
+    this.guides = null;
     if (this.drag?.pan) this.svg.classList.remove('panning');
     if (this.drag?.pan && this.drag.room && Math.hypot(e.clientX - this.drag.sx, e.clientY - this.drag.sy) < 6) st.select(this.drag.room);
     if (this.drag?.route) { const d = this.drag; this.drag = null; this.routeUp(d); this.render(); return; }
@@ -735,6 +791,7 @@ export class Canvas {
       this.render();
     }
     this.drag = null;
+    if (had) this.render();
   }
 
   /** While an object moves: the drawing and the numbers in the side panel. */
@@ -825,6 +882,7 @@ export class Canvas {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); st.redo(); return; }
     if (e.key === 'Escape') { if (this.draft) { this.draft = null; this.render(); } else this.setTool('select'); return; }
     if (e.key === 'Enter' && this.tool === 'wall') { this.draft = null; this.render(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && st.selected.size) { e.preventDefault(); this.app.duplicateSelected(); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && st.selected.size) {
       e.preventDefault();
       st.commit((p) => deleteIds(p, [...st.selected]));

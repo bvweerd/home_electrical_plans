@@ -1,6 +1,6 @@
 // Every screen, language and colour scheme: accessible (axe), no sideways overflow, no missing texts.
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, openExample, clickPlan, floor } from './app.mjs';
+import { test, expect, openExample, clickPlan, floor, press } from './app.mjs';
 
 async function check(page, what) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -36,7 +36,8 @@ for (const [lang, scheme] of [['en', 'light'], ['en', 'dark'], ['sv', 'light'], 
       await page.locator('[data-act="clearFocus"]').click();
     }
     for (const button of ['btnSettings', 'btnHelp']) {
-      await page.locator(`#${button}`).click();
+      if (!await page.locator(`#${button}`).isVisible()) { await page.locator('#menuBtn').click(); await check(page, 'menu'); }
+      await page.locator(`#${button}, [data-for=${button}]`).filter({ visible: true }).click();
       await expect(page.locator('dialog')).toBeVisible();
       await check(page, button);
       await page.keyboard.press('Escape');

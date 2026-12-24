@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Plan Swedish home electrical installations from a floor plan",
   "scripts": {
+    "common": "node tools/common.mjs",
     "test": "node --test test/*.test.mjs",
     "check": "node tools/check.mjs && node tools/layers.mjs",
     "layers": "node tools/layers.mjs",

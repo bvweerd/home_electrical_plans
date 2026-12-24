@@ -1,8 +1,8 @@
 // What the installer fills in: address and installer, and the measured values.
-import { test, expect, openExample, project, tab, panel } from './app.mjs';
+import { test, expect, openExample, project, tab, panel, press } from './app.mjs';
 
 async function openReport(page) {
-  const [report] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Report / print' }).click()]);
+  const [report] = await Promise.all([page.waitForEvent('popup'), press(page, 'Report / print')]);
   await expect(report.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible();
   return report;
 }
@@ -12,7 +12,7 @@ const shot = (target, name, info) => target.screenshot({ path: `tools/out/${name
 test('address and installer: from the settings to the protocol and the title block, not into a link', async ({ page, context }, info) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openExample(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await press(page, 'Settings');
   await page.getByLabel('Address', { exact: true }).fill('Storgatan 1, 123 45 Lund');
   await page.getByLabel(/Property designation/).fill('Lunden 4:12');
   await page.getByLabel('Installer: company').fill('El & Son AB');
@@ -25,7 +25,7 @@ test('address and installer: from the settings to the protocol and the title blo
   await expect(report.locator('.protocol')).toContainText('El & Son AB · Kim Berg · SE-77');
   await expect(report.locator('.sheet svg').first()).toContainText(/Storgatan 1, 123 45 Lund\s*Property\s*Lunden 4:12/);
   await shot(report.locator('.sheet svg').first(), 'sheet', info);
-  await page.getByRole('button', { name: 'Copy link' }).click();
+  await press(page, 'Copy link');
   await expect(page.getByRole('status')).toContainText('without the background image, the address and the names');
   const other = await context.newPage();
   await other.goto(await page.evaluate(() => navigator.clipboard.readText()));
@@ -33,7 +33,7 @@ test('address and installer: from the settings to the protocol and the title blo
   await expect(other.getByRole('status')).toContainText('Plan loaded from the link');
   expect((await project(other)).details).toBeUndefined();
   // the field is empty again after it was cleared
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await press(page, 'Settings');
   await page.getByLabel('Address', { exact: true }).fill('');
   await page.getByRole('button', { name: 'Save' }).last().click();
   expect((await project(page)).details.address).toBeUndefined();

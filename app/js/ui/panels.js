@@ -16,6 +16,7 @@ import { openingCentre, wallInfo } from '../suggest/roomgeo.js';
 import { explain } from '../core/why.js';
 import { allowRemoved } from '../core/removed.js';
 import { t, language, linkLabels } from './i18n.js';
+import { runColour } from '../output/drawing.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const opts = (map, cur, label = (v) => v.label ?? v) => Object.entries(map).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(t(label(v)))}</option>`).join('');
@@ -64,6 +65,7 @@ export class SidePanel {
       x.classList.toggle('on', on);
       x.setAttribute('aria-selected', on);
       x.tabIndex = on ? 0 : -1;
+      if (on) this.tabs.scrollLeft = x.offsetLeft - this.tabs.offsetLeft - 40; // on a phone the tabs scroll sideways
     }
     this.el.setAttribute('aria-labelledby', `tab-${tab}`);
     this.render();
@@ -95,7 +97,7 @@ export class SidePanel {
     const an = this.app.analysis;
     if (an && tc) {
       const e = an.checks.filter((m) => m.level === 'error').length, w = an.checks.filter((m) => m.level === 'warn').length;
-      tc.textContent = `${t('Checks')}${e ? ` · ${e}✖` : ''}${w ? ` · ${w}!` : ''}`;
+      tc.innerHTML = `${esc(t('Checks'))}${e ? ` <span class="badge error">${e}</span>` : w ? ` <span class="badge warn">${w}</span>` : ''}`;
     }
   }
 
@@ -347,7 +349,8 @@ export class SidePanel {
     const st = this.store, f = st.floor, an = this.app.analysis;
     let h = `<h3>${esc(t(st.building.name))} · ${esc(t(f.name))}</h3>`;
     const A = f.rooms.reduce((s, r) => s + area(r.poly), 0);
-    h += `<p class="muted">${f.rooms.length} ${esc(t('rooms'))} · ${A.toFixed(0)} m² · ${f.points.length} ${esc(t('points'))}</p>`;
+    const stat = (v, what) => `<div><b>${v}</b><span class="muted">${esc(what)}</span></div>`;
+    h += `<div class="stats">${stat(f.rooms.length, t('rooms'))}${stat(`${A.toFixed(0)} m²`, t('area'))}${stat(f.points.length, t('points'))}</div>`;
     if (!f.walls.length && !f.rooms.length) {
       h += `<p>${esc(t('Start by importing a floor plan, drawing walls, or using a template (New).'))}</p><div class="row"><button class="btn primary" data-act="import">${esc(t('Import floor plan'))}</button><button class="btn" data-act="new">${esc(t('Templates'))}</button></div>`;
     } else if (!f.points.length) {
@@ -366,8 +369,11 @@ export class SidePanel {
     if (!an) return '';
     const order = { error: 0, warn: 1, info: 2 };
     const ms = an.checks.slice().sort((a, b) => order[a.level] - order[b.level]);
-    return `<p class="muted">${esc(t('Checked against the rules below. Click a message to select the objects.'))}</p>` +
-      ms.map((m, i) => `<${m.ids.length ? 'button' : 'div'} class="msg ${m.level}" data-msg="${i}" data-ids="${esc(m.ids.join(','))}">${esc(messageText(m, t))}${m.source ? `<small>${esc(m.source)}</small>` : ''}</${m.ids.length ? 'button' : 'div'}>`).join('');
+    const row = (m, i) => `<${m.ids.length ? 'button' : 'div'} class="msg ${m.level}" data-msg="${i}" data-ids="${esc(m.ids.join(','))}">${esc(messageText(m, t))}${m.source ? `<small>${esc(m.source)}</small>` : ''}</${m.ids.length ? 'button' : 'div'}>`;
+    const part = (level) => ms.map((m, i) => (m.level === level ? row(m, i) : '')).filter(Boolean), errors = part('error'), warnings = part('warn'), notes = part('info');
+    const block = (title, list) => (list.length ? `<h3>${esc(title)} <span class="muted">${list.length}</span></h3>${list.join('')}` : '');
+    // what asks for a decision stands open; what is only good to know is one line until it is opened
+    return `${errors.length + warnings.length ? `<p class="muted">${esc(t('Checked against the rules below. Click a message to select the objects.'))}</p>` : `<p class="allgood">✓ ${esc(t('Nothing to solve.'))}</p>`}${block(t('To solve'), errors)}${block(t('To look at'), warnings)}${notes.length ? this.fold('notes', `${t('Good to know')} (${notes.length})`, notes.join('')) : ''}`;
   }
 
   // --- groups --------------------------------------------------------------------------------------------
@@ -397,7 +403,7 @@ export class SidePanel {
 
   groupRow(c) {
     const rooms = (c.rooms ?? []).map((n) => roomText(n, t)).join(', ');
-    return `<button class="listrow" data-key="${esc(c.key)}"><b>${esc(c.numberLabel)} · ${esc(t(c.label))}</b><span class="muted">${esc([rooms, `${c.curve}${c.prot}`, c.cable, c.rcd, c.kind === 'feed' ? '' : `${t('Points')}: ${c.points.length}`, this.testState(this.testRows(c))].filter(Boolean).join(' · '))}</span></button>`;
+    return `<button class="listrow" data-key="${esc(c.key)}"><b><span class="no" style="--c:${runColour(c.number)}">${esc(c.numberLabel)}</span> ${esc(t(c.label))}</b><span class="muted">${esc([rooms, `${c.curve}${c.prot}`, c.cable, c.rcd, c.kind === 'feed' ? '' : `${t('Points')}: ${c.points.length}`, this.testState(this.testRows(c))].filter(Boolean).join(' · '))}</span></button>`;
   }
 
   /** One group: what is usually changed first, the rest with its automatic value under More options. */
@@ -548,9 +554,9 @@ export class SidePanel {
         h += `<h4>${esc(names[bi] ?? '')}</h4>`;
         blk.forEach((c, i) => {
           const fixedPhase = c.poles === 3 || b.phases === 1;
-          const what = `${c.numberLabel} · ${t(c.label)}`, facts = [(c.rooms ?? []).map((n) => roomText(n, t)).join(', '), c.phase, `${c.curve}${c.prot}`].filter(Boolean).join(' · ');
-          if (this.openRow !== c.key) { h += `<button class="listrow" data-arrange="${esc(c.key)}" aria-expanded="false"><b>${esc(what)}</b><span class="muted">${esc(facts)}</span></button>`; return; }
-          h += `<div class="openrow"><button class="listrow" data-arrange="${esc(c.key)}" aria-expanded="true"><b>${esc(what)}</b><span class="muted">${esc(facts)}</span></button>`;
+          const no = `<span class="no" style="--c:${runColour(c.number)}">${esc(c.numberLabel)}</span>`, what = t(c.label), facts = [(c.rooms ?? []).map((n) => roomText(n, t)).join(', '), c.phase, `${c.curve}${c.prot}`].filter(Boolean).join(' · ');
+          if (this.openRow !== c.key) { h += `<button class="listrow" data-arrange="${esc(c.key)}" aria-expanded="false"><b>${no} ${esc(what)}</b><span class="muted">${esc(facts)}</span></button>`; return; }
+          h += `<div class="openrow"><button class="listrow" data-arrange="${esc(c.key)}" aria-expanded="true"><b>${no} ${esc(what)}</b><span class="muted">${esc(facts)}</span></button>`;
           if (c.kind === 'feed') h += `<p class="muted">${esc(t('Change the feed at the sub-panel below.'))}</p>`;
           else {
             h += field('RCD', this.rcdSelect(b, c, c.key));

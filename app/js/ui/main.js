@@ -15,12 +15,15 @@ import { pointSymbol } from '../output/symbols.js';
 import { normalise, newProject, uid, floorsOf } from '../core/model.js';
 import { allowRemoved } from '../core/removed.js';
 import { POINT_TYPES } from '../core/types.js';
-import { deleteIds } from './edit.js';
+import { deleteIds, duplicateObjects, rotateFixture } from './edit.js';
 import { floorDxf } from '../output/dxf.js';
 import { nextRevision } from '../output/documents.js';
 import { host, key, dataUrl } from './host.js';
 import { Shelf, bare, heal } from './shelf.js';
 import { cloudMenu } from './cloudmenu.js';
+import { icon, drawIcons } from './common/icons.js';
+import { menu, toast, toastUndo, download } from './common/shell.js';
+import { dragOut } from './common/onplan.js';
 
 /** The picture under the example, as its file names it: an address that holds only on the public site. */
 const EXAMPLE_PICTURE = '../docs/img/example-floorplan.png';
@@ -75,6 +78,7 @@ class App {
     const [rooms, placement, catalog, why, labour] = await Promise.all(['rules/room_types.yaml', 'rules/placement.yaml', 'catalog/materials_se.yaml', 'rules/why.yaml', 'rules/labour.yaml'].map((u) => fetch(dataUrl(u)).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => parseYaml(s))));
     this.rules = { rooms, placement, catalog, why, labour };
     await this.setLanguage(lang);
+    drawIcons();
     this.buildTools();
     this.bindTop();
     // project: share link → autosave → welcome dialog with the example behind it
@@ -109,7 +113,7 @@ class App {
   /** In Nextcloud: the plan that was open here, else the latest file, else the example, which is no file until it is changed. */
   async startCloud() {
     const { store } = this, shelf = /** @type {Shelf} */ (store.shelf), last = shelf.last();
-    $('btnSave').dataset.key = 'Download'; // plans are saved by themselves: this button makes a copy
+    $('btnSave').querySelector('span').dataset.key = 'Download'; // plans are saved by themselves: this button makes a copy
     translateDom();
     const png = await (await fetch(new URL('../../examples/example-floorplan.png', import.meta.url))).blob();
     this.picture = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(png); });
@@ -159,7 +163,7 @@ class App {
     const sym = (type) => {
       const pt = POINT_TYPES[type];
       const wall = pt.mount === 'wall';
-      return `<svg viewBox="-0.45 -0.15 0.9 0.9" aria-hidden="true">${wall ? '<line x1="-0.45" y1="0" x2="0.45" y2="0" stroke="currentColor" stroke-width="0.05" opacity=".4"/>' : ''}${pointSymbol({ x: 0, y: wall ? 0 : 0.3, h: wall ? 1 : null, angle: 90, sockets: pt.sockets }, pt.sym)}</svg>`;
+      return `<svg viewBox="-0.22 -0.05 0.44 0.44" aria-hidden="true">${wall ? '<line x1="-0.3" y1="0" x2="0.3" y2="0" stroke="currentColor" stroke-width="0.04" opacity=".4"/>' : ''}${pointSymbol({ x: 0, y: wall ? 0 : 0.17, h: wall ? 1 : null, angle: 90, sockets: pt.sockets }, pt.sym)}</svg>`;
     };
     const mode = this.canvas.mode;
     let h = btn('select', '', svg(ICONS.select), 'Select') + btn('pan', '', svg(ICONS.pan), 'Pan') + '<hr>';
@@ -178,7 +182,6 @@ class App {
     el.onclick = (e) => {
       const b = e.target.closest('[data-tool]');
       if (!b) return;
-      if (this.paletteDragged) { this.paletteDragged = false; return; }
       this.canvas.setTool(b.dataset.tool, b.dataset.arg || null);
     };
     // drag a point, furniture or panel from the palette onto the drawing
@@ -186,28 +189,12 @@ class App {
       const b = e.target.closest('[data-tool]');
       if (!b || !['point:', 'fixture:', 'panel:'].includes(b.dataset.tool) || e.button !== 0) return;
       const tool = b.dataset.tool, arg = b.dataset.arg;
-      const sx = e.clientX, sy = e.clientY;
-      let on = false;
-      const move = (ev) => {
-        if (!on && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
-        if (!on) { on = true; document.body.classList.add('dragging-tool'); }
-        this.canvas.dragOver(tool, arg, ev);
-      };
-      const up = (ev) => {
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', up);
-        window.removeEventListener('pointercancel', up);
-        if (!on) return;
-        if (ev.type === 'pointercancel') { document.body.classList.remove('dragging-tool'); this.canvas.dragOver(tool, arg, null); this.canvas.setTool('select'); return; }
-        document.body.classList.remove('dragging-tool');
-        this.paletteDragged = true;
-        setTimeout(() => { this.paletteDragged = false; }, 0);
-        if (this.canvas.dragOver(tool, arg, ev)) this.canvas.drop(tool, arg, ev);
-        else this.canvas.setTool('select');
-      };
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
-      window.addEventListener('pointercancel', up);
+      const stop = () => { document.body.classList.remove('dragging-tool'); this.canvas.dragOver(tool, arg, null); this.canvas.setTool('select'); };
+      dragOut(e, {
+        over: (ev) => { document.body.classList.add('dragging-tool'); this.canvas.dragOver(tool, arg, ev); },
+        drop: (ev) => { const on = this.canvas.dragOver(tool, arg, ev); if (on) { document.body.classList.remove('dragging-tool'); this.canvas.drop(tool, arg, ev); } else stop(); },
+        stop,
+      });
     };
     this.onTool(this.canvas.tool, this.canvas.toolArg);
   }
@@ -215,7 +202,7 @@ class App {
   /** The mode switch above the drawing: Floor plan · Points · Routes (keys 1, 2, 3). */
   modeBar() {
     const el = $('modes');
-    el.innerHTML = Object.entries(MODE_INFO).map(([k, m], i) => `<button data-mode="${k}" class="${k === this.canvas.mode ? 'on' : ''}" aria-pressed="${k === this.canvas.mode}" title="${t(m.label)} (${i + 1})"><kbd>${i + 1}</kbd>${t(m.label)}</button>`).join('');
+    el.innerHTML = Object.entries(MODE_INFO).map(([k, m], i) => `<button data-mode="${k}" class="${k === this.canvas.mode ? 'on' : ''}" aria-pressed="${k === this.canvas.mode}" title="${t(m.label)} (${i + 1})">${t(m.label)}</button>`).join('');
     el.onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) this.setMode(b.dataset.mode); };
   }
 
@@ -250,12 +237,30 @@ class App {
       room: 'Click inside closed walls; Shift + drag for a rectangle.',
       calibrate: 'Click both ends of a known length.',
     };
-    $('hint').textContent = t(hints[tool] ?? (tool.startsWith('point:') ? 'Click to place; wall points snap to the wall.' : 'Click to place.'));
+    $('statusTip').textContent = $('hint').textContent = t(hints[tool] ?? (tool.startsWith('point:') ? 'Click to place; wall points snap to the wall.' : 'Click to place.'));
+    $('tip').classList.toggle('on', !['select', 'pan'].includes(tool)); // drawing: what to do stands on the plan, else below it
     if (!this.store.selected.size) this.side.render();
   }
 
   // --- top bar -------------------------------------------------------------------------------------------
   bindTop() {
+    // the menus: a choice closes them; on a phone the menu holds the buttons that have no room in the bar (data-for)
+    for (const id of ['menu', 'out']) menu($(id));
+    $('actbar').onclick = (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'delete') this.deleteSelected(); else if (act === 'rotate') this.rotateSelected(); else if (act === 'duplicate') this.duplicateSelected();
+      $('canvas').focus({ preventScroll: true });
+    };
+    $('toolStop').onclick = () => this.canvas.setTool('select');
+    // the panel on a small screen: only its tabs, half the screen or most of it
+    const sizes = ['low', 'mid', 'high'], size = (d) => {
+      const i = Math.max(0, Math.min(2, sizes.indexOf($('layout').dataset.side ?? 'mid') + d));
+      $('layout').dataset.side = sizes[i];
+      $('sideLess').disabled = i === 0; $('sideMore').disabled = i === 2;
+    };
+    $('sideLess').onclick = () => size(-1);
+    $('sideMore').onclick = () => size(1);
+    $('tabs').addEventListener('click', () => { if ($('layout').dataset.side === 'low') size(1); });
     $('btnNew').onclick = () => this.newDialog();
     $('btnOpen').onclick = () => $('fileOpen').click();
     $('fileOpen').onchange = async (e) => {
@@ -281,6 +286,7 @@ class App {
       this.download(`${this.fileName(this.store.project.name, b.name, f.name)}.dxf`, floorDxf(this.store.project, b, f, this.analysis, { t }), 'image/vnd.dxf');
     };
     $('btnHelp').onclick = () => this.dialogs.help();
+    window.addEventListener('pointerdown', (e) => { if (!e.target.closest('#layersBox')) closeLayers(); });
     window.addEventListener('keydown', (e) => { if (e.key === '?' && !e.target.closest('input, textarea, select, dialog')) this.dialogs.help(); });
     $('lang').onchange = (e) => {
       // the choice wins from ?lang= in the address, also after a reload
@@ -297,7 +303,8 @@ class App {
     const L = [['grid', 'Grid'], ['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['links', 'Switch links'], ['runs', 'Conduit routes'], ['data', 'Data cables']];
     $('layers').innerHTML = L.map(([k, l]) => `<label><input type="checkbox" data-layer="${k}"${this.canvas.layers.has(k) ? ' checked' : ''}> <span data-t>${l}</span></label>`).join('');
     translateDom($('layers'));
-    $('layersToggle').onclick = (e) => { const open = $('layersBox').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', open); };
+    const layersOpen = (open) => { $('layersBox').classList.toggle('open', open); $('layersToggle').setAttribute('aria-expanded', open); }, closeLayers = () => layersOpen(false);
+    $('layersToggle').onclick = () => layersOpen(!$('layersBox').classList.contains('open'));
     $('layers').onchange = (e) => {
       const k = e.target.dataset.layer;
       if (e.target.checked) this.canvas.layers.add(k); else this.canvas.layers.delete(k);
@@ -390,7 +397,7 @@ class App {
     const n = floors().reduce((s, f) => s + f.points.length, 0), g = this.analysis?.plan.boards.reduce((s, b) => s + b.circuits.length, 0) ?? 0;
     const unknown = floors().reduce((s, f) => s + f.rooms.filter((r) => !r.type).length, 0);
     if (unknown) { this.toast(t('Suggested: {n} points in {g} groups. {k} rooms without a type stayed empty; choose their type and press Suggest again.', { n, g, k: unknown }), 7000); return; }
-    this.toast(own ? t('Suggestions updated. Your own and edited objects were kept.') : t('Suggested: {n} points in {g} groups. Everything can be changed.', { n, g }));
+    this.toast(own ? t('Suggestions updated. Your own and edited objects were kept.') : t('Suggested: {n} points in {g} groups. Everything can be changed.', { n, g }), 7000, true);
   }
 
   /** Suggest again for one room; everything outside it stays as it is. */
@@ -410,10 +417,23 @@ class App {
     return parts.filter(Boolean).map((p) => t(p)).join(' - ').replace(/[\\/:*?"<>|]+/g, '_').trim();
   }
 
+  /** A quarter turn of the selected furniture. */
+  rotateSelected() {
+    const f = [...this.store.selected].map((id) => this.store.find(id)).filter((x) => x?.kind === 'fixtures');
+    if (f.length) this.store.commit(() => { for (const { obj } of f) { rotateFixture(obj); } });
+  }
+
+  /** A copy beside each selected object; the copies become the selection. */
+  duplicateSelected() {
+    const ids = this.store.commit(() => duplicateObjects(this.store.floor, [...this.store.selected]));
+    if (ids?.length) this.store.select(ids);
+  }
+
   deleteSelected() {
     const ids = [...this.store.selected];
     this.store.commit((p) => deleteIds(p, ids));
     this.store.select([]);
+    if (ids.length) this.toast(ids.length > 1 ? t('{n} objects removed.', { n: ids.length }) : t('Removed.'), 7000, true);
   }
 
   focusIds(ids, { keepTab = false } = {}) {
@@ -450,19 +470,27 @@ class App {
     if (!st.project) return;
     let h = '';
     for (const b of st.project.buildings) {
-      h += `<span class="bname">${escapeHtml(t(b.name))}</span>`;
+      if (st.project.buildings.length > 1) h += `<span class="bname">${escapeHtml(t(b.name))}</span>`;
       for (const f of b.floors.slice().sort((x, y) => x.level - y.level)) h += `<button class="chip${f === st.floor ? ' on' : ''}" data-b="${b.id}" data-f="${f.id}">${escapeHtml(t(f.name))}</button>`;
     }
-    h += `<button class="chip" data-add="floor" title="${t('Add a floor to this building')}">+ ${t('Floor')}</button><button class="chip" data-add="building">+ ${t('Building')}</button>`;
-    if (st.floor.points.length || st.floor.walls.length) h += `<button class="chip" data-add="import" title="${t('Replace this floor with an imported plan')}">${t('Import plan')}</button>`;
-    else h += `<button class="chip on" data-add="import">${t('Import plan')}</button>`;
-    if (st.project.buildings.length > 1 && st.building !== st.project.buildings[0]) h += `<button class="chip" data-add="delbuilding">✕ ${t('Remove building')}</button>`;
+    const item = (add, pic, label, title = '') => `<button data-add="${add}"${title ? ` title="${title}"` : ''}>${icon(pic)}<span>${label}</span></button>`;
+    h += `<button class="chip plus" id="addBtn" popovertarget="addMenu" title="${t('Add or import')}" aria-label="${t('Add or import')}">${icon('add')}</button><div id="addMenu" class="menu" popover>${item('floor', 'floor', t('Floor'), t('Add a floor to this building'))}${item('building', 'building', t('Building'))}${item('import', 'import', t('Import plan'), t('Replace this floor with an imported plan'))}`;
+    if (st.project.buildings.length > 1 && st.building !== st.project.buildings[0]) h += item('delbuilding', 'remove', t('Remove building'));
+    h += '</div>';
+    if (!st.floor.points.length && !st.floor.walls.length) h += `<button class="chip on" data-add="import">${t('Import plan')}</button>`;
     const el = $('floorbar');
     el.innerHTML = h;
+    // the menu opens under its button (the bar scrolls sideways on a phone)
+    $('addMenu').addEventListener('beforetoggle', () => {
+      const r = $('addBtn').getBoundingClientRect();
+      $('addMenu').style.top = `${r.bottom + 6}px`;
+      $('addMenu').style.left = `${Math.max(8, Math.min(r.left, innerWidth - 270))}px`;
+    });
     el.onclick = async (e) => {
       const c = e.target.closest('[data-f]');
       if (c) { st.setFloor(c.dataset.b, c.dataset.f); this.canvas.fit(); return; }
       const a = e.target.closest('[data-add]')?.dataset.add;
+      if (a) $('addMenu').hidePopover();
       if (a === 'floor') {
         const f = await this.dialogs.addFloor(st.building);
         if (f && f !== true) { st.commit(() => st.building.floors.push(f)); st.setFloor(st.building.id, f.id); this.canvas.fit(); }
@@ -533,19 +561,10 @@ class App {
   }
 
   // --- helpers -------------------------------------------------------------------------------------------
-  download(name, text, type) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type }));
-    a.download = name.replace(/[\\/:*?"<>|]+/g, '_');
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-  toast(msg, ms = 3500) {
-    const el = $('toast');
-    el.textContent = msg;
-    el.classList.add('on');
-    clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => el.classList.remove('on'), ms);
+  download(name, text, type) { download(name, text, type); }
+  /** A message; with undo a button that takes the last step back, as long as nothing came after it. */
+  toast(msg, ms = 3500, undo = false) {
+    if (undo) toastUndo(msg, t('Undo'), { last: () => this.store.undoStack.at(-1), undo: () => this.store.undo() }, ms); else toast(msg, null, ms);
   }
   status(s) { $('status').textContent = s; }
   askNumber(label, v) { return this.dialogs.askNumber(label, v); }

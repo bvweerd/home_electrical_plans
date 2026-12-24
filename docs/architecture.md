@@ -63,6 +63,24 @@ RCD and the place of the panel (no ids, those change with every suggestion run).
 whatever its number or name. A row with only the same key has changed: its values show as *measure again* and never count.
 Values without a row are kept apart until the user deletes them. The limits stand in `rules/placement.yaml` under `measurements`.
 
+## The interface
+
+- The bar has what is used all the time; the rest stands in the menu (`#menu`) or under *Print and export* (`#out`). Up to 900 px the buttons
+  with `.wide` give way to their doubles in the menu (`data-for` presses the real one).
+- On a phone the panel lies under the drawing in three sizes (`data-side` low, mid, high); a drawing that fitted fits again.
+- Checks: errors and warnings stand open, what is only good to know is folded into one line.
+- What removes something is done at once, with *Undo* in the message (`toast(…, true)`). Icons: `ui/common/icons.js`, one style.
+- Placing: a tool can be clicked or dragged onto the plan, and a ghost shows where it would come. What is selected has a bar with duplicate (Ctrl/⌘ + D), rotate and delete;
+  furniture and ceiling points line up with each other and with the room (Alt: free).
+
+## Shared with the other two apps
+
+The kitchen garden planner, the electrical planner and the building app look and work the same. `app/js/ui/common/` is byte for byte the
+same in all three: `icons.js` (one set of line icons), `shell.js` (menus, the message with *Undo*, a file to download) and `onplan.js`
+(guides, free space, the bar at what is selected, a tool dragged onto the plan). They know nothing of one app. To change one: change it
+here, run `npm run common -- --give` with the three repositories beside each other, and test all three. `npm run common` compares the files
+with `tools/common.json`; a test does the same, so that a change in one app only does not go unseen.
+
 ## Nextcloud
 
 The same app runs inside Nextcloud ([nextcloud.md](nextcloud.md)): there every plan is a file. `ui/host.js` tells where it runs; names in

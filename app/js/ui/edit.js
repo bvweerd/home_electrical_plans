@@ -311,6 +311,32 @@ export function deleteIds(project, ids) {
   return n;
 }
 
+/**
+ * A copy beside each point, piece of furniture, door or window; what hangs on a wall goes along that wall. Returns the
+ * ids of the copies. A switch keeps what it controls; the copy of a light is not linked yet.
+ */
+export function duplicateObjects(floor, ids) {
+  const out = [];
+  for (const id of ids) for (const [kind, prefix] of [['points', 'p'], ['fixtures', 'x'], ['openings', 'o']]) {
+    const o = floor[kind].find((x) => x.id === id);
+    if (!o) continue;
+    const c = { ...structuredClone(o), id: uid(prefix), origin: 'user', pinned: true };
+    if (kind === 'openings') {
+      const w = floor.walls.find((x) => x.id === o.wallId), L = w ? dist(w.a, w.b) : 0, step = o.width + 0.1;
+      c.t = r3(o.t + step + o.width / 2 <= L ? o.t + step : Math.max(o.width / 2, o.t - step));
+    } else {
+      // beside it as it lies on the plan: furniture its own width further, a point 30 cm
+      const turned = Math.round(((o.rot ?? 90) - 90) / 90) % 2 !== 0, a = ((o.angle ?? 0) * Math.PI) / 180, usual = FIXTURE_TYPES[o.type] ?? { w: 0.6, d: 0.6 };
+      const d = kind === 'fixtures' ? { x: (turned ? o.d ?? usual.d : o.w ?? usual.w) + 0.05, y: 0 } : POINT_TYPES[o.type]?.mount === 'wall' ? { x: -Math.sin(a) * 0.3, y: Math.cos(a) * 0.3 } : { x: 0.5, y: 0 };
+      const room = floor.rooms.find((r) => r.id === o.roomId), free = (q) => !room || pointInPoly(q, room.poly);
+      const plus = { x: r3(o.x + d.x), y: r3(o.y + d.y) }, minus = { x: r3(o.x - d.x), y: r3(o.y - d.y) };
+      moveObject(floor, kind, c, free(plus) || !free(minus) ? plus : minus, d);
+    }
+    floor[kind].push(c); out.push(c.id);
+  }
+  return out;
+}
+
 /** Rotate a fixture by 90°. */
 export function rotateFixture(x) { pin(x); x.rot = ((x.rot ?? 90) + 90) % 360; }
 

@@ -54,3 +54,16 @@ export async function dragPlan(page, from, to) {
 export const mode = (page, name) => page.getByRole('group', { name: 'Mode' }).getByRole('button', { name }).click();
 export const tab = (page, name) => page.getByRole('tab', { name }).click();
 export const panel = (page) => page.getByRole('tabpanel');
+
+/** Press a button by its name; what has no room in the bar stands in the menu or under "Print and export". */
+export async function press(page, name) {
+  const b = page.getByRole('button', { name: new RegExp(`^${name.replace(/[/().+]/g, '\\$&')}( |$)`) }).first(); // the rest: a key or an explanation
+  for (const opener of ['#menuBtn', '#outBtn']) {
+    if (await b.isVisible()) break;
+    if (!await page.locator(opener).isVisible()) continue;
+    await page.locator(opener).click();
+    if (await b.isVisible()) break;
+    await page.keyboard.press('Escape');
+  }
+  await b.click();
+}

@@ -4,6 +4,7 @@ import { ROOM_TYPES } from '../core/types.js';
 import { area, bbox, centroid } from '../core/geom.js';
 import { generateHouse, rectBuilding } from '../import/generate.js';
 import { t, linkLabels, infoButton } from './i18n.js';
+import { icon } from './common/icons.js';
 import { STATUS, DETAILS, nextRevision } from '../output/documents.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -64,6 +65,7 @@ export class Dialogs {
       ['Hover', 'Shows what a point is, its group and why it is there.'],
       ['Del', 'Delete the selection.'],
       ['R', 'Rotate furniture 90°.'],
+      ['Ctrl/⌘ + D', 'Duplicate the selection.'],
       ['Ctrl/⌘ + Z / Y', 'Undo / redo.'],
       ['F · + · −', 'Fit the drawing · zoom in · zoom out. Scroll to zoom, drag the background or hold Space to pan.'],
       ['Page Down / Up', 'On the drawing: select the next or previous object.'],
@@ -83,10 +85,10 @@ export class Dialogs {
     const html = `<h2>${esc(t(first ? 'Welcome' : 'New plan'))}</h2>
 <p class="muted">${esc(t('Plan the electrical installation of a Swedish home: points, groups, consumer unit, Ethernet and a priced shopping list. The result is a planning basis for your electrician.'))}</p>
 <div class="cards">
- <button class="card" data-choice="import"><b>${esc(t('Import a floor plan'))}</b><span class="muted">${esc(t('Image or PDF, with or without dimensions. Walls, doors, windows and rooms are detected; room names are read when possible.'))}</span></button>
- <button class="card" data-choice="example"><b>${esc(t('Open the example'))}</b><span class="muted">${esc(t('A small one-storey house, imported from a floor plan.'))}</span></button>
- <button class="card" data-choice="template"><b>${esc(t('Start from a template'))}</b><span class="muted">${esc(t('A generated house from size, bedrooms and floors; adjust it afterwards.'))}</span></button>
- <button class="card" data-choice="empty"><b>${esc(t('Empty plan'))}</b><span class="muted">${esc(t('Draw walls and rooms yourself.'))}</span></button>
+ <button class="card" data-choice="import">${icon('import')}<b>${esc(t('Import a floor plan'))}</b><span class="muted">${esc(t('Image or PDF, with or without dimensions. Walls, doors, windows and rooms are detected; room names are read when possible.'))}</span></button>
+ <button class="card" data-choice="example">${icon('building')}<b>${esc(t('Open the example'))}</b><span class="muted">${esc(t('A small one-storey house, imported from a floor plan.'))}</span></button>
+ <button class="card" data-choice="template">${icon('template')}<b>${esc(t('Start from a template'))}</b><span class="muted">${esc(t('A generated house from size, bedrooms and floors; adjust it afterwards.'))}</span></button>
+ <button class="card" data-choice="empty">${icon('draw')}<b>${esc(t('Empty plan'))}</b><span class="muted">${esc(t('Draw walls and rooms yourself.'))}</span></button>
 </div>
 <div class="buttons"><button class="btn" value="cancel" formnovalidate>${esc(t(first ? 'Close' : 'Cancel'))}</button></div>`;
     const choice = await this.open(html);

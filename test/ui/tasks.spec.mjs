@@ -1,7 +1,7 @@
 // The core tasks end to end, on a desktop and a phone.
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect, openExample, drawing, project, floor, clickPlan, dragPlan, mode, tab, panel } from './app.mjs';
+import { test, expect, openExample, drawing, project, floor, clickPlan, dragPlan, mode, tab, panel, press } from './app.mjs';
 
 test('start from a template: points, groups and a priced list appear', async ({ page }) => {
   await page.goto('?lang=en');
@@ -27,7 +27,7 @@ test('add a point from the toolbar, delete it, undo', async ({ page }) => {
   expect((await floor(page)).points).toHaveLength(n + 1);
   await page.keyboard.press('Control+z');
   expect((await floor(page)).points).toHaveLength(n);
-  await page.getByRole('button', { name: /Redo/ }).click();
+  await press(page, 'Redo');
   expect((await floor(page)).points).toHaveLength(n + 1);
 });
 
@@ -68,7 +68,7 @@ test('drag a wall: the room follows; draw a wall and undo it', async ({ page }) 
 
 test('change the main fuse in the settings: the checks follow, reload keeps it', async ({ page }) => {
   await openExample(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await press(page, 'Settings');
   await page.getByLabel('Main fuse (A)').selectOption('16');
   await page.getByRole('button', { name: 'Save' }).last().click();
   expect((await project(page)).settings.mainFuse).toBe(16);
@@ -79,7 +79,8 @@ test('change the main fuse in the settings: the checks follow, reload keeps it',
 
 test('add a garage: it gets a sub-panel with its own feed', async ({ page }) => {
   await openExample(page);
-  await page.getByRole('button', { name: '+ Building' }).click();
+  await page.getByRole('button', { name: 'Add or import' }).click();
+  await page.getByRole('button', { name: 'Building', exact: true }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Ground floor' })).toHaveCount(2);
   await tab(page, 'Panel');
@@ -90,7 +91,7 @@ test('add a garage: it gets a sub-panel with its own feed', async ({ page }) => 
 test('save to a file and open it again; a wrong file leaves the plan alone', async ({ page }) => {
   await openExample(page);
   const before = await project(page);
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save' }).click()]);
+  const [file] = await Promise.all([page.waitForEvent('download'), press(page, 'Save')]);
   const saved = fs.readFileSync(await file.path());
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.locator('#fileOpen').setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: saved });
@@ -108,7 +109,7 @@ test('a share link opens the plan without replacing the own one', async ({ page,
   await openExample(page);
   await page.getByLabel('Project name').fill('Shared house');
   await page.keyboard.press('Tab');
-  await page.getByRole('button', { name: 'Copy link' }).click();
+  await press(page, 'Copy link');
   await expect(page.getByRole('status')).toContainText('Link copied');
   const link = await page.evaluate(() => navigator.clipboard.readText());
   await page.getByLabel('Project name').fill('My own house');
@@ -160,10 +161,10 @@ test('a deleted suggestion stays away until it is asked for again', async ({ pag
 
 test('the drawings open as A3 sheets, numbered, with the north from the settings', async ({ page }) => {
   await openExample(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await press(page, 'Settings');
   await page.locator('dialog [name=north]').fill('45');
   await page.locator('dialog').getByRole('button', { name: 'Save' }).click();
-  const [set] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Drawings', exact: true }).click()]);
+  const [set] = await Promise.all([page.waitForEvent('popup'), press(page, 'Drawings')]);
   await expect(set.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible();
   const first = set.locator('.page svg.a3').first();
   await expect(first).toContainText('E60-01');
@@ -180,7 +181,7 @@ test('the drawings open as A3 sheets, numbered, with the north from the settings
 
 test('the report opens in its own window with drawing, schedule and disclaimer', async ({ page }) => {
   await openExample(page);
-  const [report] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Report / print' }).click()]);
+  const [report] = await Promise.all([page.waitForEvent('popup'), press(page, 'Report / print')]);
   await expect(report.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible();
   await expect(report.getByRole('heading', { name: 'Example: one-storey house' })).toBeVisible();
   await expect(report.locator('body')).toContainText('registered electrical installation company');
@@ -196,6 +197,7 @@ test('on site: tick off a point', async ({ page }) => {
 
 test('switch the language', async ({ page }) => {
   await openExample(page);
+  await page.locator('#menuBtn').click();
   await page.getByLabel('Language').selectOption('sv');
   await expect(page.getByRole('button', { name: 'Föreslå' })).toBeVisible();
   await page.reload();
