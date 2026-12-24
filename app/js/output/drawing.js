@@ -68,6 +68,9 @@ function pointTexts(floor, L, an, t, paper = false) {
   return out;
 }
 
+/** The same places for the screen, to keep while something is dragged: what is moving goes without its texts. */
+export const textsOf = (floor, { layers, analysis, t = ident }) => paperTexts(floor, layers, analysis, t);
+
 /** The texts of a floor on paper, each on a place of its own (labels.js). */
 function paperTexts(floor, L, an, t) {
   const at = pointTexts(floor, L, an, t, true);
@@ -163,7 +166,8 @@ const SHORT = { heat_pump_air_air: 'LLVP', heat_pump_air_water: 'LVVP', washing_
 
 /**
  * One floor as an SVG <g>. ctx: { analysis, layers: Set of 'background','rooms','fixtures','points','runs','data',
- * 'labels', selected: Set of ids, t: translate function }.
+ * 'labels', selected: Set of ids, t: translate function, print: every text on a free place of its own (labels.js),
+ * texts: those places when they are known already (textsOf) }.
  */
 export function renderFloor(project, building, floor, ctx = {}) {
   const t = ctx.t ?? ident;

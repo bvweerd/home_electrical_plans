@@ -163,7 +163,7 @@ class App {
     const sym = (type) => {
       const pt = POINT_TYPES[type];
       const wall = pt.mount === 'wall';
-      return `<svg viewBox="-0.22 -0.05 0.44 0.44" aria-hidden="true">${wall ? '<line x1="-0.3" y1="0" x2="0.3" y2="0" stroke="currentColor" stroke-width="0.04" opacity=".4"/>' : ''}${pointSymbol({ x: 0, y: wall ? 0 : 0.17, h: wall ? 1 : null, angle: 90, sockets: pt.sockets }, pt.sym)}</svg>`;
+      return `<svg viewBox="-0.19 ${wall ? -0.04 : -0.02} 0.38 0.38" aria-hidden="true">${wall ? '<line x1="-0.16" y1="-0.015" x2="0.16" y2="-0.015" stroke="currentColor" stroke-width="0.03" stroke-linecap="round" opacity=".3"/>' : ''}${pointSymbol({ x: 0, y: wall ? 0 : 0.17, h: wall ? 1 : null, angle: 90, sockets: pt.sockets }, pt.sym).replace(/<text[^>]*>(\d|IP44)<\/text>/g, '')}</svg>`; // on a button without the number of sockets
     };
     const mode = this.canvas.mode;
     let h = btn('select', '', svg(ICONS.select), 'Select') + btn('pan', '', svg(ICONS.pan), 'Pan') + '<hr>';

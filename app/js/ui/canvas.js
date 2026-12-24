@@ -1,5 +1,5 @@
 // The drawing canvas: pan/zoom, rendering of the current floor (output/drawing.js markup) and the tools.
-import { renderFloor, floorBounds, DRAWING_CSS, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
+import { renderFloor, textsOf, floorBounds, DRAWING_CSS, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, isLight } from '../core/types.js';
 import { dist, centroid, closestOnSegment, sub, dot, pointInPoly } from '../core/geom.js';
 import { roomAt } from '../import/rooms.js';
@@ -47,8 +47,9 @@ export class Canvas {
     const b = floorBounds(f, 1.2, { background: !f.walls.length }); // the drawn plan, not the margins of the imported image
     const r = this.svg.getBoundingClientRect();
     if (!r.width) return;
-    this.view.k = Math.min(r.width / b.w, r.height / b.h);
-    this.view.x = b.x - (r.width / this.view.k - b.w) / 2;
+    const wide = matchMedia('(max-width: 900px)').matches ? r.width : r.width - 44; // the zoom buttons stand beside the plan; on a phone in a row above it
+    this.view.k = Math.min(wide / b.w, r.height / b.h);
+    this.view.x = b.x - (wide / this.view.k - b.w) / 2;
     this.view.y = b.y - (r.height / this.view.k - b.h) / 2;
     this.home = { ...this.view };
     this.render();
@@ -77,12 +78,23 @@ export class Canvas {
   }
 
   // --- rendering -----------------------------------------------------------------------------------------
+  /** Where the texts stand. Worked out once per change of the plan; while something is dragged the others keep their place. */
+  texts(floor, analysis) {
+    const { store, layers } = this, busy = this.drag && !this.drag.pan;
+    if (busy && this.placed?.id === floor.id) {
+      const { points, rooms, fixtures } = this.placed.texts, still = (m) => new Map([...m].filter(([id]) => !store.selected.has(id)));
+      return { points: still(points), rooms, fixtures: still(fixtures) };
+    }
+    const key = JSON.stringify([floor, [...layers], document.documentElement.lang], (k, v) => (k === 'background' ? undefined : v));
+    if (this.placed?.key !== key || this.placed.analysis !== analysis) this.placed = { id: floor.id, key, analysis, texts: textsOf(floor, { layers, analysis, t }) };
+    return this.placed.texts;
+  }
   render() {
     const { store } = this;
     if (!store.project) return;
     const b = store.building, f = store.floor;
     const an = this.app.analysis;
-    const scene = renderFloor(store.project, b, f, { analysis: an, layers: this.layers, selected: store.selected, t, focus: this.app.focusRun ?? null, progress: this.mode === 'site' });
+    const scene = renderFloor(store.project, b, f, { analysis: an, layers: this.layers, selected: store.selected, t, focus: this.app.focusRun ?? null, progress: this.mode === 'site', print: true, texts: this.texts(f, an) });
     const v = this.view;
     let overlay = '';
     // one selected object: its distances to the corners and its handles. A wall: its corner handles and the
