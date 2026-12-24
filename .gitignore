@@ -2,3 +2,5 @@ node_modules/
 _site/
 tools/out/
 .DS_Store
+dist/
+.cache/

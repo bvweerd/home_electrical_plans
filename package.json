@@ -12,7 +12,9 @@
     "i18n": "node tools/i18n.mjs",
     "ui": "playwright test",
     "detect": "node tools/detect-check.mjs",
-    "vendor": "node tools/vendor.mjs"
+    "vendor": "node tools/vendor.mjs",
+    "nextcloud": "node tools/nextcloud.mjs",
+    "ui:nextcloud": "playwright test -c playwright.nextcloud.config.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

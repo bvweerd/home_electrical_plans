@@ -1,0 +1,111 @@
+import { test as base, expect } from '@playwright/test';
+
+const ID = 'home_electrical_plans', FOLDER = 'Electrical plans', EXT = '.elplan.json', BASE = 0;
+const value = (p) => p?.north; // what change() changes
+const APP = ({ app, frame }) => ({
+  name: app.locator('#projectName'),
+  start: async () => { await app.locator('dialog [data-choice=example]').click(); await expect(app.locator('#cloud')).not.toHaveAttribute('data-state', 'loose'); },
+  another: async () => { await app.locator('#btnNew').click(); await app.locator('dialog [data-choice=empty]').click(); },
+  rename: async (n) => { await app.locator('#projectName').fill(n); await app.locator('#projectName').press('Tab'); },
+  change: (n) => frame().evaluate((v) => window.__app.store.commit((p) => { p.north = v; }), n),
+  value: () => frame().evaluate(() => window.__app.store.project.north),
+});
+
+const PASS = 'Test-geheim-123', SITE = `http://127.0.0.1:813${process.env.TEST_PARALLEL_INDEX}`, DAV = `${SITE}/remote.php/dav/files`;
+const uid = (user) => ({ anna: 'anna x@test', bo: 'bo' })[user]; // a name with characters that an address must escape
+const auth = (user) => ({ Authorization: `Basic ${Buffer.from(`${uid(user)}:${PASS}`).toString('base64')}` });
+/** Files of a user, straight through WebDAV. */
+const dav = async (user, method, path, { headers = {}, body } = {}) => fetch(`${DAV}/${encodeURIComponent(uid(user))}/${path}`, { method, body, headers: { ...auth(user), ...headers } });
+const file = (name, folder = FOLDER) => `${encodeURIComponent(folder)}/${encodeURIComponent(name + EXT)}`, FILE = file('My plan');
+const plan = async (user = 'anna', path = FILE) => { const r = await dav(user, 'GET', path); return r.ok ? r.json() : null; };
+const share = async (path, permissions) => { const r = await fetch(`${SITE}/ocs/v2.php/apps/files_sharing/api/v1/shares`, { method: 'POST', headers: { ...auth('anna'), 'OCS-APIRequest': 'true', 'Content-Type': 'application/json' }, body: JSON.stringify({ path, shareType: 0, shareWith: uid('bo'), permissions }) }); expect(r.status).toBe(200); };
+
+/** A device: a browser of its own, logged in, with the app open. Errors in the app and calls to other sites fail the test. */
+const test = base.extend({
+  device: async ({ browser }, use) => {
+    const open = [], bad = [];
+    await use(async (user = 'anna') => {
+      const context = await browser.newContext(), page = await context.newPage(); open.push(context);
+      const ours = (s) => s.includes(ID);
+      context.on('page', (p) => p.on('console', (m) => { if (m.type() === 'error') bad.push(`${p.url()}: ${m.text()}`); }));
+      page.on('pageerror', (e) => { if (ours(e.stack)) bad.push(e.stack); });
+      page.on('console', (m) => { if (m.type() === 'error' && (/Content.Security/.test(m.text()) || ours(m.location().url))) bad.push(m.text()); });
+      page.on('response', (r) => { if (r.status() >= 400 && ours(r.url()) && !r.url().includes('/dav/')) bad.push(`${r.status()} ${r.url()}`); });
+      page.on('request', (r) => { const u = new URL(r.url()); if (u.protocol.startsWith('http') && u.hostname !== '127.0.0.1') bad.push(`request to ${u.hostname}`); });
+      await page.goto(`${SITE}/index.php/login`); await page.fill('#user', uid(user)); await page.fill('#password', PASS); await page.keyboard.press('Enter'); await page.waitForURL(/apps/, { waitUntil: 'commit' });
+      await page.goto(`${SITE}/index.php/apps/${ID}/`);
+      const app = page.frameLocator(`#${ID}`), frame = () => page.frames().find((f) => f.url().includes(`/${ID}/frame`));
+      await app.locator('#cloud').waitFor();
+      const d = { page, app, frame, context, state: (s) => expect(app.locator('#cloud')).toHaveAttribute('data-state', s), look: () => frame().evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }) };
+      return { ...d, ...APP(d) };
+    });
+    for (const c of open) await c.close();
+    expect(bad).toEqual([]);
+  },
+});
+/** A new plan with a name, as a file. */
+const begin = async (device) => { const a = await device(); await a.state('loose'); await a.start(); await a.rename('My plan'); await a.state('saved'); await expect.poll(async () => (await plan())?.name).toBe('My plan'); return a; };
+test.beforeEach(async () => { for (const u of ['anna', 'bo']) for (const f of [encodeURIComponent(FOLDER), 'Elsewhere', encodeURIComponent(`My plan${EXT}`)]) await dav(u, 'DELETE', f); });
+
+test('only looking makes no file; a change does, it follows, and the plan opens on another device', async ({ device }) => {
+  const a = await device(); await a.state('loose'); await a.start(); await a.rename('My plan'); await a.state('saved');
+  await expect.poll(async () => (await plan())?.name).toBe('My plan');
+  await a.change(11); await a.state('saved'); await expect.poll(async () => value(await plan())).toBe(11 + BASE);
+  expect((await (await dav('anna', 'PROPFIND', encodeURIComponent(FOLDER), { headers: { Depth: '1' } })).text()).match(/<d:response>/g).length).toBe(2); // the folder and one file
+
+  const b = await device(); await b.state('saved'); await expect(b.name).toHaveValue('My plan'); expect(await b.value()).toBe(11 + BASE);
+  await b.change(12); await expect.poll(async () => value(await plan())).toBe(12 + BASE); await b.state('saved');
+  await a.look(); await expect.poll(() => a.value()).toBe(12 + BASE); // nothing changed at a: the newer version comes in
+});
+test('both changed: nothing is overwritten', async ({ device }) => {
+  const a = await begin(device), b = await device(); await b.state('saved');
+  await b.change(12); await expect.poll(async () => value(await plan())).toBe(12 + BASE); await b.state('saved'); await a.change(13);
+  await expect(a.app.locator('.cloud-box[open]')).toContainText('saved somewhere else too'); expect(value(await plan())).toBe(12 + BASE);
+  await a.app.locator('.cloud-box [value=theirs]').click(); await a.state('saved'); expect(await a.value()).toBe(12 + BASE);
+  await expect.poll(async () => value(await plan('anna', file('My plan (2)')))).toBe(13 + BASE); expect(value(await plan())).toBe(12 + BASE);
+});
+test('a shared folder: somebody else works on the same plan', async ({ device }) => {
+  await begin(device); await share(`/${FOLDER}`, 31);
+  const b = await device('bo'); await expect(b.name).toHaveValue('My plan'); await b.change(12); await expect.poll(async () => value(await plan())).toBe(12 + BASE); await b.state('saved');
+  await b.app.locator('#cloud').click(); await expect(b.app.locator('.cloud-box[open]')).toContainText('from Anna'); await b.page.keyboard.press('Escape');
+});
+test('a plan that may only be read stays as it is', async ({ device }) => {
+  await begin(device); const before = value(await plan()); await share(`/${FOLDER}/My plan${EXT}`, 1);
+  const b = await device('bo'); await b.state('readonly'); await b.change(14); await b.state('readonly');
+  await b.app.locator('#cloud').click(); await b.app.locator('.cloud-box [value=again]').click(); await b.state('saved');
+  await expect.poll(async () => value(await plan('bo'))).toBe(14 + BASE); expect(value(await plan())).toBe(before);
+});
+test('moved in Files: goes on there; deleted: not made again by itself', async ({ device }) => {
+  const a = await begin(device), there = file('G', 'Elsewhere');
+  await dav('anna', 'MKCOL', 'Elsewhere'); expect((await dav('anna', 'MOVE', FILE, { headers: { Destination: `${DAV}/${encodeURIComponent(uid('anna'))}/${there}` } })).status).toBe(201);
+  await a.change(12); await a.state('saved'); await expect.poll(async () => value(await plan('anna', there))).toBe(12 + BASE); expect(await plan()).toBe(null);
+  await dav('anna', 'DELETE', there); await a.look(); await a.state('gone'); await a.change(13); await a.state('gone'); expect(await plan()).toBe(null);
+  await a.app.locator('#cloud').click(); await a.app.locator('.cloud-box [value=again]').click(); await a.state('saved'); expect(value(await plan())).toBe(13 + BASE);
+});
+test('no network: work goes on, and is saved later', async ({ device }) => {
+  const a = await begin(device);
+  await a.context.setOffline(true); await a.change(12); await a.state('offline');
+  await a.context.setOffline(false); await a.state('saved'); expect(value(await plan())).toBe(12 + BASE);
+});
+test('two plans beside each other, also after loading the page again', async ({ device }) => {
+  const a = await begin(device); await a.another(); await a.rename('Second'); await a.state('saved'); await expect.poll(async () => (await plan('anna', file('Second')))?.name).toBe('Second');
+  await a.page.reload(); await a.state('saved'); await expect(a.name).toHaveValue('Second');
+  await a.app.locator('#cloud').click(); await a.app.locator('.cloud-box li button', { hasText: 'My plan' }).click(); await expect(a.name).toHaveValue('My plan');
+  await a.change(15); await a.state('saved'); await expect.poll(async () => value(await plan())).toBe(15 + BASE); expect(value(await plan('anna', file('Second')))).not.toBe(15 + BASE);
+});
+test('the picture under a plan is in the file, and comes back when the browser had no room for it', async ({ device }) => {
+  const a = await begin(device), picture = (p) => p.buildings[0].floors[0].background.src;
+  await expect.poll(async () => picture(await plan())).toMatch(/^data:image\/png/); const src = picture(await plan());
+  await a.frame().evaluate(() => { const k = Object.keys(localStorage).find((x) => x.includes('hep.plan:')), p = JSON.parse(localStorage.getItem(k)); p.buildings[0].floors[0].background.src = null; window.addEventListener('pagehide', () => localStorage.setItem(k, JSON.stringify(p))); });
+  await a.page.reload(); await a.state('saved'); await expect.poll(() => a.frame().evaluate(() => window.__app.store.project.buildings[0].floors[0].background.src)).toBe(src);
+  await a.change(16); await a.state('saved'); await expect.poll(async () => value(await plan())).toBe(16); expect(picture(await plan())).toBe(src);
+});
+test('languages, the report and the drawings work inside Nextcloud', async ({ device }) => {
+  const a = await begin(device);
+  await a.app.locator('#lang').selectOption('nl'); await expect(a.app.locator('#cloud')).toContainText('Bewaard'); await expect(a.app.locator('#btnSave')).toHaveText('Downloaden');
+  for (const b of ['#btnReport', '#btnDrawings']) { const [w] = await Promise.all([a.context.waitForEvent('page'), a.app.locator(b).click()]); await expect(w.locator('#print')).toBeVisible(); await expect(w.locator('svg').first()).toBeVisible(); await w.close(); }
+  await expect(a.app.locator('footer a').first()).toHaveAttribute('href', /^https:\/\/bvweerd\.github\.io\//);
+});
+test('without an account there is nothing to see', async ({ page }) => {
+  for (const p of ['', 'frame', 'data/nl']) { await page.goto(`${SITE}/index.php/apps/${ID}/${p}`); await expect(page.locator('#user')).toBeVisible(); }
+});

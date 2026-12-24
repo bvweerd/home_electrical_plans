@@ -22,6 +22,6 @@ test('the content security policy knows the import map and allows no inline scri
 });
 
 test('the pinned versions of the import libraries are the ones the policy allows', () => {
-  const policy = read('app/index.html');
-  for (const [url] of read('app/js/ui/importer.js').matchAll(/https:\/\/cdn\.jsdelivr\.net\/npm\/[^/]+\//g)) assert.ok(policy.includes(url), url);
+  const policy = read('app/index.html'), nextcloud = read('nextcloud/lib/Controller/PageController.php');
+  for (const [url] of read('app/js/ui/importer.js').matchAll(/https:\/\/cdn\.jsdelivr\.net\/npm\/[^/]+\//g)) { assert.ok(policy.includes(url), url); assert.ok(nextcloud.includes(url), `${url} in Nextcloud`); }
 });

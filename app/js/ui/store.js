@@ -7,7 +7,9 @@ const MAX_HISTORY = 100;
 const MAX_SHARE = 20e6; // bytes of JSON in a share link: far above any house, below what stalls the browser
 
 export class Store {
-  constructor() {
+  /** @param {import('./shelf.js').Shelf | null} shelf in Nextcloud: a place for every plan; else there is one plan */
+  constructor(shelf = null) {
+    this.shelf = shelf;
     this.project = null;
     this.buildingId = null;
     this.floorId = null;
@@ -24,17 +26,22 @@ export class Store {
   /**
    * Open a project. The plan that was open can be brought back with Undo. shared: from a link, so it is not saved
    * over the user's own plan until they change something (the link stays in the address bar until then).
+   * With a shelf every plan has its own place: `id` of one that is there, else a new place. It keeps the plans apart, so Undo
+   * does not go back to another one. same: a newer version of the open plan; the floor stays.
    */
-  load(project, { shared = false } = {}) {
+  load(project, { shared = false, id = null, same = false } = {}) {
     const next = normalise(project);
     this.flush(); // a waiting change belongs to the plan that goes away
     const before = this.project ? JSON.stringify(this.project) : null;
     this.project = next;
-    const b = this.project.buildings[0];
-    this.buildingId = b.id;
-    this.floorId = b.floors[0].id;
+    if (!same || !this.project.buildings.some((b) => b.id === this.buildingId && b.floors.some((f) => f.id === this.floorId))) {
+      const b = this.project.buildings[0];
+      this.buildingId = b.id;
+      this.floorId = b.floors[0].id;
+    }
     this.selected.clear();
-    this.undoStack = before ? [before] : [];
+    this.undoStack = before && !this.shelf ? [before] : [];
+    if (this.shelf && !same) this.shelf.use(id ?? (shared ? null : this.shelf.newId()));
     this.redoStack = [];
     if (!shared) this.save();
     this.emit('load');
@@ -100,6 +107,7 @@ export class Store {
   }
 
   save() {
+    if (this.shelf && !this.shelf.id) this.shelf.use(this.shelf.newId()); // the first change of an example: now it is a plan
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.saveNow(), 300);
   }
@@ -110,6 +118,7 @@ export class Store {
   saveNow() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    if (this.shelf) { this.full = !this.shelf.save(this.project); this.onSaved?.(); return; }
     try { localStorage.setItem(KEY, JSON.stringify(this.project)); } catch { /* quota: background image too large */
       try { const p = clone(this.project); for (const b of p.buildings) for (const f of b.floors) if (f.background) f.background.src = null; localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* ignore */ }
     }

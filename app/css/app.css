@@ -280,3 +280,12 @@ table.mini .num { text-align: right; }
 .costsum > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; background: var(--surface); }
 .costsum b { font-size: 1.25em; }
 .costsum .muted, .costsum .verify { font-size: 0.85em; }
+
+/* Nextcloud: the state of the open plan, the dialog with all plans and a message (cloudmenu.js) */
+#cloud { white-space: nowrap; }
+#cloud:is([data-state=offline], [data-state=conflict], [data-state=gone], [data-state=readonly]) { background: var(--warn-bg); color: var(--warn); border-color: currentColor; }
+.cloud-box { max-width: 620px; width: 92vw; }
+.cloud-box ul { list-style: none; margin: 10px 0; padding: 0; max-height: 44vh; overflow-y: auto; } .cloud-box li { padding: 6px 0; border-bottom: 1px solid var(--line); } .cloud-box li small { display: block; color: var(--muted); }
+.cloud-box .link { border: 0; background: none; padding: 2px 0; font-weight: 600; color: var(--accent); text-decoration: underline; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.cloud-box .warn { background: var(--warn-bg); color: var(--warn); padding: 6px 10px; border-radius: 6px; } .cloud-box .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.cloud-note { position: fixed; bottom: 46px; left: 50%; transform: translateX(-50%); z-index: 9; max-width: 90vw; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; visibility: hidden; } .cloud-note.on { visibility: visible; }

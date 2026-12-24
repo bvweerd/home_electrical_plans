@@ -18,6 +18,12 @@ import { POINT_TYPES } from '../core/types.js';
 import { deleteIds } from './edit.js';
 import { floorDxf } from '../output/dxf.js';
 import { nextRevision } from '../output/documents.js';
+import { host, key, dataUrl } from './host.js';
+import { Shelf, bare, heal } from './shelf.js';
+import { cloudMenu } from './cloudmenu.js';
+
+/** The picture under the example, as its file names it: an address that holds only on the public site. */
+const EXAMPLE_PICTURE = '../docs/img/example-floorplan.png';
 
 const $ = (id) => document.getElementById(id);
 
@@ -50,7 +56,8 @@ const POINT_TOOLS = ['outlet', 'window_outlet', 'switch', 'switch2', 'ceiling', 
 
 class App {
   constructor() {
-    this.store = new Store();
+    this.store = new Store(host ? new Shelf() : null);
+    this.cloud = null; // in Nextcloud: the plans as files
     this.analysis = null;
     this.toolOpts = { wallThickness: 0.12, exterior: false, doorWidth: 0.9, windowWidth: 1.2 };
     this.dialogs = new Dialogs($('dlg'), $('dlgForm'), this);
@@ -64,14 +71,15 @@ class App {
 
   async start() {
     const params = new URLSearchParams(location.search);
-    const lang = chooseLanguage(params.get('lang'), localStorage.getItem('hep.lang'), navigator.languages ?? []);
-    const [rooms, placement, catalog, why, labour] = await Promise.all(['../rules/room_types.yaml', '../rules/placement.yaml', '../catalog/materials_se.yaml', '../rules/why.yaml', '../rules/labour.yaml'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => parseYaml(s))));
+    const lang = chooseLanguage(params.get('lang'), localStorage.getItem(key('hep.lang')), [host?.lang, ...(navigator.languages ?? [])].filter(Boolean));
+    const [rooms, placement, catalog, why, labour] = await Promise.all(['rules/room_types.yaml', 'rules/placement.yaml', 'catalog/materials_se.yaml', 'rules/why.yaml', 'rules/labour.yaml'].map((u) => fetch(dataUrl(u)).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); }).then((s) => parseYaml(s))));
     this.rules = { rooms, placement, catalog, why, labour };
     await this.setLanguage(lang);
     this.buildTools();
     this.bindTop();
     // project: share link → autosave → welcome dialog with the example behind it
     window.addEventListener('pagehide', () => this.store.flush());
+    if (host) { await this.startCloud(); return; }
     window.addEventListener('hashchange', () => { if (location.hash.startsWith('#p=')) location.reload(); });
     try { const own = Store.restore(); if (own) this.store.load(own); } catch { /* damaged autosave: start again */ }
     if (location.hash.startsWith('#p=')) {
@@ -92,17 +100,55 @@ class App {
     }
   }
 
+  /** In Nextcloud a plan carries the picture of the example with it. */
+  withPicture(p) {
+    if (this.picture) for (const { floor } of floorsOf(p)) if (floor.background?.src === EXAMPLE_PICTURE) floor.background.src = this.picture;
+    return p;
+  }
+
+  /** In Nextcloud: the plan that was open here, else the latest file, else the example, which is no file until it is changed. */
+  async startCloud() {
+    const { store } = this, shelf = /** @type {Shelf} */ (store.shelf), last = shelf.last();
+    $('btnSave').dataset.key = 'Download'; // plans are saved by themselves: this button makes a copy
+    translateDom();
+    const png = await (await fetch(new URL('../../examples/example-floorplan.png', import.meta.url))).blob();
+    this.picture = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(png); });
+    if (last) try { store.load(this.withPicture(shelf.read(last)), { id: last }); } catch { /* damaged: the file is still there */ }
+    this.cloud = cloudMenu({
+      button: $('cloud'), ext: '.elplan.json', folder: 'Electrical plans', plans: {
+        id: () => shelf.id, project: () => store.project, keep: () => store.flush(), clean: (p) => this.withPicture(normalise(p)), bare,
+        heal: (p, file) => { heal(p, file); if (p === store.project) this.canvas.render(); },
+        list: () => shelf.ids().map((id) => ({ id, name: t(id === shelf.id ? store.project.name : shelf.read(id)?.name ?? 'Project') })),
+        read: (id) => { const p = shelf.read(id); return p && normalise(p); },
+        open: (id) => { store.load(shelf.read(id), { id }); this.canvas.fit(); },
+        add: (p) => { store.load(p, { id: shelf.newId() }); this.canvas.fit(); },
+        take: (p) => store.load(p, { same: true }),
+        link: (id) => shelf.link(id), setLink: (id, link) => shelf.setLink(id, link),
+        busy: () => store.gesture != null || $('dlg').open, fresh: () => this.newDialog(),
+      },
+    });
+    if (!store.project && !await this.cloud.first()) {
+      const p = this.withPicture(normalise(await (await fetch(dataUrl('app/examples/example.json'))).json()));
+      suggestProject(p, this.rules);
+      store.load(p, { shared: true });
+      this.newDialog({ first: true });
+    }
+    this.canvas.fit();
+    this.cloud.begin();
+  }
+
   async setLanguage(code) {
     let dict = {};
-    if (code !== 'en') { try { dict = await (await fetch(`i18n/${code}.json`)).json(); } catch { /* English */ } }
+    if (code !== 'en') { try { dict = await (await fetch(dataUrl(`app/i18n/${code}.json`))).json(); } catch { /* English */ } }
     setLanguage(code, dict);
-    localStorage.setItem('hep.lang', code);
+    localStorage.setItem(key('hep.lang'), code);
     document.documentElement.lang = code;
     translateDom();
     const sel = $('lang');
     sel.innerHTML = Object.entries(LANGUAGES).map(([k, v]) => `<option value="${k}"${k === code ? ' selected' : ''}>${v}</option>`).join('');
     document.title = t('Home electrical plans');
     if (this.store.project) { this.buildTools(); this.recompute(); }
+    this.cloud?.relabel();
   }
 
   // --- tools ---------------------------------------------------------------------------------------------
@@ -215,13 +261,13 @@ class App {
     $('fileOpen').onchange = async (e) => {
       const f = e.target.files[0];
       if (!f) return;
-      try { this.store.load(JSON.parse(await f.text())); this.canvas.fit(); this.toast(t('Opened.')); } catch { this.toast(t('This file is not a plan.')); }
+      try { this.store.load(this.withPicture(normalise(JSON.parse(await f.text())))); this.canvas.fit(); this.toast(t('Opened.')); } catch { this.toast(t('This file is not a plan.')); }
       e.target.value = '';
     };
     $('btnSave').onclick = () => this.download(`${this.fileName(this.store.project.name)}.json`, JSON.stringify(this.store.project, null, 1), 'application/json');
     $('btnShare').onclick = async () => {
       const s = await encodeShare(this.store.project);
-      const url = `${location.origin}${location.pathname}#p=${s}`;
+      const url = `${host?.share ?? location.origin + location.pathname}#p=${s}`;
       try { await navigator.clipboard.writeText(url); this.toast(t('Link copied (without the background image, the address and the names).')); } catch { this.dialogs.showLink(url); }
     };
     $('btnUndo').onclick = () => this.store.undo();
@@ -291,7 +337,7 @@ class App {
   }
 
   async loadExample(suggest = true) {
-    const p = await (await fetch('examples/example.json')).json();
+    const p = this.withPicture(await (await fetch(dataUrl('app/examples/example.json'))).json());
     this.store.load(p);
     if (suggest) this.suggest({ quiet: true });
     this.canvas.fit();
@@ -385,6 +431,7 @@ class App {
     $('projectName').value = st.project?.name ?? '';
     $('btnUndo').disabled = !st.undoStack.length;
     $('btnRedo').disabled = !st.redoStack.length;
+    if (what !== 'select' && what !== 'floor') this.cloud?.changed();
     if (what === 'select') { this.canvas.render(); if (this.side.tab === 'props') this.side.render(); return; }
     if (what === 'floor' || what === 'load') { this.floorBar(); }
     if (what === 'load') this.canvas.setTool('select');
@@ -463,7 +510,8 @@ class App {
     if (!w) { this.download(`${name}.html`, html, 'text/html'); return; }
     // relative URLs resolve against the app; the button is wired from here because the policy blocks inline handlers
     w.document.open();
-    w.document.write(html.replace('<head>', `<head><base href="${location.href.replace(/[^/]*$/, '')}">`).replace('<body>', `<body><p class="noprint"><button id="print">${t('Print / save as PDF')}</button></p>`));
+    // (Nextcloud allows no <base>; the documents hold no addresses of files)
+    w.document.write(html.replace('<head>', host ? '<head>' : `<head><base href="${location.href.replace(/[^/]*$/, '')}">`).replace('<body>', `<body><p class="noprint"><button id="print">${t('Print / save as PDF')}</button></p>`));
     w.document.close();
     w.document.getElementById('print').onclick = () => w.print();
   }

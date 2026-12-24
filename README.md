@@ -41,6 +41,7 @@ in your browser unless you save or share it; a share link leaves out the address
 - [docs/swedish-standards.md](docs/swedish-standards.md): the Swedish rules and standards, with sources and confidence
 - [docs/suggestion-rules.md](docs/suggestion-rules.md): the defaults of the suggestion engine
 - [docs/glossary.md](docs/glossary.md): English, Swedish and Dutch terms
+- [docs/nextcloud.md](docs/nextcloud.md): the app in your own Nextcloud, with every plan as a file
 - [CLAUDE.md](CLAUDE.md): working agreements
 
 ## Development
@@ -56,6 +57,7 @@ Checks (Node 22 or later; the UI test also needs `npx playwright install chromiu
 ```bash
 npm ci
 npm test && npm run check && npm run snapshot && npm run i18n && npm run detect && npm run ui
+npm run nextcloud       # packs the Nextcloud app; npm run ui:nextcloud tests it in a real Nextcloud (needs PHP 8.3)
 ```
 
 ## License

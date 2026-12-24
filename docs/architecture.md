@@ -63,6 +63,12 @@ RCD and the place of the panel (no ids, those change with every suggestion run).
 whatever its number or name. A row with only the same key has changed: its values show as *measure again* and never count.
 Values without a row are kept apart until the user deletes them. The limits stand in `rules/placement.yaml` under `measurements`.
 
+## Nextcloud
+
+The same app runs inside Nextcloud ([nextcloud.md](nextcloud.md)): there every plan is a file. `ui/host.js` tells where it runs; names in
+the browser's storage go through its `key` and addresses of data files through its `dataUrl`. `Store` then has a `Shelf` (`ui/shelf.js`), a
+place for every plan, instead of the one plan of the public site.
+
 ## Tools
 
 | Script | What it checks |
@@ -74,6 +80,7 @@ Values without a row are kept apart until the user deletes them. The limits stan
 | `npm run example` | re-imports `docs/img/example-floorplan.png`, a broker plan without dimensions; the scale follows from the doors, 0.9 m wide (`-- --write` updates `app/examples/example.json`) |
 | `npm run i18n` | every UI text has a Swedish and a Dutch translation (`-- -v` lists unused ones) |
 | `npm run ui` | Playwright (`test/ui/`): the core tasks on a desktop and a phone, every screen in three languages and dark mode; fails on console errors, calls to other sites, serious axe findings and sideways overflow. The report with a trace goes to `tools/out/` |
+| `npm run nextcloud`, `npm run ui:nextcloud` | packs the Nextcloud app; tries it in a real Nextcloud |
 | `npm run vendor` | copies js-yaml to `app/vendor/` |
 
 ## Not built
