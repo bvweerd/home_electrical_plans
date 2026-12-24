@@ -1,0 +1,28 @@
+# Prices to follow for other catalogues than ours: `npm run prices` reports a change here, you change it there.
+# `product` is the section of that catalogue. `unit` must equal the unit on the page of Byggmax.
+#
+# The timber of bvweerd/timber_frame_construction (catalog/timber_se.yaml) and bvweerd/Buildplans
+# (catalogue/timber_se.yaml), per running metre incl. moms. Pages found in Byggmax's sitemap, 2026-12-24.
+offers:
+  - {store: byggmax, product: "structural 45x45", unit: m, price: 16.45, seen: 2026-12-24, url: https://www.byggmax.se/regel-45x45-p08145045}
+  - {store: byggmax, product: "structural 45x70", unit: m, price: 25.25, seen: 2026-12-24, url: https://www.byggmax.se/regel-45x70-p08145070}
+  - {store: byggmax, product: "structural 45x95", unit: m, price: 30.75, seen: 2026-12-24, url: https://www.byggmax.se/regel-45x95-p08145095}
+  - {store: byggmax, product: "structural 45x120", unit: m, price: 39.95, seen: 2026-12-24, url: https://www.byggmax.se/regel-45x120-p08145120}
+  - {store: byggmax, product: "structural 45x145", unit: m, price: 51.65, seen: 2026-12-24, url: https://www.byggmax.se/regel-45x145-p0814514555}
+  - {store: byggmax, product: "structural 45x170", unit: m, price: 60.45, seen: 2026-12-24, url: https://www.byggmax.se/regel-45x170-p0814517055}
+  - {store: byggmax, product: "structural 45x195", unit: m, price: 65.95, seen: 2026-12-24, url: https://www.byggmax.se/regel-45x195-p0814519555}
+  - {store: byggmax, product: "structural 45x220", unit: m, price: 76.95, seen: 2026-12-24, url: https://www.byggmax.se/regel-45x220-p0814522055}
+  - {store: byggmax, product: "structural 45x45, short", unit: m, price: 17.45, seen: 2026-12-24, url: https://www.byggmax.se/kortregel-45x45-p08145046}
+  - {store: byggmax, product: "structural 45x70, short", unit: m, price: 26.35, seen: 2026-12-24, url: https://www.byggmax.se/kortregel-45x70-p08145071}
+  - {store: byggmax, product: "structural 45x95, short", unit: m, price: 32.95, seen: 2026-12-24, url: https://www.byggmax.se/kortregel-45x95-p08145096}
+  - {store: byggmax, product: "structural 45x120, short", unit: m, price: 41.95, seen: 2026-12-24, url: https://www.byggmax.se/kortregel-45x120-p08145121}
+  - {store: byggmax, product: "treated 45x95", unit: m, price: 28.95, seen: 2026-12-24, url: https://www.byggmax.se/regel-impregnerad-45x95-p08745095}
+  - {store: byggmax, product: "treated 45x120", unit: m, price: 36.95, seen: 2026-12-24, url: https://www.byggmax.se/regel-impregnerad-45x120-p08745120}
+  - {store: byggmax, product: "treated 45x145", unit: m, price: 44.95, seen: 2026-12-24, url: https://www.byggmax.se/regel-impregnerad-45x145-p08745145}
+  - {store: byggmax, product: "treated 45x170", unit: m, price: 52.95, seen: 2026-12-24, url: https://www.byggmax.se/regel-impregnerad-45x170-p08745170}
+  - {store: byggmax, product: "treated 45x195", unit: m, price: 57.95, seen: 2026-12-24, url: https://www.byggmax.se/regel-impregnerad-45x195-p08745195}
+  - {store: byggmax, product: "decking 22x95", unit: m, price: 15.95, seen: 2026-12-24, url: https://www.byggmax.se/trall-impregnerad-22x95-p08722095}
+  - {store: byggmax, product: "decking 28x120", unit: m, price: 18.95, seen: 2026-12-24, url: https://www.byggmax.se/trall-impregnerad-28x120-p08728120}
+  - {store: byggmax, product: "decking 28x145", unit: m, price: 29.95, seen: 2026-12-24, url: https://www.byggmax.se/trall-impregnerad-28x145-p08728145}
+  - {store: byggmax, product: "boards 20x95", unit: m, price: 13.15, seen: 2026-12-24, url: https://www.byggmax.se/raspont-20x95-p08222095}
+  - {store: byggmax, product: "boards 20x120", unit: m, price: 17.45, seen: 2026-12-24, url: https://www.byggmax.se/raspont-20x120-p08222120}

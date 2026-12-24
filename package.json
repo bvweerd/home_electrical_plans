@@ -13,6 +13,7 @@
     "i18n": "node tools/i18n.mjs",
     "ui": "playwright test",
     "detect": "node tools/detect-check.mjs",
+    "prices": "node tools/prices.mjs",
     "vendor": "node tools/vendor.mjs",
     "nextcloud": "node tools/nextcloud.mjs",
     "ui:nextcloud": "playwright test -c playwright.nextcloud.config.mjs"
