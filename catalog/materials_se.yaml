@@ -34,7 +34,7 @@ items:
     wholesale: {enr: "1415033", product: "Pipelife PowerLine flexrör 16 mm FQ 5G1,5 100 m", seen: 2026-12-15, url: https://www.ahlsell.se/en/products/electric/installation-equipment-11-18/14-pipe-laying-materials/flexible-pipes-with-preinstalled-wirescable/1415033e---flexror-16mm-fq5g15-100m-powerline-fq-5g15, verify: true}
     offers:
       - {store: hornbach, product: "Flexrör PMFLEX FQ 5G1,5 16 mm 50 m", pack_m: 50, price: 1949, seen: 2026-12-14, url: https://www.hornbach.se/p/flexror-pmflex-fq-5g1-5-16mm-50m/12597654/}
-      - {store: bauhaus, product: "Flexrör PM Flex fördraget FQ 5G1,5 15 mm 50 m", pack_m: 50, price: 2095, seen: 2026-12-14, url: https://www.bauhaus.se/flexror-pm-flex-fordraget-fq-5g1-5-15mm-50m}
+      - {store: bauhaus, product: "Flexrör PM Flex fördraget FQ 5G1,5 15 mm 50 m", pack_m: 50, price: 2095, seen: 2026-12-24, url: https://www.bauhaus.se/flexror-pm-flex-fordraget-fq-5g1-5-15mm-50m}
   pre_wired_conduit_16_3g25:
     name: Pre-wired flexible conduit 16 mm, FQ 3G2.5
     name_sv: Förtrådat flexrör 16 mm FQ 3G2,5
@@ -42,7 +42,7 @@ items:
     unit: roll
     offers:
       - {store: hornbach, product: "Flexrör PMFLEX FQ 3G2,5 16 mm 50 m", pack_m: 50, price: 2699, seen: 2026-12-14, url: https://www.hornbach.se/p/flexror-pmflex-fq-3g2-5-16mm-50m/12597656/}
-      - {store: bauhaus, product: "Flexrör PM Flex fördraget FQ 3G2,5 16 mm 50 m", pack_m: 50, price: 2895, seen: 2026-12-14, url: https://www.bauhaus.se/flexror-pm-flex-fordraget-fq-3g2-5-16mm-50m}
+      - {store: bauhaus, product: "Flexrör PM Flex fördraget FQ 3G2,5 16 mm 50 m", pack_m: 50, price: 2895, seen: 2026-12-24, url: https://www.bauhaus.se/flexror-pm-flex-fordraget-fq-3g2-5-16mm-50m}
   pre_wired_conduit_20_5g25:
     name: Pre-wired flexible conduit 20 mm, FQ 5G2.5
     name_sv: Förtrådat flexrör 20 mm FQ 5G2,5
@@ -51,7 +51,7 @@ items:
     offers:
       - {store: hornbach, product: "Flexrör Ed-Wa HF 20 mm 5G2,5 FQ 25 m", pack_m: 25, price: 1395, seen: 2026-12-14, url: https://www.hornbach.se/p/flexror-ed-wa-hf-20mm-5g2-5-fq-25m/10693855/}
       - {store: hornbach, product: "Flexrör PMFLEX FQ 5G2,5 20 mm 50 m", pack_m: 50, price: 1949, seen: 2026-12-14, url: https://www.hornbach.se/p/flexror-pmflex-fq-5g2-5-20mm-50m/12597652/, verify: true}
-      - {store: bauhaus, product: "Flexrör PM Flex fördraget FQ 5G2,5 20 mm 100 m", pack_m: 100, price: 5995, seen: 2026-12-14, url: https://www.bauhaus.se/flexror-pm-flex-fordraget-fq-5g2-5-20mm-100m}
+      - {store: bauhaus, product: "Flexrör PM Flex fördraget FQ 5G2,5 20 mm 100 m", pack_m: 100, price: 5995, seen: 2026-12-24, url: https://www.bauhaus.se/flexror-pm-flex-fordraget-fq-5g2-5-20mm-100m}
   cable_ekk_3g15:
     name: Installation cable EKK-light 3G1.5
     name_sv: Installationskabel EKK-light 3G1,5
@@ -140,7 +140,7 @@ items:
     group: data
     unit: roll
     offers:
-      - {store: bauhaus, product: "Kabelrör Evopipes med dragtråd 25 m (check diameter)", pack_m: 25, price: 499, seen: 2026-12-14, url: https://www.bauhaus.se/kabelror-evopipes-med-dragtrad-25m, verify: true}
+      - {store: bauhaus, product: "Kabelrör Evopipes med dragtråd 25 m (check diameter)", pack_m: 25, price: 499, seen: 2026-12-24, url: https://www.bauhaus.se/kabelror-evopipes-med-dragtrad-25m, verify: true}
   cable_channel:
     name: Cable channel (surface mounting)
     name_sv: Kabelkanal
@@ -163,8 +163,8 @@ items:
     group: boxes
     unit: pcs
     offers:
-      - {store: bauhaus, product: "Apparatdosa Schneider Electric enkel/dubbel gips 13–26 mm", price: 64.95, seen: 2026-12-14, url: https://www.bauhaus.se/apparatdosa-schneider-electric-enkel-dubbel-gips-13-26mm-4, verify: true}
-      - {store: bauhaus, product: "Apparatdosa Gelia E/D låsfjäder enkel/dubbel gips", price: 39.95, seen: 2026-12-14, url: https://www.bauhaus.se/apparatdosa-gelia-e-d-lasfjader-enkel-dubbelgips}
+      - {store: bauhaus, product: "Apparatdosa Schneider Electric enkel/dubbel gips 13–26 mm", price: 59.95, seen: 2026-12-24, url: https://www.bauhaus.se/apparatdosa-schneider-electric-enkel-dubbel-gips-13-26mm-4, verify: true}
+      - {store: bauhaus, product: "Apparatdosa Gelia E/D låsfjäder enkel/dubbel gips", price: 39.95, seen: 2026-12-24, url: https://www.bauhaus.se/apparatdosa-gelia-e-d-lasfjader-enkel-dubbelgips}
   box_airtight:
     name: Airtight wall box (outer wall, vapour barrier)
     name_sv: Tät apparatdosa (ångspärr, yttervägg)
@@ -261,7 +261,7 @@ items:
     group: devices
     unit: pcs
     offers:
-      - {store: bauhaus, product: "Strömbrytare Schneider Electric WDE002126 Exxact dubbel trapp vit", price: 155.00, seen: 2026-12-14, url: https://www.bauhaus.se/strombrytare-schneider-electric-wde002126-exxact-dubbel-trapp-vit}
+      - {store: bauhaus, product: "Strömbrytare Schneider Electric WDE002126 Exxact dubbel trapp vit", price: 159, seen: 2026-12-24, url: https://www.bauhaus.se/strombrytare-schneider-electric-wde002126-exxact-dubbel-trapp-vit}
       - {store: clas, product: "Schneider Exxact strömbrytare dubbeltrapp", price: 199.90, seen: 2026-12-14, url: https://www.clasohlson.com/se/-Schneider-Exxact-strombrytare-dubbeltrapp/p/36-4727}
   dimmer:
     name: Dimmer (Exxact)
@@ -296,7 +296,7 @@ items:
     unit: pcs
     offers:
       - {store: hornbach, product: "Datauttag Malmbergs Delta Cat 6 2-vägs UTP", price: 105, seen: 2026-12-14, url: https://www.hornbach.se/p/datauttag-malmbergs-delta-cat-6-2-vags-utp/12688473/}
-      - {store: bauhaus, product: "Datauttag ELKO UTP 2×RJ45 infälld", price: 259, seen: 2026-12-14, url: https://www.bauhaus.se/datauttag-elko-utp-2xrj45-infalld}
+      - {store: bauhaus, product: "Datauttag ELKO UTP 2×RJ45 infälld", price: 259, seen: 2026-12-24, url: https://www.bauhaus.se/datauttag-elko-utp-2xrj45-infalld}
   tv_outlet:
     name: TV / antenna outlet
     name_sv: Antennuttag
@@ -398,7 +398,7 @@ items:
     unit: pcs
     wholesale: {enr: "2106221", product: "Hager MCN116 minibrytare 1P C16 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn116-minibrytare-1-p-16a-c-6ka}
     offers:
-      - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C16", price: 59.95, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-16a-sh201-c16-1-polig-c}
+      - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C16", price: 64.95, seen: 2026-12-24, url: https://www.bauhaus.se/dvargbrytare-16a-sh201-c16-1-polig-c}
       - {store: hornbach, product: "Automatsäkring Hager 16 A 1-polig MCN116", price: 66, seen: 2026-12-14, url: https://www.hornbach.se/p/automatsakring-hager-16a-1-polig-mcn116/8597105/, verify: true}
   mcb_3p_c10:
     name: MCB 3-pole C10
@@ -414,7 +414,7 @@ items:
     unit: pcs
     wholesale: {enr: "2106301", product: "Hager MCN316 minibrytare 3P C16 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn316-minibrytare-3-p-16a-c-6ka, verify: true}
     offers:
-      - {store: bauhaus, product: "Dvärgbrytare ABB SH203-C16 3-polig", price: 329, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-16a-sh203-c16-3-polig-c}
+      - {store: bauhaus, product: "Dvärgbrytare ABB SH203-C16 3-polig", price: 339, seen: 2026-12-24, url: https://www.bauhaus.se/dvargbrytare-16a-sh203-c16-3-polig-c}
       - {store: hornbach, product: "Dvärgbrytare Hager MCS 316 16 A C 3-polig Quick Connect", price: 355, seen: 2026-12-14, url: https://www.hornbach.se/p/dvargbrytare-hager-mcs-316-16a-c-6-ka-3-polig-quick-connect-3-modul/5842170/}
   mcb_3p_c20:
     name: MCB 3-pole C20
@@ -422,7 +422,7 @@ items:
     group: panel
     unit: pcs
     offers:
-      - {store: bauhaus, product: "Dvärgbrytare ABB SH203-C20 3-polig", price: 329, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-20a-sh203-c20-3-polig-c}
+      - {store: bauhaus, product: "Dvärgbrytare ABB SH203-C20 3-polig", price: 329, seen: 2026-12-24, url: https://www.bauhaus.se/dvargbrytare-20a-sh203-c20-3-polig-c}
   spd_type2:
     name: Surge protection device type 2, 3-phase + N
     name_sv: Överspänningsskydd typ 2
@@ -512,7 +512,7 @@ items:
     unit: pcs
     offers:
       - {store: hornbach, product: "Dvärgbrytare Hager 13 A 1P C Quick Connect", price: 66, seen: 2026-12-14, url: https://www.hornbach.se/p/dvargbrytare-hager-13a-1p-c-quick-connect/5842165/}
-      - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C13", price: 59.95, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-abb-13a-sh201-c-13-1-polig-c}
+      - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C13", price: 64.95, seen: 2026-12-24, url: https://www.bauhaus.se/dvargbrytare-abb-13a-sh201-c-13-1-polig-c}
   mcb_1p_c20:
     name: MCB 1-pole C20
     name_sv: Dvärgbrytare 1-polig C20
@@ -520,7 +520,7 @@ items:
     unit: pcs
     offers:
       - {store: hornbach, product: "Dvärgbrytare Hager 20 A 1P C Quick Connect", price: 155, seen: 2026-12-14, url: https://www.hornbach.se/p/dvargbrytare-hager-20a-1p-c-quick-connect/5842167/}
-      - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C20", price: 59.95, seen: 2026-12-14, url: https://www.bauhaus.se/dvargbrytare-20a-sh201-c20-1-polig-c}
+      - {store: bauhaus, product: "Dvärgbrytare ABB SH201-C20", price: 64.95, seen: 2026-12-24, url: https://www.bauhaus.se/dvargbrytare-20a-sh201-c20-1-polig-c}
   mcb_1p_c25:
     name: MCB 1-pole C25
     name_sv: Dvärgbrytare 1-polig C25
