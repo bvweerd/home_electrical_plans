@@ -514,7 +514,7 @@ class App {
 
   report() {
     if (!this.analysis) return;
-    this.openPrintable(this.fileName(this.store.project.name), reportHTML(this.store.project, this.analysis, this.rules, { t }));
+    this.openPrintable(this.fileName(this.store.project.name), reportHTML(this.store.project, this.analysis, this.rules, { t, lang: language() }));
   }
 
   /** The drawing set on A3 sheets, at a true scale. */

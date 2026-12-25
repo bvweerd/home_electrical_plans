@@ -157,7 +157,7 @@ export function priceMaterials(need, catalog, stores) {
   for (const [id, n] of Object.entries(need)) {
     const item = catalog.items[id];
     if (!item) { unknown.push(id); continue; }
-    const line = { id, name: item.name, name_sv: item.name_sv, group: item.group ?? 'other', unit: item.unit, qty: n.qty, size: n.size, why: [...n.why], per: {} };
+    const line = { id, name: item.name, name_sv: item.name_sv, name_nl: item.name_nl, group: item.group ?? 'other', unit: item.unit, qty: n.qty, size: n.size, why: [...n.why], per: {} };
     for (const st of stores) {
       const offers = (item.offers ?? []).filter((o) => o.store === st);
       if (!offers.length) { line.per[st] = null; continue; }

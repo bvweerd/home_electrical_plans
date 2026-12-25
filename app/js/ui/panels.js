@@ -597,7 +597,7 @@ export class SidePanel {
     const sum = bomSummary(an.bom), kr = (v) => `${Math.round(v).toLocaleString('sv-SE')} kr`;
     const top = `<div class="costsum"><div><span class="muted">${esc(t('Material, cheapest store per item'))}</span><b>${kr(sum.sum)}</b>${sum.missing ? `<span class="verify">+ ${sum.missing} ${esc(t('without price'))}</span>` : ''}</div>`
       + (an.labour ? `<div><span class="muted">${esc(t('Electrician (estimate, after ROT)'))}</span><b>${kr(an.labour.all.net)}</b><span class="muted">${esc(t('if you do the preparation'))}: ${kr(an.labour.electrician.net)}</span></div>` : '') + '</div>';
-    return top + `<div class="row"><select data-bommode aria-label="${esc(t('Prices'))}"><option value="store"${this.bomMode === 'store' ? ' selected' : ''}>${esc(t('Per store'))}</option><option value="cheapest"${this.bomMode === 'cheapest' ? ' selected' : ''}>${esc(t('Cheapest per item'))}</option></select><button class="btn" data-act="csvBom">CSV</button><button class="btn" data-act="csvWholesale" title="${esc(t('Order list with E-numbers for an electrical wholesaler'))}">${esc(t('Wholesaler (E-nr)'))} CSV</button></div><div class="bomwrap" tabindex="0">${bomHTML(an.bom, this.app.rules.catalog, t, { mode: this.bomMode, swedish: language() === 'sv' })}</div><h3>${esc(t('Labour estimate'))}</h3><div class="bomwrap" tabindex="0">${labourHTML(an.labour, t)}</div>`;
+    return top + `<div class="row"><select data-bommode aria-label="${esc(t('Prices'))}"><option value="store"${this.bomMode === 'store' ? ' selected' : ''}>${esc(t('Per store'))}</option><option value="cheapest"${this.bomMode === 'cheapest' ? ' selected' : ''}>${esc(t('Cheapest per item'))}</option></select><button class="btn" data-act="csvBom">CSV</button><button class="btn" data-act="csvWholesale" title="${esc(t('Order list with E-numbers for an electrical wholesaler'))}">${esc(t('Wholesaler (E-nr)'))} CSV</button></div><div class="bomwrap" tabindex="0">${bomHTML(an.bom, this.app.rules.catalog, t, { mode: this.bomMode, lang: language() })}</div><h3>${esc(t('Labour estimate'))}</h3><div class="bomwrap" tabindex="0">${labourHTML(an.labour, t)}</div>`;
   }
 
   // --- events --------------------------------------------------------------------------------------------
@@ -751,7 +751,7 @@ export class SidePanel {
         return;
       }
       if (act === 'csvWholesale') { this.app.download(`${this.app.fileName(st.project.name, 'Wholesaler (E-nr)')}.csv`, '\ufeff' + wholesaleCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
-      if (act === 'csvBom') { this.app.download(`${this.app.fileName(st.project.name, 'Shopping list')}.csv`, '﻿' + bomCSV(this.app.analysis.bom, this.app.rules.catalog, t), 'text/csv'); return; }
+      if (act === 'csvBom') { this.app.download(`${this.app.fileName(st.project.name, 'Shopping list')}.csv`, '﻿' + bomCSV(this.app.analysis.bom, this.app.rules.catalog, t, language()), 'text/csv'); return; }
     }
     const sel = e.target.closest('[data-select]');
     if (sel) { this.app.focusIds([sel.dataset.select]); this.app.canvas.reveal(sel.dataset.select); this.focusTitle(); return; }

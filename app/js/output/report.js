@@ -33,7 +33,7 @@ th{background:#f1f3f4}td.num{text-align:right;white-space:nowrap}tr.group th{bac
 @page{size:A4;margin:12mm}
 `;
 
-export function reportHTML(project, analysis, rules, { t = ident, date = null, groupSheets = true } = {}) {
+export function reportHTML(project, analysis, rules, { t = ident, lang = 'en', date = null, groupSheets = true } = {}) {
   const d = date ?? new Date().toISOString().slice(0, 10);
   const s = project.settings;
   const rows = scheduleRows(project, analysis, t);
@@ -95,7 +95,7 @@ export function reportHTML(project, analysis, rules, { t = ident, date = null, g
   parts.push(`<h2>${esc(t('Penetrations and tight boxes'))} (${esc(t('for the other trades'))})</h2>${tradesHTML(analysis.trades, t)}`);
   parts.push(`<h2>${esc(t('Notification to the grid operator'))} (${esc(t('föranmälan'))})</h2>${notificationHTML(project, analysis, t)}`);
   parts.push(`<h2 class="pb">${esc(t('Inspection and test protocol'))} (${esc(t('egenkontroll'))})</h2>${protocolHTML(project, analysis, t)}`);
-  parts.push(`<h2>${esc(t('Shopping list'))}</h2>${bomHTML(analysis.bom, rules.catalog, t)}`);
+  parts.push(`<h2>${esc(t('Shopping list'))}</h2>${bomHTML(analysis.bom, rules.catalog, t, { lang })}`);
   if (analysis.labour) parts.push(`<h2>${esc(t('Labour estimate'))}</h2>${labourHTML(analysis.labour, t)}`);
   parts.push(`<p class="note">© ${new Date().getFullYear()} bvweerd. ${esc(t('All rights reserved.'))}</p>`);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(t(project.name))}</title><style>${REPORT_CSS}</style></head><body>${parts.join('\n')}</body></html>`;

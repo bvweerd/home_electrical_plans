@@ -20,6 +20,7 @@ items:
   pre_wired_conduit_16_3g15:
     name: Pre-wired flexible conduit 16 mm, FQ 3G1.5
     name_sv: Förtrådat flexrör 16 mm FQ 3G1,5
+    name_nl: Voorbedrade flexibele buis 16 mm, FQ 3G1,5
     group: cable
     unit: roll
     wholesale: {enr: "1418100", product: "FLEXRÖR 16/FQ 3G1.5 NEXT LSZH P (100 m)", seen: 2026-12-15, url: https://ahlsell.se/products/el/installationsmateriel-11-18/14-forlaggningsmaterial/flexror-med-fordragna-ledarekabel/1418100, verify: true}
@@ -29,6 +30,7 @@ items:
   pre_wired_conduit_16_5g15:
     name: Pre-wired flexible conduit 16 mm, FQ 5G1.5
     name_sv: Förtrådat flexrör 16 mm FQ 5G1,5
+    name_nl: Voorbedrade flexibele buis 16 mm, FQ 5G1,5
     group: cable
     unit: roll
     wholesale: {enr: "1415033", product: "Pipelife PowerLine flexrör 16 mm FQ 5G1,5 100 m", seen: 2026-12-15, url: https://www.ahlsell.se/en/products/electric/installation-equipment-11-18/14-pipe-laying-materials/flexible-pipes-with-preinstalled-wirescable/1415033e---flexror-16mm-fq5g15-100m-powerline-fq-5g15, verify: true}
@@ -38,6 +40,7 @@ items:
   pre_wired_conduit_16_3g25:
     name: Pre-wired flexible conduit 16 mm, FQ 3G2.5
     name_sv: Förtrådat flexrör 16 mm FQ 3G2,5
+    name_nl: Voorbedrade flexibele buis 16 mm, FQ 3G2,5
     group: cable
     unit: roll
     offers:
@@ -46,6 +49,7 @@ items:
   pre_wired_conduit_20_5g25:
     name: Pre-wired flexible conduit 20 mm, FQ 5G2.5
     name_sv: Förtrådat flexrör 20 mm FQ 5G2,5
+    name_nl: Voorbedrade flexibele buis 20 mm, FQ 5G2,5
     group: cable
     unit: roll
     offers:
@@ -55,6 +59,7 @@ items:
   cable_ekk_3g15:
     name: Installation cable EKK-light 3G1.5
     name_sv: Installationskabel EKK-light 3G1,5
+    name_nl: Installatiekabel EKK-light 3G1,5
     group: cable
     unit: roll
     offers:
@@ -63,6 +68,7 @@ items:
   cable_ekk_5g15:
     name: Installation cable EKK-light 5G1.5
     name_sv: Installationskabel EKK-light 5G1,5
+    name_nl: Installatiekabel EKK-light 5G1,5
     group: cable
     unit: m
     offers:
@@ -70,6 +76,7 @@ items:
   cable_ekk_3g25:
     name: Installation cable EKK-light 3G2.5
     name_sv: Installationskabel EKK-light 3G2,5
+    name_nl: Installatiekabel EKK-light 3G2,5
     group: cable
     unit: m
     offers:
@@ -77,6 +84,7 @@ items:
   cable_ekk_5g25:
     name: Installation cable EKK-light 5G2.5
     name_sv: Installationskabel EKK-light 5G2,5
+    name_nl: Installatiekabel EKK-light 5G2,5
     group: cable
     unit: m
     offers:
@@ -84,6 +92,7 @@ items:
   cable_ekk_5g6:
     name: Cable EKKJ 5G6 (EV charger)
     name_sv: Kabel EKKJ 5G6
+    name_nl: Kabel EKKJ 5G6 (laadpaal)
     group: cable
     unit: m
     offers:
@@ -91,6 +100,7 @@ items:
   cable_ekk_5g10:
     name: Cable EKKJ 5G10 (main feed)
     name_sv: Kabel EKKJ 5G10 (servis/matning)
+    name_nl: Kabel EKKJ 5G10 (hoofdvoeding)
     group: cable
     unit: m
     offers:
@@ -98,18 +108,21 @@ items:
   cable_ekk_5g16:
     name: Cable EKKJ 5G16 (main feed)
     name_sv: Kabel EKKJ 5G16
+    name_nl: Kabel EKKJ 5G16 (hoofdvoeding)
     group: cable
     unit: m
     offers: [{store: bauhaus, price: null}]
   cable_ekk_5g25_feed:
     name: Cable 5G25 (main feed, main fuse 63 A)
     name_sv: Kabel 5G25 (servis/matning, huvudsäkring 63 A)
+    name_nl: Kabel 5G25 (hoofdvoeding, hoofdzekering 63 A)
     group: cable
     unit: m
     offers: [{store: wholesale, price: null}]
   cable_ground_n1xe_5g10:
     name: Ground cable N1XE-U 5G10 (feed to outbuilding)
     name_sv: Markkabel N1XE-U 5G10
+    name_nl: Grondkabel N1XE-U 5G10 (voeding naar bijgebouw)
     group: outdoor
     unit: m
     offers:
@@ -117,6 +130,7 @@ items:
   cable_ground_n1xe_5g6:
     name: Ground cable N1XE-U 5G6
     name_sv: Markkabel N1XE-U 5G6
+    name_nl: Grondkabel N1XE-U 5G6
     group: outdoor
     unit: m
     offers:
@@ -124,6 +138,7 @@ items:
   ground_conduit_50:
     name: Ground conduit 50 mm
     name_sv: Markslang / kabelskyddsrör 50 mm
+    name_nl: Kabelbeschermbuis voor in de grond, 50 mm
     group: outdoor
     unit: roll
     offers:
@@ -131,12 +146,14 @@ items:
   warning_tape:
     name: Cable warning tape / cable protection plank
     name_sv: Varningsnät / kabelskydd
+    name_nl: Waarschuwingslint / kabelafdekking
     group: outdoor
     unit: roll
     offers: [{store: bauhaus, pack_m: 50, price: null}]
   conduit_empty_20:
     name: Empty flexible conduit 20 mm with draw wire (data)
     name_sv: Flexrör 20 mm med dragtråd (tomrör)
+    name_nl: Lege flexibele buis 20 mm met trekdraad (data)
     group: data
     unit: roll
     offers:
@@ -144,12 +161,14 @@ items:
   cable_channel:
     name: Cable channel (surface mounting)
     name_sv: Kabelkanal
+    name_nl: Kabelgoot (opbouw)
     group: cable
     unit: m
     offers: [{store: bauhaus, price: null}]
   cable_cat6:
     name: Cat6 U/UTP solid installation cable (copper)
     name_sv: Installationskabel Cat6 U/UTP solid (koppar)
+    name_nl: Installatiekabel Cat6 U/UTP, massief koper
     group: data
     unit: roll
     offers:
@@ -160,6 +179,7 @@ items:
   box_hollow_wall:
     name: Hollow-wall box (plasterboard)
     name_sv: Apparatdosa för gips (håldosa)
+    name_nl: Hollewanddoos (gipsplaat)
     group: boxes
     unit: pcs
     offers:
@@ -168,30 +188,35 @@ items:
   box_airtight:
     name: Airtight wall box (outer wall, vapour barrier)
     name_sv: Tät apparatdosa (ångspärr, yttervägg)
+    name_nl: Luchtdichte wanddoos (buitenmuur, dampscherm)
     group: boxes
     unit: pcs
     offers: [{store: bauhaus, price: null}, {store: hornbach, price: null}]
   box_flush:
     name: Flush wall box (masonry, chased)
     name_sv: Apparatdosa infälld
+    name_nl: Inbouwdoos (metselwerk, ingefreesd)
     group: boxes
     unit: pcs
     offers: [{store: bauhaus, product: "Apparatdosa ELKO Plus infälld 1½ (check the size)", price: 25, ord: 94, seen: 2026-12-24, url: https://www.bauhaus.se/apparatdosa-elko-plus-infalld-1-rod, verify: true}, {store: jula, price: null, url: https://www.jula.se/catalog/el-och-belysning/elinstallation/installationsmateriel/apparatdosor/apparatdosa-412011/}]
   box_cast_in:
     name: Cast-in box (concrete)
     name_sv: Ingjutningsdosa
+    name_nl: Instortdoos (beton)
     group: boxes
     unit: pcs
     offers: [{store: bauhaus, price: null}]
   box_surface:
     name: Surface-mounted box
     name_sv: Utanpåliggande dosa
+    name_nl: Opbouwdoos
     group: boxes
     unit: pcs
     offers: [{store: bauhaus, price: null}]
   box_ceiling:
     name: Ceiling box
     name_sv: Takdosa
+    name_nl: Plafonddoos
     group: boxes
     unit: pcs
     offers:
@@ -200,12 +225,14 @@ items:
   box_junction:
     name: Junction box
     name_sv: Kopplingsdosa
+    name_nl: Lasdoos
     group: boxes
     unit: pcs
     offers: [{store: bauhaus, price: null}, {store: jula, price: null}]
   connectors:
     name: Lever connectors (pack of 50)
     name_sv: Kopplingsklämmor (50-pack)
+    name_nl: Lasklemmen met hendel (50 stuks)
     group: boxes
     unit: pack
     pack_qty: 50
@@ -216,6 +243,7 @@ items:
   outlet_double_earthed:
     name: Earthed double outlet, flush, 16 A (Schneider Exxact Primo)
     name_sv: Vägguttag 2-vägs jordat infällt (Exxact Primo)
+    name_nl: Dubbel geaard stopcontact, inbouw, 16 A (Schneider Exxact Primo)
     group: devices
     unit: pcs
     offers:
@@ -223,6 +251,7 @@ items:
   outlet_single_earthed:
     name: Earthed single outlet, flush
     name_sv: Vägguttag 1-vägs jordat infällt
+    name_nl: Enkel geaard stopcontact, inbouw
     group: devices
     unit: pcs
     offers:
@@ -232,18 +261,21 @@ items:
   frame_3gang:
     name: Frame, 3-gang
     name_sv: Ram 3-fack
+    name_nl: Afdekraam, 3-voudig
     group: devices
     unit: pcs
     offers: [{store: bauhaus, price: null}]
   outlet_outdoor_ip44:
     name: Earthed outlet with lid IP44, surface-mounted
     name_sv: Vägguttag jordat med lock IP44, utanpåliggande
+    name_nl: Geaard stopcontact met klep IP44, opbouw
     group: devices
     unit: pcs
     offers: [{store: bauhaus, product: "Exxact Primo 2-väg jordad med lock utanpåliggande", price: 279, seen: 2026-12-24, url: https://www.bauhaus.se/vagguttag-schneider-electric-exxact-primo-2-vag-jordad-med-lock-utanpaliggande}]
   switch_1way:
     name: Switch (Exxact)
     name_sv: Strömbrytare trapp 1-pol (Exxact)
+    name_nl: Schakelaar (Exxact)
     group: devices
     unit: pcs
     offers:
@@ -251,6 +283,7 @@ items:
   switch_2way:
     name: Two-way switch (Exxact, trapp)
     name_sv: Trappomkopplare (Exxact)
+    name_nl: Wisselschakelaar (Exxact, trapp)
     group: devices
     unit: pcs
     offers:
@@ -258,6 +291,7 @@ items:
   switch_double:
     name: Double switch (Exxact, dubbel trapp)
     name_sv: Strömbrytare dubbel trapp (Exxact)
+    name_nl: Dubbele schakelaar (Exxact, dubbel trapp)
     group: devices
     unit: pcs
     offers:
@@ -266,12 +300,14 @@ items:
   dimmer:
     name: Dimmer (Exxact)
     name_sv: Dimmer (Exxact)
+    name_nl: Dimmer (Exxact)
     group: devices
     unit: pcs
     offers: [{store: bauhaus, product: "Tryckdimmer Schneider Electric Wiser Exxact 0–130 W", price: 829, seen: 2026-12-24, url: https://www.bauhaus.se/tryckdimmer-schneider-electric-wiser-exxact-vit-0-130w}]
   dcl_outlet:
     name: Ceiling socket DCL (lamputtag)
     name_sv: Lamputtag DCL
+    name_nl: Lampaansluiting DCL voor het plafond (lamputtag)
     group: devices
     unit: pcs
     offers:
@@ -279,12 +315,14 @@ items:
   connection_box:
     name: Connection box for fixed appliances
     name_sv: Anslutningsdosa
+    name_nl: Aansluitdoos voor vaste apparaten
     group: devices
     unit: pcs
     offers: [{store: bauhaus, price: null}]
   cee_outlet_16a:
     name: Three-phase outlet 16 A (CEE, 5-pin) IP44
     name_sv: Industriuttag CEE 16 A 5-pol
+    name_nl: Krachtstroomstopcontact 16 A (CEE, 5-polig) IP44
     group: devices
     unit: pcs
     offers:
@@ -292,6 +330,7 @@ items:
   data_outlet_2rj45:
     name: Data outlet 2×RJ45 Cat6, flush
     name_sv: Datauttag 2×RJ45 kat 6 infällt
+    name_nl: Datacontactdoos 2×RJ45 Cat6, inbouw
     group: data
     unit: pcs
     offers:
@@ -300,12 +339,14 @@ items:
   tv_outlet:
     name: TV / antenna outlet
     name_sv: Antennuttag
+    name_nl: Tv- / antenneaansluiting
     group: data
     unit: pcs
     offers: [{store: kjell, price: null}]
   smoke_alarm:
     name: Smoke alarm, optical (battery)
     name_sv: Brandvarnare optisk
+    name_nl: Rookmelder, optisch (batterij)
     group: safety
     unit: pcs
     offers:
@@ -315,6 +356,7 @@ items:
   smoke_alarm_230:
     name: Smoke alarm 230 V, interconnectable
     name_sv: Brandvarnare 230 V, seriekopplingsbar
+    name_nl: Rookmelder 230 V, koppelbaar
     group: safety
     unit: pcs
     offers:
@@ -323,6 +365,7 @@ items:
   ev_charger:
     name: EV charger 11 kW (type 2, with 6 mA DC detection)
     name_sv: Laddbox 11 kW (typ 2, med 6 mA DC-skydd)
+    name_nl: Laadpaal 11 kW (type 2, met detectie van 6 mA gelijkstroom)
     group: outdoor
     unit: pcs
     offers:
@@ -332,6 +375,7 @@ items:
   consumer_unit:
     name: Consumer unit, pre-wired with main switch + RCDs
     name_sv: Normcentral färdigmonterad (huvudbrytare + jordfelsbrytare)
+    name_nl: Groepenkast, voorbedraad, met hoofdschakelaar en aardlekschakelaars
     group: panel
     unit: pcs
     sizes: [12, 18, 24, 36, 48, 54, 72]
@@ -340,6 +384,7 @@ items:
   consumer_unit_small:
     name: Small consumer unit (sub-panel) with main switch
     name_sv: Normcentral liten (undercentral) med huvudbrytare
+    name_nl: Kleine groepenkast (onderverdeler) met hoofdschakelaar
     group: panel
     unit: pcs
     offers:
@@ -347,6 +392,7 @@ items:
   rcd_4p_40a_30ma:
     name: RCD 4-pole 40 A 30 mA type A
     name_sv: Jordfelsbrytare 4-polig 40 A 30 mA typ A
+    name_nl: Aardlekschakelaar 4-polig 40 A 30 mA type A
     group: panel
     unit: pcs
     wholesale: {enr: "2163661", product: "Hager CDA440R jordfelsbrytare 4P 40 A 30 mA typ A", seen: 2026-12-15, url: https://www.ahlsell.se/en/products/electric/panels-and-fuses-20-24/21-standard-components/residual-current-device/earth-fault-breakers/2163661}
@@ -355,12 +401,14 @@ items:
   rcd_4p_63a_30ma:
     name: RCD 4-pole 63 A 30 mA type A
     name_sv: Jordfelsbrytare 4-polig 63 A 30 mA typ A
+    name_nl: Aardlekschakelaar 4-polig 63 A 30 mA type A
     group: panel
     unit: pcs
     offers: [{store: wholesale, price: null}]
   rcd_4p_40a_30ma_b:
     name: RCD 4-pole 40 A 30 mA type B (EV, if the charger has no DC detection)
     name_sv: Jordfelsbrytare 4-polig 40 A 30 mA typ B
+    name_nl: Aardlekschakelaar 4-polig 40 A 30 mA type B (laadpaal zonder gelijkstroomdetectie)
     group: panel
     unit: pcs
     offers:
@@ -368,6 +416,7 @@ items:
   rcbo_1pn_10a:
     name: RCBO 1P+N C10 30 mA
     name_sv: Personskyddsautomat 1P+N C10 30 mA
+    name_nl: Aardlekautomaat 1P+N C10 30 mA
     group: panel
     unit: pcs
     wholesale: {enr: "2163850", product: "Hager ADA560D personskyddsautomat 1P+N C10 30 mA typ A", seen: 2026-12-15, url: https://www.ahlsell.se/products/el/centraler-och-sakringar-20-24/21-normkomponenter/personskyddsbrytare-1/personskyddsbrytare/2163850, verify: true}
@@ -377,6 +426,7 @@ items:
   rcbo_1pn_16a:
     name: RCBO 1P+N C16 30 mA
     name_sv: Personskyddsautomat 1P+N C16 30 mA
+    name_nl: Aardlekautomaat 1P+N C16 30 mA
     group: panel
     unit: pcs
     offers:
@@ -385,6 +435,7 @@ items:
   mcb_1p_c10:
     name: MCB 1-pole C10
     name_sv: Dvärgbrytare 1-polig C10
+    name_nl: Installatieautomaat 1-polig C10
     group: panel
     unit: pcs
     wholesale: {enr: "2106217", product: "Hager MCN110 minibrytare 1P C10 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn110-minibrytare-1-p-10a-c-6ka}
@@ -394,6 +445,7 @@ items:
   mcb_1p_c16:
     name: MCB 1-pole C16
     name_sv: Dvärgbrytare 1-polig C16
+    name_nl: Installatieautomaat 1-polig C16
     group: panel
     unit: pcs
     wholesale: {enr: "2106221", product: "Hager MCN116 minibrytare 1P C16 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn116-minibrytare-1-p-16a-c-6ka}
@@ -403,6 +455,7 @@ items:
   mcb_3p_c10:
     name: MCB 3-pole C10
     name_sv: Dvärgbrytare 3-polig C10
+    name_nl: Installatieautomaat 3-polig C10
     group: panel
     unit: pcs
     wholesale: {enr: "2106297", product: "Hager MCN310 minibrytare 3P C10 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn310-minibrytare-3-p-10a-c-6ka}
@@ -410,6 +463,7 @@ items:
   mcb_3p_c16:
     name: MCB 3-pole C16
     name_sv: Dvärgbrytare 3-polig C16
+    name_nl: Installatieautomaat 3-polig C16
     group: panel
     unit: pcs
     wholesale: {enr: "2106301", product: "Hager MCN316 minibrytare 3P C16 6 kA", seen: 2026-12-15, url: https://hager.com/se/katalog/produkt/mcn316-minibrytare-3-p-16a-c-6ka, verify: true}
@@ -419,6 +473,7 @@ items:
   mcb_3p_c20:
     name: MCB 3-pole C20
     name_sv: Dvärgbrytare 3-polig C20
+    name_nl: Installatieautomaat 3-polig C20
     group: panel
     unit: pcs
     offers:
@@ -426,12 +481,14 @@ items:
   spd_type2:
     name: Surge protection device type 2, 3-phase + N
     name_sv: Överspänningsskydd typ 2
+    name_nl: Overspanningsbeveiliging type 2, 3 fasen + N
     group: panel
     unit: pcs
     offers: [{store: hornbach, price: null}, {store: bauhaus, price: null}]
   timer_din:
     name: Time switch / twilight relay for DIN rail (window outlets)
     name_sv: Kopplingsur / skymningsrelä för DIN-skena
+    name_nl: Schakelklok / schemerschakelaar voor DIN-rail (raamstopcontacten)
     group: panel
     unit: pcs
     offers:
@@ -439,24 +496,28 @@ items:
   contactor_din:
     name: Contactor 2-pole for DIN rail
     name_sv: Kontaktor 2-polig DIN
+    name_nl: Magneetschakelaar 2-polig voor DIN-rail
     group: panel
     unit: pcs
     offers: [{store: bauhaus, price: null}]
   media_cabinet:
     name: Media cabinet (flush, with DIN rail and power)
     name_sv: Mediacentral / medieskåp
+    name_nl: Mediakast (inbouw, met DIN-rail en voeding)
     group: data
     unit: pcs
     offers: [{store: kjell, price: null}, {store: bauhaus, price: null}]
   patch_panel:
     name: Patch panel 12 ports Cat6
     name_sv: Patchpanel 12 portar Cat6
+    name_nl: Patchpaneel 12 poorten Cat6
     group: data
     unit: pcs
     offers: [{store: kjell, price: null}]
   poe_switch:
     name: Network switch with PoE (for access points)
     name_sv: Nätverksswitch med PoE
+    name_nl: Netwerkswitch met PoE (voor wifi-toegangspunten)
     group: data
     unit: pcs
     offers: [{store: kjell, price: null}]
@@ -465,6 +526,7 @@ items:
   cable_n1xv_3g6:
     name: Cable N1XV-U 3G6 (indoor, in conduit or in the ground)
     name_sv: Kabel N1XV-U 3G6
+    name_nl: Kabel N1XV-U 3G6 (binnen, in buis of in de grond)
     group: cable
     unit: m
     offers:
@@ -472,6 +534,7 @@ items:
   cable_n1xv_3g10:
     name: Cable N1XV-U 3G10
     name_sv: Kabel N1XV-U 3G10
+    name_nl: Kabel N1XV-U 3G10
     group: cable
     unit: m
     offers:
@@ -479,6 +542,7 @@ items:
   cable_ground_n1xe_5g16:
     name: Ground cable N1XE-U 5G16
     name_sv: Markkabel N1XE-U 5G16
+    name_nl: Grondkabel N1XE-U 5G16
     group: outdoor
     unit: m
     offers:
@@ -486,6 +550,7 @@ items:
   isolator_25a_ip65:
     name: Safety switch 4-pole 25 A IP65 (lockable)
     name_sv: Säkerhetsbrytare 4-polig 25 A IP65
+    name_nl: Werkschakelaar 4-polig 25 A IP65 (afsluitbaar)
     group: outdoor
     unit: pcs
     offers:
@@ -493,6 +558,7 @@ items:
   rcd_4p_40a_300ma_s:
     name: RCD 4-pole 40 A 300 mA type A, selective (S)
     name_sv: Jordfelsbrytare 4-polig 40 A 300 mA typ A selektiv (S)
+    name_nl: Aardlekschakelaar 4-polig 40 A 300 mA type A, selectief (S)
     group: panel
     unit: pcs
     offers:
@@ -500,6 +566,7 @@ items:
   mcb_1p_c6:
     name: MCB 1-pole C6
     name_sv: Dvärgbrytare 1-polig C6
+    name_nl: Installatieautomaat 1-polig C6
     group: panel
     unit: pcs
     offers:
@@ -508,6 +575,7 @@ items:
   mcb_1p_c13:
     name: MCB 1-pole C13
     name_sv: Dvärgbrytare 1-polig C13
+    name_nl: Installatieautomaat 1-polig C13
     group: panel
     unit: pcs
     offers:
@@ -516,6 +584,7 @@ items:
   mcb_1p_c20:
     name: MCB 1-pole C20
     name_sv: Dvärgbrytare 1-polig C20
+    name_nl: Installatieautomaat 1-polig C20
     group: panel
     unit: pcs
     offers:
@@ -524,6 +593,7 @@ items:
   mcb_1p_c25:
     name: MCB 1-pole C25
     name_sv: Dvärgbrytare 1-polig C25
+    name_nl: Installatieautomaat 1-polig C25
     group: panel
     unit: pcs
     offers:
@@ -531,6 +601,7 @@ items:
   mcb_1p_c32:
     name: MCB 1-pole C32
     name_sv: Dvärgbrytare 1-polig C32
+    name_nl: Installatieautomaat 1-polig C32
     group: panel
     unit: pcs
     offers:
@@ -539,6 +610,7 @@ items:
   mcb_3p_c6:
     name: MCB 3-pole C6
     name_sv: Dvärgbrytare 3-polig C6
+    name_nl: Installatieautomaat 3-polig C6
     group: panel
     unit: pcs
     offers:
@@ -547,6 +619,7 @@ items:
   mcb_3p_c13:
     name: MCB 3-pole C13
     name_sv: Dvärgbrytare 3-polig C13
+    name_nl: Installatieautomaat 3-polig C13
     group: panel
     unit: pcs
     offers:
@@ -555,6 +628,7 @@ items:
   mcb_3p_c25:
     name: MCB 3-pole C25
     name_sv: Dvärgbrytare 3-polig C25
+    name_nl: Installatieautomaat 3-polig C25
     group: panel
     unit: pcs
     offers:
@@ -562,6 +636,7 @@ items:
   mcb_3p_c32:
     name: MCB 3-pole C32
     name_sv: Dvärgbrytare 3-polig C32
+    name_nl: Installatieautomaat 3-polig C32
     group: panel
     unit: pcs
     offers:
@@ -570,6 +645,7 @@ items:
   rcbo_1pn_6a:
     name: RCBO 1P+N C6 30 mA
     name_sv: Personskyddsautomat 1P+N C6 30 mA
+    name_nl: Aardlekautomaat 1P+N C6 30 mA
     group: panel
     unit: pcs
     offers:
@@ -578,6 +654,7 @@ items:
   rcbo_1pn_13a:
     name: RCBO 1P+N C13 30 mA
     name_sv: Personskyddsautomat 1P+N C13 30 mA
+    name_nl: Aardlekautomaat 1P+N C13 30 mA
     group: panel
     unit: pcs
     offers:
@@ -585,6 +662,7 @@ items:
   rcbo_1pn_20a:
     name: RCBO 1P+N C20 30 mA
     name_sv: Personskyddsautomat 1P+N C20 30 mA
+    name_nl: Aardlekautomaat 1P+N C20 30 mA
     group: panel
     unit: pcs
     offers:
@@ -593,6 +671,7 @@ items:
   rcbo_1pn_25a:
     name: RCBO 1P+N C25 30 mA
     name_sv: Personskyddsautomat 1P+N C25 30 mA
+    name_nl: Aardlekautomaat 1P+N C25 30 mA
     group: panel
     unit: pcs
     offers:
@@ -601,6 +680,7 @@ items:
   rcbo_1pn_32a:
     name: RCBO 1P+N C32 30 mA
     name_sv: Personskyddsautomat 1P+N C32 30 mA
+    name_nl: Aardlekautomaat 1P+N C32 30 mA
     group: panel
     unit: pcs
     offers:
@@ -611,6 +691,7 @@ items:
   cable_yg_6:
     name: Bonding conductor 6 mm² green-yellow (H07V-K)
     name_sv: Installationskabel RK 1×6 mm² gul/grön
+    name_nl: Vereffeningsleiding 6 mm² groen-geel (H07V-K)
     group: earthing
     unit: m
     offers:
@@ -618,18 +699,21 @@ items:
   cable_yg_16:
     name: Earthing conductor 16 mm² green-yellow (H07V-R)
     name_sv: Jordledare 1×16 mm² gul/grön
+    name_nl: Aardleiding 16 mm² groen-geel (H07V-R)
     group: earthing
     unit: m
     offers: [{store: wholesale, price: null}]
   earth_clamp:
     name: Earthing clamp for pipes (bonding)
     name_sv: Jordklammer för rör (skyddsutjämning)
+    name_nl: Aardklem voor leidingen (vereffening)
     group: earthing
     unit: pcs
     offers: [{store: wholesale, price: null}]
   earth_rod:
     name: Earth rod 1.5 m, copper-clad, with clamp (TT earth electrode)
     name_sv: Jordspett 1,5 m kopparmantlat med klämma (jordtag)
+    name_nl: Aardpen 1,5 m, verkoperd, met klem (aardelektrode bij TT)
     group: earthing
     unit: pcs
     offers: [{store: wholesale, product: "Jordspett 5/8\" × 1,5 m (Ahlsell; price after login)", price: null, url: "https://www.ahlsell.se/10/el/elnatsmateriel/06-nedledning-och-jordning/djupjordning/0632006/"}]
@@ -638,6 +722,7 @@ items:
   doorbell_chime:
     name: Doorbell chime, wired 6–8 V
     name_sv: Ringklocka trådbunden 6–8 V
+    name_nl: Deurbel (gong), bedraad 6–8 V
     group: devices
     unit: pcs
     offers:
@@ -645,6 +730,7 @@ items:
   doorbell_button:
     name: Doorbell push button, wired
     name_sv: Tryckknapp för dörrklocka, trådbunden
+    name_nl: Beldrukker, bedraad
     group: devices
     unit: pcs
     offers:

@@ -7,6 +7,9 @@ const kr = (v) => (v == null ? '—' : `${Math.round(v).toLocaleString('sv-SE')}
 
 const GROUPS = { panel: 'Consumer unit', cable: 'Cable and conduit', boxes: 'Boxes and connectors', devices: 'Outlets, switches and points', data: 'Network', safety: 'Safety', earthing: 'Earthing and bonding', outdoor: 'Outdoor', other: 'Other' };
 
+/** The name of an item in the language of the reader; the catalogue holds all three. */
+const nameIn = (l, lang) => l[`name_${lang}`] ?? l.name;
+
 /** Cheapest store per line (only among priced offers). */
 function cheapest(line) {
   let best = null;
@@ -16,15 +19,17 @@ function cheapest(line) {
 
 /**
  * The list. mode: 'store' (one column per store) | 'cheapest' (one store per line, the cheapest priced).
- * swedish: the reader reads Swedish, so the Swedish name is the item name (no second, English column).
+ * lang: the language of the reader. In Swedish the item name is the Swedish one, so there is no second column with it.
  */
-export function bomHTML(bom, catalog, t = ident, { mode = 'store', swedish = false } = {}) {
+export function bomHTML(bom, catalog, t = ident, { mode = 'store', lang = 'en' } = {}) {
+  const swedish = lang === 'sv';
   const stores = Object.keys(bom.totals);
   const storeName = (s) => catalog.stores[s]?.name ?? s;
   let html = '';
   if (bom.unknown.length) html += `<p class="error">${esc(t('Not in the catalogue'))}: ${bom.unknown.map(esc).join(', ')}</p>`;
   const groups = {};
   for (const l of bom.lines) (groups[l.group] ??= []).push(l);
+  for (const list of Object.values(groups)) list.sort((a, b) => nameIn(a, lang).localeCompare(nameIn(b, lang), lang));
   html += `<table class="bom"><thead><tr><th>${esc(t('Item'))}</th>${swedish ? '' : `<th>${esc(t('Swedish name'))}</th>`}<th>${esc(t('Need'))}</th>`;
   html += mode === 'store' ? stores.map((s) => `<th>${esc(storeName(s))}</th>`).join('') : `<th>${esc(t('Buy at'))}</th><th>${esc(t('Price'))}</th>`;
   html += '</tr></thead><tbody>';
@@ -33,7 +38,7 @@ export function bomHTML(bom, catalog, t = ident, { mode = 'store', swedish = fal
     html += `<tr class="group"><th colspan="${(mode === 'store' ? 3 + stores.length : 5) - (swedish ? 1 : 0)}">${esc(t(GROUPS[g] ?? g))}</th></tr>`;
     for (const l of lines) {
       const need = `${l.qty}${l.unit === 'm' || l.unit === 'roll' ? ' m' : l.unit === 'pack' ? ` × ${catalog.items[l.id]?.pack_qty ?? ''}` : ''}`;
-      html += `<tr data-item="${esc(l.id)}" title="${esc(l.why.join(', '))}">${swedish ? `<td>${esc(l.name_sv ?? l.name)}</td>` : `<td>${esc(l.name)}</td><td><i>${esc(l.name_sv ?? '')}</i></td>`}<td class="num">${esc(need)}</td>`;
+      html += `<tr data-item="${esc(l.id)}" title="${esc(l.why.join(', '))}">${swedish ? `<td>${esc(nameIn(l, lang))}</td>` : `<td>${esc(nameIn(l, lang))}</td><td><i>${esc(l.name_sv ?? '')}</i></td>`}<td class="num">${esc(need)}</td>`;
       if (mode === 'store') {
         for (const s of stores) {
           const v = l.per[s];
@@ -69,10 +74,10 @@ export function bomSummary(bom) {
   return { sum, missing, lines: bom.lines.length };
 }
 
-export function bomCSV(bom, catalog, t = ident) {
+export function bomCSV(bom, catalog, t = ident, lang = 'en') {
   const stores = Object.keys(bom.totals);
   const rows = bom.lines.map((l) => {
-    const r = { id: l.id, name: l.name, name_sv: l.name_sv, qty: l.qty, unit: l.unit };
+    const r = { id: l.id, name: nameIn(l, lang), name_sv: l.name_sv, qty: l.qty, unit: l.unit };
     for (const s of stores) { r[`${s}_buy`] = l.per[s]?.text ?? ''; r[`${s}_sek`] = l.per[s]?.price ?? ''; }
     return r;
   });

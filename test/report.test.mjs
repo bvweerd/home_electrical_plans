@@ -6,6 +6,7 @@ import { rules } from './helpers.mjs';
 import { buildExample } from '../tools/import-example.mjs';
 import { analyse } from '../app/js/analysis/index.js';
 import { reportHTML } from '../app/js/output/report.js';
+import { bomHTML, bomCSV } from '../app/js/output/bomview.js';
 import { floorDxf } from '../app/js/output/dxf.js';
 import { protocolHTML } from '../app/js/output/documents.js';
 import { scheduleRows, scheduleHTML, doorLabelHTML } from '../app/js/output/schedule.js';
@@ -40,5 +41,13 @@ test('the protocol, the schedule and the labels are Swedish and Dutch throughout
       ...a.plan.boards.flatMap((b) => [panelLayoutSVG(a.plan, b, t), singleLineSVG(p, a.plan, b, t), deviceCSV(deviceRows(p, a.plan, b, t), t)])];
     assert.deepEqual([...missing], [], lang);
     for (const part of parts) for (const w of ['bedroom', 'kitchen', 'Sub-panel', 'Consumer unit', 'none (', 'covers', 'Media cabinet']) assert.ok(!part.includes(w), `${lang}: ${w}`);
+  }
+});
+
+test('the shopping list names every item in the language of the reader', () => {
+  const { project } = buildExample(rules), { bom } = analyse(project, rules);
+  for (const [lang, key] of [['en', 'name'], ['nl', 'name_nl'], ['sv', 'name_sv']]) {
+    const html = bomHTML(bom, rules.catalog, undefined, { lang }), csv = bomCSV(bom, rules.catalog, undefined, lang);
+    for (const l of bom.lines) { const name = rules.catalog.items[l.id][key]; assert.ok(html.includes(`<td>${name}</td>`), `${lang}: ${name}`); assert.ok(csv.includes(name), `${lang}, CSV: ${name}`); }
   }
 });

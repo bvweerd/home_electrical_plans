@@ -67,4 +67,6 @@ for (const lang of ['sv', 'nl']) {
   if (process.argv.includes('-v')) for (const e of extra) console.log(`  unused: ${e}`);
   bad += miss.length + ph.length;
 }
+// the names of the shopping list stand in the catalogue itself, in the three languages
+for (const [id, x] of Object.entries(readYaml('catalog/materials_se.yaml').items)) for (const k of ['name', 'name_sv', 'name_nl']) if (!x[k]) { console.log(`  missing: ${k} of ${id} in catalog/materials_se.yaml`); bad++; }
 process.exit(bad ? 1 : 0);
