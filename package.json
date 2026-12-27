@@ -6,8 +6,9 @@
   "scripts": {
     "common": "node tools/common.mjs",
     "test": "node --test test/*.test.mjs",
-    "check": "node tools/check.mjs && node tools/layers.mjs",
+    "check": "node tools/check.mjs && node tools/layers.mjs && node tools/preload.mjs --check",
     "layers": "node tools/layers.mjs",
+    "preload": "node tools/preload.mjs",
     "snapshot": "node tools/snapshot.mjs",
     "example": "node tools/import-example.mjs",
     "i18n": "node tools/i18n.mjs",
