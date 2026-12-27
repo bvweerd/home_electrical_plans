@@ -27,9 +27,10 @@ for (const f of files) {
 }
 // The controller fills in {base}, and sends the content security policy as a header: Nextcloud allows no <base> element.
 const page = fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8').replace(/^\s*<meta http-equiv="Content-Security-Policy".*\r?\n/m, '')
-  .replace(/(href|src)="(?=(css|js)\/)/g, '$1="{base}').replace(/"\.\/(?=vendor\/)/g, '"{base}').replaceAll('.mjs"', '.js"')
+  .replace(/(href|src)="(?=(css|js|vendor)\/)/g, '$1="{base}').replace(/"\.\/(?=vendor\/)/g, '"{base}').replaceAll('.mjs"', '.js"')
   .replace('href="../index.html"', 'href="https://bvweerd.github.io/home_electrical_plans/" target="_blank" rel="noopener"');
-if ((page.match(/"\{base\}/g) ?? []).length !== 3 || /Content-Security-Policy|\.mjs"|"\.\.?\//.test(page)) throw new Error('app/index.html looks different: adapt tools/nextcloud.mjs');
+const preloads = (page.match(/<link rel="modulepreload"/g) ?? []).length;
+if ((page.match(/"\{base\}/g) ?? []).length !== 3 + preloads || /Content-Security-Policy|\.mjs"|"\.\.?\//.test(page)) throw new Error('app/index.html looks different: adapt tools/nextcloud.mjs');
 put(path.join(WEB, 'app/index.html'), page);
 put(path.join(WEB, 'app/examples/example-floorplan.png'), fs.readFileSync(path.join(ROOT, 'docs/img/example-floorplan.png')));
 put(path.join(OUT, 'web/current'), `${version}\n`);

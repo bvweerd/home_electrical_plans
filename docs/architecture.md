@@ -101,6 +101,7 @@ place for every plan, instead of the one plan of the public site.
 | `npm run example` | re-imports `docs/img/example-floorplan.png`, a broker plan without dimensions; the scale follows from the doors, 0.9 m wide (`-- --write` updates `app/examples/example.json`) |
 | `npm run i18n` | every UI text has a Swedish and a Dutch translation (`-- -v` lists unused ones) |
 | `npm run ui` | Playwright (`test/ui/`): the core tasks on a desktop and a phone, every screen in three languages and dark mode; fails on console errors, calls to other sites, serious axe findings and sideways overflow. The report with a trace goes to `tools/out/` |
+| `npm run preload` | the `modulepreload` links in `app/index.html`, one for every module `main.js` needs, so the browser fetches them at once; run it after adding, removing or renaming a module (`npm run check` fails when they are out of date) |
 | `npm run nextcloud`, `npm run ui:nextcloud` | packs the Nextcloud app; tries it in a real Nextcloud |
 | `npm run vendor` | copies js-yaml to `app/vendor/` |
 
