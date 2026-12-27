@@ -32,8 +32,7 @@ const test = base.extend({
       page.on('console', (m) => { if (m.type() === 'error' && (/Content.Security/.test(m.text()) || ours(m.location().url))) bad.push(m.text()); });
       page.on('response', (r) => { if (r.status() >= 400 && ours(r.url()) && !r.url().includes('/dav/')) bad.push(`${r.status()} ${r.url()}`); });
       page.on('request', (r) => { const u = new URL(r.url()); if (u.protocol.startsWith('http') && u.hostname !== '127.0.0.1') bad.push(`request to ${u.hostname}`); });
-      await page.goto(`${SITE}/index.php/login`); await page.fill('#user', uid(user)); await page.fill('#password', PASS); await page.keyboard.press('Enter'); await page.waitForURL(/apps/, { waitUntil: 'commit' });
-      await page.goto(`${SITE}/index.php/apps/${ID}/`);
+      await page.goto(`${SITE}/index.php/login?redirect_url=${encodeURIComponent(`/index.php/apps/${ID}/`)}`); await page.fill('#user', uid(user)); await page.fill('#password', PASS); await page.keyboard.press('Enter'); await page.waitForURL(`**/apps/${ID}/`, { waitUntil: 'commit' });
       const app = page.frameLocator(`#${ID}`), frame = () => page.frames().find((f) => f.url().includes(`/${ID}/frame`));
       await app.locator('#cloud').waitFor();
       const d = { page, app, frame, context, state: (s) => expect(app.locator('#cloud')).toHaveAttribute('data-state', s), look: () => frame().evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }) };
