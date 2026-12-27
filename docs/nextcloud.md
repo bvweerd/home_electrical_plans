@@ -67,3 +67,4 @@ four modules are the same in home_electrical_plans and timber_frame_construction
 For a new Nextcloud: raise `max-version` in `nextcloud/appinfo/info.xml` and `VERSION` in `tools/nextcloud-server.sh`, and run
 `npm run ui:nextcloud`. That installs a real Nextcloud in `.cache/nextcloud` and tries saving, two devices, sharing, moving, deleting and
 working without a network. A new version of pdf.js or Tesseract also goes into `LIBRARIES` of `nextcloud/lib/Service/Frame.php`.
+CI runs it in two halves and keeps the installed Nextcloud (before the app is in it) until `tools/nextcloud-server.sh` changes.

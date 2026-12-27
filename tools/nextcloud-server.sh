@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A real Nextcloud for the tests, with the app installed and the users "anna x@test" and bo (password Test-geheim-123).
-# tools/nextcloud-server.sh <folder>: downloads the pinned version there the first time, then serves on 127.0.0.1:8130, 8131
+# tools/nextcloud-server.sh <folder> [prepare]: downloads the pinned version there the first time, then serves on 127.0.0.1:8130, 8131
 # and 8132: for each worker a server with a database of its own, because SQLite does not take many writers at once.
+# With `prepare` it stops after the installation, before the app is in it: CI keeps that folder (actions/cache).
 set -euo pipefail
 VERSION=35.0.4 ROOT=$(cd "$(dirname "$0")/.." && pwd) DIR=${1:?folder} PASS=Test-geheim-123
 mkdir -p "$DIR"; DIR=$(cd "$DIR" && pwd)
@@ -20,14 +21,16 @@ if [ ! -f "$DIR/ready" ]; then
   OC_PASS=$PASS php occ user:add --password-from-env --display-name Bo bo
   touch "$DIR/ready"
 fi
+if [ "${2:-}" = prepare ]; then exit 0; fi
 node "$ROOT/tools/nextcloud.mjs"
 rm -rf "$DIR/nextcloud/apps/home_electrical_plans"; cp -r "$ROOT/dist/home_electrical_plans" "$DIR/nextcloud/apps/home_electrical_plans"
 cd "$DIR/nextcloud"; php occ app:enable home_electrical_plans; php occ upgrade -q || true # another version than the last time
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
 trap 'exit 0' TERM INT
+rm -rf "$DIR/opcache"; mkdir "$DIR/opcache" # compiled PHP, shared by the servers
 for n in 2 1 0; do # 8130 last: the tests start when that one answers
   rm -rf "$DIR/data$n" "$DIR/config$n"; cp -r "$DIR/data" "$DIR/data$n"; cp -r config "$DIR/config$n"
   sed -i "s|'$DIR/data'|'$DIR/data$n'|; s|127.0.0.1:8130|127.0.0.1:813$n|g" "$DIR/config$n/config.php"
-  NEXTCLOUD_CONFIG_DIR="$DIR/config$n" PHP_CLI_SERVER_WORKERS=5 php -d opcache.enable=1 -d opcache.enable_cli=1 -S "127.0.0.1:813$n" 2>"$DIR/server$n.log" &
+  NEXTCLOUD_CONFIG_DIR="$DIR/config$n" PHP_CLI_SERVER_WORKERS=5 php -d opcache.enable=1 -d opcache.enable_cli=1 -d opcache.file_cache="$DIR/opcache" -S "127.0.0.1:813$n" 2>"$DIR/server$n.log" &
 done
 wait

@@ -45,8 +45,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run ui -- --shard=${{ matrix.part }}/2
   nextcloud: # the app inside a real Nextcloud (docs/nextcloud.md)
+    name: nextcloud (${{ matrix.part }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2] }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,5 +60,18 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run ui:nextcloud
+      - run: npx playwright install --only-shell chromium
+      # Nextcloud as it is just after its installation, without the app; made again when the script changes
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: installed
+        with:
+          path: .cache/nextcloud
+          key: nextcloud-${{ runner.os }}-${{ hashFiles('tools/nextcloud-server.sh') }}
+      - if: steps.installed.outputs.cache-hit != 'true'
+        run: bash tools/nextcloud-server.sh .cache/nextcloud prepare
+      - if: steps.installed.outputs.cache-hit != 'true' && matrix.part == 1
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/nextcloud
+          key: ${{ steps.installed.outputs.cache-primary-key }}
+      - run: npm run ui:nextcloud -- --shard=${{ matrix.part }}/2
