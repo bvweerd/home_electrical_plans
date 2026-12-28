@@ -102,6 +102,7 @@ place for every plan, instead of the one plan of the public site.
 | `npm run i18n` | every UI text has a Swedish and a Dutch translation (`-- -v` lists unused ones) |
 | `npm run ui` | Playwright (`test/ui/`): the core tasks on a desktop and a phone, every screen in three languages and dark mode; fails on console errors, calls to other sites, serious axe findings and sideways overflow. The report with a trace goes to `tools/out/` |
 | `npm run preload` | the `modulepreload` links in `app/index.html`, one for every module `main.js` needs, so the browser fetches them at once; run it after adding, removing or renaming a module (`npm run check` fails when they are out of date) |
+| `npm run pages` | the landing page, a page per room and per subject of `tools/pages-texts.mjs` in English, Dutch and Swedish, and `sitemap.xml`: plain HTML, because the app shows search engines nothing. The drawings, points and groups are the app's own suggestions for the home in `tools/pages-home.mjs`; never edited by hand. A slug that is live stays. `google*.html` proves to Google Search Console who owns the site |
 | `npm run nextcloud`, `npm run ui:nextcloud` | packs the Nextcloud app; tries it in a real Nextcloud |
 | `npm run vendor` | copies js-yaml to `app/vendor/` |
 

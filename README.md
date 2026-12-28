@@ -57,6 +57,7 @@ Checks (Node 22 or later; the UI test also needs `npx playwright install chromiu
 ```bash
 npm ci
 npm test && npm run check && npm run snapshot && npm run i18n && npm run detect && npm run ui
+npm run pages           # the pages for search engines in three languages (index.html, en/, nl/, sv/, sitemap.xml)
 npm run nextcloud       # packs the Nextcloud app; npm run ui:nextcloud tests it in a real Nextcloud (needs PHP 8.3)
 ```
 

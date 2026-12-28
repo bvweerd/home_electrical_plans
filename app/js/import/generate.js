@@ -31,7 +31,7 @@ const sides = (r) => [
 ];
 
 /** Shared and exterior segments between rectangles (centre lines). */
-function segments(rects) {
+export function segments(rects) {
   const shared = [], exterior = [];
   rects.forEach((r, i) => {
     for (const s of sides(r)) {

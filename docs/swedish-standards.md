@@ -26,7 +26,7 @@ Research date: 2026-12-14; checked again against online sources 2026-12-22. Sour
   by agreement **beforehand**, checked by the company under its self-inspection programme (*egenkontrollprogram*).
 
 Sources: [Elsäkerhetsverket FAQ](https://www.elsakerhetsverket.se/fragor-och-svar/?query=tt-),
-[Elsäkerhetsverket PM "Olagligt elinstallationsarbete"](https://www.elsakerhetsverket.se/contentassets/e7287f5baae34003b16db9f2fa3c69b7/elsak-pm-olagligt-elinstallationsarbete-en-regelbeskrivning-2017.pdf),
+[Elsäkerhetslag (2016:732), 27, 48 and 49 §§](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/elsakerhetslag-2016732_sfs-2016-732/),
 [SVT: Experten – detta gäller för elfix hemma](https://www.svt.se/nyheter/inrikes/experten-detta-galler-for-elfix-hemma),
 [Hornbach: El i hemmet](https://www.hornbach.se/projekt/el-i-hemmet),
 [Kjell: Elarbeten du får göra själv](https://www.kjell.com/se/kunskap/hur-funkar-det/elelektronik/starkstrom/elarbeten-du-far-gora-sjalv).

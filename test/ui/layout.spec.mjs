@@ -66,3 +66,17 @@ test('page styles do not reach the drawing: its texts keep their size', async ({
     .filter((x) => Math.abs(parseFloat(getComputedStyle(x).fontSize) - parseFloat(x.getAttribute('font-size'))) > 1e-3).map((x) => x.outerHTML));
   expect(wrong).toEqual([]);
 });
+
+for (const colorScheme of ['light', 'dark']) {
+  test(`pages for search engines, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    for (const p of ['', 'nl/', 'nl/stopcontacten-keuken/', 'sv/el-i-badrum-zoner/', 'en/consumer-unit-and-circuits/', 'nl/zelf-elektra-aanleggen-zweden/', 'sv/elritning-hus/']) {
+      await page.goto(`../${p}`);
+      await check(page, p || 'home');
+    }
+    await page.goto('../nl/stopcontacten-keuken/');
+    await page.locator('main .button').first().click();
+    await expect(page).toHaveURL(/app\/\?lang=nl/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+  });
+}

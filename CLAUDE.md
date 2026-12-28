@@ -33,5 +33,6 @@ consumer unit → drawings, group schedule and priced shopping list. Structure a
 ## Before every commit
 
 `npm test && npm run check && npm run snapshot && npm run i18n`; after import changes also `npm run detect` and
-`npm run example`; after adding, removing or renaming a module `npm run preload`; after UI changes `npm run ui`. A deliberate change of output: `npm run snapshot -- --update`, in its own
+`npm run example`; after adding, removing or renaming a module `npm run preload`; after a change of
+the suggestions, `rules/`, a drawing or its texts `npm run pages` (`check` fails without it); after UI changes `npm run ui`. A deliberate change of output: `npm run snapshot -- --update`, in its own
 commit.

@@ -55,7 +55,7 @@ function pointTexts(floor, L, an, t, paper = false) {
   const prefix = new Map(), out = new Map();
   if (an) for (const bd of an.plan.boards) if (bd.panel.kind !== 'main') for (const c of bd.circuits) prefix.set(c, `${boardShort(an.plan, bd)}:`);
   const shift = paper ? stacked(floor) : new Map();
-  for (const p of floor.panels) out.set(p.id, { p: { ...p, h: p.h ?? 1.5 }, label: p.kind === 'media' ? '' : t(p.name ?? ''), note: '' });
+  for (const p of floor.panels) out.set(p.id, { p: { ...p, h: p.h ?? 1.5 }, label: p.kind === 'media' || !p.name ? '' : panelName(p, t), note: '' });
   for (const p of floor.points) {
     const c = an?.plan.byPoint.get(p.id);
     // on paper the code of an appliance or data outlet stands with its group number, so it finds a free place too

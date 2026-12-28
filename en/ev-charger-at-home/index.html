@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV charger at home: breaker, cable, RCD and main fuse</title>
+<meta name="description" content="A charger is the largest load in most houses and runs for hours.">
+<link rel="canonical" href="https://bvweerd.github.io/home_electrical_plans/en/ev-charger-at-home/">
+<link rel="alternate" hreflang="en" href="https://bvweerd.github.io/home_electrical_plans/en/ev-charger-at-home/">
+<link rel="alternate" hreflang="nl" href="https://bvweerd.github.io/home_electrical_plans/nl/laadpaal-thuis-zweden/">
+<link rel="alternate" hreflang="sv" href="https://bvweerd.github.io/home_electrical_plans/sv/laddbox-hemma/">
+<link rel="alternate" hreflang="x-default" href="https://bvweerd.github.io/home_electrical_plans/en/ev-charger-at-home/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Home Electrical Plans"><meta property="og:title" content="EV charger at home: breaker, cable, RCD and main fuse">
+<meta property="og:description" content="A charger is the largest load in most houses and runs for hours."><meta property="og:url" content="https://bvweerd.github.io/home_electrical_plans/en/ev-charger-at-home/"><meta property="og:image" content="https://bvweerd.github.io/home_electrical_plans/site/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home Electrical Plans","item":"https://bvweerd.github.io/home_electrical_plans/"},{"@type":"ListItem","position":2,"name":"EV charger","item":"https://bvweerd.github.io/home_electrical_plans/en/ev-charger-at-home/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%230b6e4f'/%3E%3C/svg%3E"><link rel="stylesheet" href="../../site/pages.css"><style>.room{fill:#f6f7f9;stroke:none}
+.removex line{stroke:#c00;stroke-width:0.035}
+.st-existing{opacity:0.75}
+.room.selected{fill:#dbe9ff}
+.wall{stroke:#222;stroke-linecap:square}
+.wall.ext{stroke:#111}
+.wall.selected{stroke:#1a73e8}
+.gap{stroke:#fff;stroke-linecap:butt}
+.win{stroke:#222;stroke-width:0.015}
+.leaf,.swing{stroke:#555;stroke-width:0.015;fill:none}
+.opening.selected .leaf,.opening.selected .win{stroke:#1a73e8}
+.fixture rect,.fixture circle,.fixture line{fill:none;stroke:#9aa0a6;stroke-width:0.015}
+.fixture text{fill:#9aa0a6;stroke:none}
+.fixture.selected rect{stroke:#1a73e8}
+.roomlabel{fill:#333;font-weight:600}
+.roomarea{fill:#777}
+.ctl{fill:none;stroke:#5f6368;stroke-width:0.018;stroke-dasharray:0.08 0.05;pointer-events:none}
+.ctl.on{stroke:#e8710a;stroke-width:0.04;stroke-dasharray:none}
+.run{fill:none;stroke-width:0.035;opacity:0.9}
+.run.inwall{stroke-linejoin:round}
+.run.ceil{stroke-dasharray:0.14 0.07}
+.run.storey{stroke-dasharray:0.04 0.06}
+.riser circle{fill:#fff;stroke-width:0.02}.riser text{stroke:none}
+.run.sw{stroke-width:0.022;stroke-dasharray:0.12 0.04 0.02 0.04}
+.run.sw.two_way{stroke-width:0.03;stroke-dasharray:0.02 0.04}
+.run.data{stroke:#5f6368;stroke-dasharray:0.04 0.06;stroke-width:0.02}
+.runs .up{stroke:none}
+.runs .jbox{fill:#fff;stroke-width:0.02}
+.runs .jdot{stroke:none}
+
+.paper text{paint-order:stroke;stroke:#fff;stroke-width:0.045;stroke-linejoin:round}
+.leader{stroke:currentColor;stroke-width:0.01}
+.sym .note{font-weight:400}
+.runs .runlen{stroke:none;fill:#202124;paint-order:stroke;font-weight:600}
+.runs.focus .run-group:not(.on){opacity:0.12}
+.runs.focus .run-group.on .run{stroke-width:0.05}
+.sym{color:#202124}
+.sym .lab{fill:currentColor;font-weight:600}
+.sym.selected{color:#1a73e8 !important}
+.sym.selected>g{stroke-width:0.04}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}</style>
+</head>
+<body>
+<header><a class="mark" href="../.././">Home Electrical Plans</a>
+<nav aria-label="Site"><a href="../../app/">Open the app</a><a href="https://ko-fi.com/bvweerd" target="_blank" rel="noopener">Support on Ko-fi</a></nav>
+<nav class="languages" aria-label="Language"><span aria-current="true">English</span><a href="../../nl/laadpaal-thuis-zweden/" hreflang="nl" lang="nl">Nederlands</a><a href="../../sv/laddbox-hemma/" hreflang="sv" lang="sv">Svenska</a></nav></header>
+<main>
+<nav class="crumbs" aria-label="You are here"><a href="../.././">Home Electrical Plans</a> › <span aria-current="page">EV charger</span></nav>
+<h1>EV charger at home: breaker, cable, RCD and main fuse</h1>
+<p class="lead">A charger is the largest load in most houses and runs for hours. It gets its own group, its own residual current protection, and above all a main fuse that can take it.</p>
+<h2>What to think of</h2>
+<ul class="think"><li>11 kW is 3 × 16 A; the app plans 5G6 for it. On one phase 16 A gives 3.7 kW.</li><li>SS 436 40 00 asks for protection against DC fault current: an RCD type B, or type A with a device that disconnects above 6 mA DC. Many chargers have that built in; check the manual.</li><li>Main fuses of 16, 20 and 25 A are common. In the example home, with 25 A, about 13 A per phase is left for the car while the house is in use.</li><li>Load balancing measures the main fuse and slows the car down when the oven goes on. It is usually cheaper than a larger main fuse.</li><li>Installing a charger is electrician work in Sweden. Ask the grid operator what has to be reported.</li></ul>
+<p class="note"><b>A planning basis, not a design you can build from.</b> The defaults follow Swedish standards and practice; other countries have rules of their own. In Sweden a registered electrical installation company does the fixed installation and decides.</p>
+
+<h2>The group of the charger in the example</h2><div class="scroll" tabindex="0" role="group" aria-label="The group of the charger in the example"><table><thead><tr><th>No.</th><th>Group</th><th>Rooms</th><th>Breaker</th><th>Residual current</th><th>Cable</th></tr></thead><tbody><tr><td class="no">20–22</td><td>Feed to sub-panel</td><td>Garage</td><td>3 × C20</td><td>none (RCDs in the sub-panel)</td><td>N1XE-U 5G10</td></tr><tr><td class="no">U1:2–4</td><td>EV charger 11 kW</td><td>Garage</td><td>3 × C16</td><td>own RCBO, type B / A+6 mA DC</td><td>5G6</td></tr></tbody></table></div><p class="small">The charger hangs on the wall of the garage, which has a sub-panel (U1) of its own. Without a garage it gets a group in the consumer unit of the house.</p><figure><div class="drawing" tabindex="0" role="group" aria-label="Garage with the charger outside"><svg role="img" aria-label="Garage with the charger outside" xmlns="http://www.w3.org/2000/svg" viewBox="-1.1 -1.25 8.2 6.35" width="861"><polygon class="room" points="0.15,0.15 5.85,0.15 5.85,3.85 0.15,3.85"/><g class="walls"><line class="wall ext" x1="0" y1="0" x2="6" y2="0" stroke-width="0.3"/><line class="wall ext" x1="6" y1="0" x2="6" y2="4" stroke-width="0.3"/><line class="wall ext" x1="0" y1="4" x2="6" y2="4" stroke-width="0.3"/><line class="wall ext" x1="0" y1="0" x2="0" y2="4" stroke-width="0.3"/></g><g class="opening window"><line class="gap" x1="2.7" y1="0" x2="3.3" y2="0" stroke-width="0.31"/><line class="win" x1="2.7" y1="-0.075" x2="3.3" y2="-0.075"/><line class="win" x1="2.7" y1="0" x2="3.3" y2="0"/><line class="win" x1="2.7" y1="0.075" x2="3.3" y2="0.075"/></g><g class="opening door"><line class="gap" x1="1.75" y1="4" x2="4.25" y2="4" stroke-width="0.31"/><line class="leaf" stroke-dasharray="0.15 0.08" x1="1.75" y1="4.25" x2="4.25" y2="4.25"/><line class="leaf" stroke-dasharray="0.15 0.08" x1="1.75" y1="3.75" x2="4.25" y2="3.75"/></g><g class="opening door"><line class="gap" x1="6" y1="0.55" x2="6" y2="1.45" stroke-width="0.31"/><line class="leaf" x1="5.85" y1="0.55" x2="4.95" y2="0.55"/><path class="swing" d="M 4.95 0.55 A 0.9 0.9 0 0 0 5.85 1.45"/></g><g class="sym panel"><g transform="translate(3.750 0.150) rotate(0)" fill="none" stroke="currentColor" stroke-width="0.022"><rect x="-0.3" y="0" width="0.6" height="0.2" fill="white"/><path d="M -0.3 0 L 0.3 0 L 0.3 0.2 Z" fill="currentColor"/><line x1="-0.3" y1="0.2" x2="0.3" y2="0"/></g></g><g class="sym suggested  t-ev_charger" style="color:#d55e00"><g transform="translate(1.250 -0.150) rotate(180)" fill="none" stroke="currentColor" stroke-width="0.022"><rect x="-0.2" y="0.03" width="0.4" height="0.3" fill="white"/><text transform="rotate(-180 0 0.18)" x="0" y="0.18" font-size="0.14" text-anchor="middle" dominant-baseline="central" stroke="none" fill="currentColor">EV</text></g></g><g class="paper"><text class="roomlabel" x="3" y="1.95" font-size="0.24" text-anchor="middle">Garage</text><text class="roomarea" x="3" y="2.22" font-size="0.17" text-anchor="middle">21.1 m²</text></g><g class="sym paper"><text class="lab" x="3.75" y="0.73" font-size="0.15" text-anchor="middle" dominant-baseline="central">Sub-panel Garage</text></g><g class="sym paper" style="color:#d55e00"><text class="lab" x="1.25" y="-0.73" font-size="0.15" text-anchor="middle" dominant-baseline="central">U1:2–4</text></g></svg></div><figcaption>The charger (EV) at the parking place, the sub-panel inside.</figcaption></figure>
+
+<h2>Plan it for your own house</h2>
+<p>Upload your floor plan or draw it, and the app places the points, divides them over groups and makes the drawings and a shopping list. You can move, add and delete everything.</p>
+<p><a class="button" href="../../app/">Open the app</a></p>
+<h2>Sources</h2><ul class="sources"><li><a href="https://elsakerhetsverket.se/globalassets/publikationer/broschyrer/ladda-elbilen-ger-du-rad-om-elbilsladdning-2018.pdf" rel="noopener">Elsäkerhetsverket: Ladda elbilen</a></li><li><a href="https://www.sis.se/en/produkter/electrical-engineering/electricians--electrical-installations/ss-436-40-00-utg-42023/" rel="noopener">SIS: SS 436 40 00</a></li><li><a href="https://hager.com/se/losningar/normkomponenter/sakerhetsprodukter-elbilsladdning" rel="noopener">Hager: Säkerhetsprodukter för elbilsladdning</a></li></ul>
+<h2>More about the installation</h2><ul class="links"><li><a href="../../en/kitchen-outlets/">Kitchen</a></li><li><a href="../../en/living-room-outlets/">Living room</a></li><li><a href="../../en/bedroom-outlets/">Bedroom</a></li><li><a href="../../en/bathroom-electrical-zones/">Bathroom</a></li><li><a href="../../en/laundry-room-electrics/">Laundry</a></li><li><a href="../../en/hall-and-entrance-outlets/">Hall and entrance</a></li><li><a href="../../en/home-office-outlets/">Home office</a></li><li><a href="../../en/garage-electrics-sub-panel/">Garage and outbuilding</a></li><li><a href="../../en/outlet-and-switch-heights/">Heights</a></li><li><a href="../../en/consumer-unit-and-circuits/">Consumer unit and circuits</a></li><li><a href="../../en/swedish-window-outlets/">Window outlets</a></li><li><a href="../../en/home-network-cabling/">Home network</a></li><li><a href="../../en/electrical-floor-plan/">Electrical drawing</a></li><li><a href="../../en/electrical-work-rules-sweden/">What you may do yourself</a></li></ul>
+<aside class="support"><h2>Free, without ads</h2><p>The app is free for personal use, without an account, and your plan stays in your browser. Is it useful to you? A coffee helps to keep it going.</p>
+<p><a class="button" href="https://ko-fi.com/bvweerd" target="_blank" rel="noopener">Buy me a coffee on Ko-fi</a></p></aside>
+</main>
+<footer><p>Also by the same maker: <a href="https://bvweerd.github.io/timber_frame_construction/">timber frame house design</a> · <a href="https://bvweerd.github.io/Buildplans/">building plans for furniture, sheds and greenhouses</a> · <a href="https://bvweerd.github.io/moestuin_planner/">kitchen garden planner</a></p>
+<p>© 2026 bvweerd – personal, non-commercial use allowed, see <a href="../../LICENSE">LICENSE</a> · <a href="https://github.com/bvweerd/home_electrical_plans">Source and documentation</a></p></footer>
+</body>
+</html>
