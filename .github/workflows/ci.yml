@@ -75,3 +75,28 @@ jobs:
           path: .cache/nextcloud
           key: ${{ steps.installed.outputs.cache-primary-key }}
       - run: npm run ui:nextcloud -- --shard=${{ matrix.part }}/2
+  release: # the package that site/nextcloud.sh installs: only of what passed every test
+    needs: [checks, ui, nextcloud]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run nextcloud
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          notes="Made from ${GITHUB_SHA::7}. Install or update: docs/nextcloud.md"
+          gh release view nextcloud >/dev/null 2>&1 || gh release create nextcloud --target "$GITHUB_SHA" --title "Nextcloud app" --notes "$notes"
+          gh release upload nextcloud dist/home_electrical_plans.tar.gz --clobber
+          gh release edit nextcloud --notes "$notes"
