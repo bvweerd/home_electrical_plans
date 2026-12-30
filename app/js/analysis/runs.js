@@ -8,7 +8,8 @@ import { ceilingOf } from '../core/model.js';
 import { isLowVoltage, isSwitch, POINT_TYPES } from '../core/types.js';
 import { crossSection } from './circuits.js';
 
-const FLOOR_HEIGHT = 2.7;
+/** From floor to floor (m): the ceiling height and the structure between. */
+export const FLOOR_HEIGHT = 2.7;
 
 /** 3D-ish position of a point/panel: site coordinates (building offset) + floor elevation + height. */
 function pos(project, building, floor, o) {

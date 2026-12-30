@@ -1,6 +1,7 @@
 // Wall elevations (väggvyer) of one room: every wall face unrolled, with doors and windows, the boxes at their
 // height and their distance from the left corner, and the bathroom zones shaded. What the installer marks out
 // on site. SVG strings in metres, no DOM.
+import { openingTop } from './solid.js';
 import { POINT_TYPES, WET_ROOMS, FIXTURE_TYPES } from '../core/types.js';
 import { dot, sub, pointInPoly } from '../core/geom.js';
 import { zoneFn, isWetFixture } from '../core/zones.js';
@@ -32,7 +33,7 @@ export function roomElevations(project, floor, room, rules) {
       if (p.roomId === room.id && p.edge != null && p.edge !== e.i) continue; // near a corner: only on its own wall
       boxes.push({ p, s, h: p.h });
     }
-    const openings = e.openings.map(({ o, s0, s1 }) => ({ kind: o.kind, s0: Math.max(0, s0), s1: Math.min(e.len, s1), sill: o.kind === 'door' ? 0 : (o.sill ?? 0.8), top: o.kind === 'door' ? (o.height ?? 2.1) : Math.min(H - 0.2, (o.sill ?? 0.8) + (o.height ?? 1.2)) }));
+    const openings = e.openings.map(({ o, s0, s1 }) => ({ kind: o.kind, s0: Math.max(0, s0), s1: Math.min(e.len, s1), sill: o.kind === 'door' ? 0 : (o.sill ?? 0.8), top: openingTop(o, H) }));
     // zones along this face: sample 5 cm × 10 cm a little into the room
     const cells = [];
     if (zone) {

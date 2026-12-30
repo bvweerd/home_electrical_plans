@@ -1181,5 +1181,13 @@
  "Average (lux)": "Genomsnitt (lux)",
  "Usual (lux)": "Vanligt (lux)",
  "Bow in the middle (m; minus: the other way)": "Böj i mitten (m; minus: åt andra hållet)",
- "A door or window does not fit in a wall that is bent this far. Move it, make it narrower or bend the wall less.": "En dörr eller ett fönster får inte plats i en vägg som är så här böjd. Flytta det, gör det smalare eller böj väggen mindre."
+ "A door or window does not fit in a wall that is bent this far. Move it, make it narrower or bend the wall less.": "En dörr eller ett fönster får inte plats i en vägg som är så här böjd. Flytta det, gör det smalare eller böj väggen mindre.",
+ "IFC": "IFC",
+ "The whole house in 3D for BIM software: walls, points, groups, conduits": "Hela huset i 3D för BIM-program: väggar, punkter, grupper, rör",
+ "3D view": "3D-vy",
+ "The whole house": "Hela huset",
+ "See-through walls": "Genomskinliga väggar",
+ "The house in 3D. Arrow keys turn it, + and − zoom.": "Huset i 3D. Piltangenterna vrider, + och − zoomar.",
+ "Drag to turn, Shift + drag to move, wheel to zoom. Heights of conduits and furniture are an indication.": "Dra för att vrida, Skift + dra för att flytta, hjulet för att zooma. Höjder på rör och möbler är ungefärliga.",
+ "This browser cannot show 3D (WebGL is off).": "Den här webbläsaren kan inte visa 3D (WebGL är av)."
 }

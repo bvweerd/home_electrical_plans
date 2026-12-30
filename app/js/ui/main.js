@@ -17,6 +17,8 @@ import { allowRemoved } from '../core/removed.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES } from '../core/types.js';
 import { deleteIds, duplicateObjects, rotateFixture } from './edit.js';
 import { floorDxf } from '../output/dxf.js';
+import { projectIfc } from '../output/ifc.js';
+import { View3D } from './view3d.js';
 import { nextRevision } from '../output/documents.js';
 import { host, key, dataUrl } from './host.js';
 import { Shelf, bare, heal } from './shelf.js';
@@ -325,7 +327,7 @@ class App {
     act('Fit the plan', 'F', () => this.canvas.fit(), 'fit'); act('Zoom to the selection', 'Shift+F', () => this.canvas.fitSelection()); act('Select all', 'Ctrl+A', () => this.selection.all());
     if (this.selection.clip) act('Paste', 'Ctrl+V', () => this.selection.paste());
     act('Snap', 'S', () => this.toggleSnap()); act('Settings', '', press('btnSettings'), 'settings'); act('Drawings', '', press('btnDrawings'), 'drawings'); act('Report / print', '', press('btnReport'), 'print');
-    act('DXF', '', press('btnDxf'), 'cad'); act('Copy link', '', press('btnShare'), 'share'); act('Save', '', press('btnSave'), 'save'); act('Open', '', press('btnOpen'), 'open'); act('New', '', press('btnNew'), 'fresh'); act('Help', '?', () => this.dialogs.help(), 'help');
+    act('DXF', '', press('btnDxf'), 'cad'); act('IFC', '', press('btnIfc'), 'building'); act('3D view', '', press('btn3d')); act('Copy link', '', press('btnShare'), 'share'); act('Save', '', press('btnSave'), 'save'); act('Open', '', press('btnOpen'), 'open'); act('New', '', press('btnNew'), 'fresh'); act('Help', '?', () => this.dialogs.help(), 'help');
     for (const [k, l, key] of [['select', 'Select', 'V'], ['measure', 'Measure', 'M']]) add('Tools', l, () => this.canvas.setTool(k), { key });
     for (const [k, l, key] of [['wall', 'Wall', 'W'], ['door', 'Door', 'D'], ['window', 'Window', 'N'], ['room', 'Room'], ['calibrate', 'Scale']]) add('Tools', l, () => this.place(k), { key: plan ? key : '' });
     Object.entries(MODE_INFO).forEach(([k, m], i) => add('Go to', m.label, () => this.setMode(k), { key: String(i + 1) }));
@@ -410,6 +412,8 @@ class App {
       const b = this.store.building, f = this.store.floor;
       this.download(`${this.fileName(this.store.project.name, b.name, f.name)}.dxf`, floorDxf(this.store.project, b, f, this.analysis, { t }), 'image/vnd.dxf');
     };
+    $('btnIfc').onclick = () => this.download(`${this.fileName(this.store.project.name)}.ifc`, projectIfc(this.store.project, this.analysis, { t }), 'application/x-step');
+    $('btn3d').onclick = () => (this.view3d ??= new View3D(this)).open();
     $('btnHelp').onclick = () => this.dialogs.help();
     window.addEventListener('pointerdown', (e) => { if (!e.target.closest('#layersBox')) closeLayers(); });
     window.addEventListener('keydown', (e) => {

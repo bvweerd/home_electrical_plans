@@ -1181,5 +1181,13 @@
  "Average (lux)": "Gemiddeld (lux)",
  "Usual (lux)": "Gebruikelijk (lux)",
  "Bow in the middle (m; minus: the other way)": "Bolling in het midden (m; min: de andere kant op)",
- "A door or window does not fit in a wall that is bent this far. Move it, make it narrower or bend the wall less.": "Een deur of raam past niet in een wand die zo ver gebogen is. Verplaats of versmal hem, of buig de wand minder."
+ "A door or window does not fit in a wall that is bent this far. Move it, make it narrower or bend the wall less.": "Een deur of raam past niet in een wand die zo ver gebogen is. Verplaats of versmal hem, of buig de wand minder.",
+ "IFC": "IFC",
+ "The whole house in 3D for BIM software: walls, points, groups, conduits": "Het hele huis in 3D voor BIM-software: wanden, punten, groepen, buizen",
+ "3D view": "3D-weergave",
+ "The whole house": "Het hele huis",
+ "See-through walls": "Doorzichtige wanden",
+ "The house in 3D. Arrow keys turn it, + and − zoom.": "Het huis in 3D. De pijltoetsen draaien, + en − zoomen.",
+ "Drag to turn, Shift + drag to move, wheel to zoom. Heights of conduits and furniture are an indication.": "Sleep om te draaien, Shift + slepen om te verschuiven, wiel om te zoomen. Hoogtes van buizen en meubels zijn een indicatie.",
+ "This browser cannot show 3D (WebGL is off).": "Deze browser kan geen 3D tonen (WebGL staat uit)."
 }

@@ -85,6 +85,9 @@ Values without a row are kept apart until the user deletes them. The limits stan
   somebody drew and the home runs are left out of it. The lists and lengths still count every conduit.
 - A curved wall is a chain of short straight walls with one `arc` id (`ui/curve.js`), so wiring, elevations and exports need not know about
   curves. Bending, bending again and making straight work on the whole chain; openings, rooms, points and joining walls follow.
+- `output/solid.js` holds the house in three dimensions (walls around their openings, boxes of points and furniture, conduits as lines). The 3D
+  view (`output/scene.js` makes the triangles, `ui/view3d.js` draws them with WebGL) and the IFC4 file (`output/ifc.js`) both use it. Heights of
+  furniture and of conduits in the ceiling are an indication. There is no DWG export: the format is closed; CAD programs open the DXF file.
 - Light per room (`analysis/light.js`): an average by the lumen method from the `lumens` of the lamps, as guidance only.
 - Notes and photos belong to an object (`note`, `photos`), remarks to the project (`comments`, `core/comments.js`). Remarks have an id and the
   time of their last change, so those from another copy (a link or a file) come back once and the newest wins. Photos are scaled down

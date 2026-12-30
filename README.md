@@ -19,7 +19,7 @@ From the result it produces:
 - an order list with E-numbers for an electrical wholesaler and a labour estimate (with ROT), and per consumer unit
   a device list in rail order to enter in a manufacturer's configurator (Hager Ready, Schneider eDesign, ABB),
 - for the site: wall elevations of wet rooms and kitchens, notes on penetrations and airtight boxes for the other
-  trades, a site mode to tick off progress per point (also on a phone), and DXF export of a floor,
+  trades, a site mode to tick off progress per point (also on a phone), DXF export of a floor, IFC export of the house, a 3D view, notes with photos and remarks of others,
 - renovation: points and panels marked existing (kept) or to be removed.
 
 The editor works the way a drafter does, in three modes (keys 1, 2, 3): **Floor plan** (draw and drag walls,

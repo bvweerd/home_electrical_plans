@@ -45,13 +45,16 @@
   <link rel="modulepreload" href="js/output/dxf.js">
   <link rel="modulepreload" href="js/output/elevation.js">
   <link rel="modulepreload" href="js/output/homeruns.js">
+  <link rel="modulepreload" href="js/output/ifc.js">
   <link rel="modulepreload" href="js/output/labels.js">
   <link rel="modulepreload" href="js/output/notes.js">
   <link rel="modulepreload" href="js/output/panel.js">
   <link rel="modulepreload" href="js/output/report.js">
+  <link rel="modulepreload" href="js/output/scene.js">
   <link rel="modulepreload" href="js/output/schedule.js">
   <link rel="modulepreload" href="js/output/sheet.js">
   <link rel="modulepreload" href="js/output/sheets.js">
+  <link rel="modulepreload" href="js/output/solid.js">
   <link rel="modulepreload" href="js/output/symbols.js">
   <link rel="modulepreload" href="js/suggest/furnish.js">
   <link rel="modulepreload" href="js/suggest/index.js">
@@ -83,6 +86,7 @@
   <link rel="modulepreload" href="js/ui/selection.js">
   <link rel="modulepreload" href="js/ui/shelf.js">
   <link rel="modulepreload" href="js/ui/store.js">
+  <link rel="modulepreload" href="js/ui/view3d.js">
   <link rel="modulepreload" href="vendor/js-yaml.mjs">
 </head>
 <body>
@@ -105,6 +109,7 @@
       <button id="btnDrawings" data-icon="drawings"><span><span data-t>Drawings</span><small data-t>A3 sheets at a true scale, with title block</small></span></button>
       <button id="btnReport" data-icon="print"><span><span data-t>Report / print</span><small data-t>Plan, groups, checks, shopping list and test protocol</small></span></button>
       <button id="btnDxf" data-icon="cad"><span><span data-t>DXF</span><small data-t>This floor for CAD: walls, rooms, points, conduit routes</small></span></button>
+      <button id="btnIfc" data-icon="building"><span><span data-t>IFC</span><small data-t>The whole house in 3D for BIM software: walls, points, groups, conduits</small></span></button>
     </div>
     <div id="menu" class="menu" popover>
       <button data-for="btnRedo" class="narrow" data-icon="redo"><span data-t>Redo</span></button>
@@ -118,7 +123,9 @@
       <button data-for="btnDrawings" class="narrow" data-icon="drawings"><span data-t>Drawings</span></button>
       <button data-for="btnReport" class="narrow" data-icon="print"><span data-t>Report / print</span></button>
       <button data-for="btnDxf" class="narrow" data-icon="cad"><span data-t>DXF</span></button>
+      <button data-for="btnIfc" class="narrow" data-icon="building"><span data-t>IFC</span></button>
       <hr>
+      <button id="btn3d" data-glyph="cube"><span data-t>3D view</span></button>
       <button id="btnFind" data-glyph="search"><span data-t>Search and commands (Ctrl+K)</span></button>
       <button id="btnHelp" data-icon="help"><span data-t>Help: mouse and keys (?)</span></button>
       <label class="lang"><select id="lang" data-t-title aria-label="Language"></select></label>
