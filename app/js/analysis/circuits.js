@@ -152,6 +152,7 @@ export function planCircuits(project, rules) {
       if (ap?.heating || (p.type === 'ev_charger' && c.kind === 'custom')) c.firmW += W * own;
       c.peakW = Math.max(c.peakW ?? 0, W);
       const r = roomOf(p, floor);
+      if (r?.type === 'bedroom') c.bedroom = true;
       const name = r?.name ?? r?.type ?? (p.outdoor ? 'Outdoor' : '');
       if (name && !c.rooms.includes(name)) c.rooms.push(name);
     };
@@ -280,9 +281,13 @@ function finishBoard(board, project, rules) {
   // RCDs: an RCBO per group where the rules or the user say so; the rest spread over grouped RCDs
   const rcboFor = new Set(rules.placement.rcd.rcbo_for);
   const rest = [];
+  // arc-fault detection for bedrooms, where asked for: an RCBO with AFDD, unless the user chose another RCD for the group
+  const arc = (c, o) => s.afdd && c.bedroom && c.poles !== 3 && c.rcdType === 'A' && c.curve === 'C' && (o.rcd == null || o.rcd === 'RCBO') && rules.placement.safety.afdd.ratings.includes(c.prot);
   for (const c of board.circuits) {
     const o = c.override ?? {};
+    c.afdd = false;
     if (c.kind === 'feed') continue;
+    if (arc(c, o)) { c.afdd = true; c.rcd = 'RCBO'; continue; }
     if (o.rcd === 'none') { c.rcd = 'none'; continue; }
     if (o.rcd === 'RCBO' || (o.rcd == null && (c.rcd === 'RCBO' || rcboFor.has(c.kind) || rcboFor.has(c.appliance) || s.rcdStrategy === 'rcbo'))) { c.rcd = 'RCBO'; continue; }
     c.rcd = null;
@@ -345,12 +350,14 @@ function finishBoard(board, project, rules) {
   // and an RCD for a sub-panel feed
   let mod = 4; // main switch 3P+N
   const items = [{ what: 'main_switch', modules: 4 }];
-  if (P.kind === 'main' && rules.placement.panel.spd) { mod += 4; items.push({ what: 'spd', modules: 4 }); }
+  // surge protection: type 1+2 where lightning can come in directly; also in a sub-panel in another building
+  board.spd = P.kind === 'main' ? (rules.placement.panel.spd ? (s.lightningRod || s.overheadSupply ? 'type12' : 'type2') : null) : rules.placement.panel.spd_sub ? 'type2' : null;
+  if (board.spd) { const m = board.phases === 1 ? 2 : 4; mod += m; items.push({ what: 'spd', modules: m }); }
   for (const r of board.rcds) { mod += 4; items.push({ what: 'rcd', modules: 4, ref: r.id }); }
   for (const c of board.circuits) {
     if (c.kind === 'feed' && c.feed?.rcd !== 'none') { mod += 4; items.push({ what: 'rcd_feed', modules: 4, ref: c.key }); }
     // no combined device: a 4-pole RCD beside the breaker (3-phase groups and type B)
-    const m = c.rcd === 'RCBO' ? (c.poles === 3 ? 7 : c.rcdType === 'B' ? 5 : 2) : c.poles === 3 ? 3 : 1;
+    const m = c.afdd ? rules.placement.safety.afdd.modules : c.rcd === 'RCBO' ? (c.poles === 3 ? 7 : c.rcdType === 'B' ? 5 : 2) : c.poles === 3 ? 3 : 1;
     mod += m; items.push({ what: c.rcd === 'RCBO' ? 'rcbo' : 'mcb', modules: m, ref: c.key });
   }
   if (P.kind === 'main' && s.windowControl === 'timer' && board.circuits.some((c) => c.kind === 'window')) {

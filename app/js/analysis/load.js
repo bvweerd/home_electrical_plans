@@ -1,6 +1,8 @@
 // Rough load estimate and main fuse check. A simplified diversity method (sum of demand per phase); the
 // standard method is SS 437 01 02 § 8, to be done by the electrician. EV chargers with load balancing are
 // limited to the capacity left over.
+import { heatingNeed } from './safety.js';
+
 export function loadEstimate(project, plan, rules = null) {
   const s = project.settings;
   const main = plan.boards.find((b) => b.panel.kind === 'main');
@@ -25,6 +27,10 @@ export function loadEstimate(project, plan, rules = null) {
   for (const c of main.circuits) addC(c);
   // not every group at its demand at the same time (practice, verify); heating is
   const k = rules?.placement?.limits?.simultaneity ?? 1;
+  // a house heated with electricity: what the drawn heaters do not cover counts too, spread over the phases
+  const heat = rules && s.heating === 'electric' ? heatingNeed(project, rules) : null;
+  const extra = heat ? Math.max(0, heat.needW - heat.plannedW) : 0;
+  if (extra) for (const p of s.phases === 1 ? ['L1'] : ['L1', 'L2', 'L3']) fixed[p] += extra / (s.phases === 1 ? 1 : 3);
   for (const p in ph) ph[p] = ph[p] * k + fixed[p];
   const amps = Object.fromEntries(Object.entries(ph).map(([k, w]) => [k, Math.round((w / 230) * 10) / 10]));
   const worst = Math.max(...Object.values(amps));
@@ -34,7 +40,7 @@ export function loadEstimate(project, plan, rules = null) {
     phaseW: ph, amps, worst, mainFuse: s.mainFuse, evA: Math.round(evA * 10) / 10,
     evWithBalancingA: s.evLoadBalancing ? Math.min(Math.round(evA * 10) / 10, Math.round(leftA * 10) / 10) : Math.round(evA * 10) / 10,
     totalA: Math.round((worst + (s.evLoadBalancing ? 0 : evA)) * 10) / 10,
-    phases: s.phases,
+    phases: s.phases, heat: heat && { ...heat, extraW: Math.round(extra) },
     imbalancePct: Math.round(((Math.max(...Object.values(ph)) - Math.min(...Object.values(ph))) / Math.max(1, Math.max(...Object.values(ph)))) * 100),
   };
 }

@@ -115,7 +115,7 @@ Voltage drop 🟡: plan for ≤ 4 % from the main panel to the farthest point. S
 edition 4 not verified.
 
 Surge protection (*överspänningsskydd*) 🟡: SS 436 40 00 § 443 requires a risk assessment; a type 2 SPD in the
-consumer unit is common in new installations. Default: on.
+consumer unit is common in new installations. Default: on; more in § 7b.
 
 ### 4.3 Bathrooms and showers (§ 701)
 
@@ -234,6 +234,29 @@ Sheets:
   differ, and the numbering standard SS 03 22 71 was not read).
 - Dimensions and heights in mm. The set: installation drawing, conduit routes, wall elevations, single-line diagram with the
   consumer unit. The group schedule and the lists are in the report (A4).
+
+---
+
+## 7b. Safety checks around the dimensioning
+
+Read on 2026-12-30; the values are in `rules/placement.yaml` under `safety`, the code in `app/js/analysis/safety.js`. All 🟡.
+
+- **Selectivity** (*selektivitet*): a manufacturer states up to which short-circuit current only the breaker opens, behind a
+  gL fuse and behind another breaker ([Hager, tekniska sidor 2015](https://assets.hager.com/step-content/P/HA_22844865/Document/std.lang.all/SE_TECHAPP_28-04-2015_31_DVB.pdf),
+  p. 561 and 568). Fuses of 16 and 20 A are not in the table, so the app says "no selectivity stated" there.
+- **Surge protection and lightning** (*överspänningsskydd, åskskydd*): external lightning protection or an overhead line = type
+  1 at the supply; more than 10 m of cable to a sub-panel = type 2 there too; 16 or 6 mm² Cu to earth
+  ([Hager 22SE004](https://assets1.sc.hager.com/sweden/files/22SE004_BRO_HAGER_overspanningsskydd_webb.pdf)). The app does not make the risk assessment
+  of § 443: it always plans surge protection. A lightning rod itself (SS-EN 62305) is not designed.
+- **Arc-fault detection** (AFDD, *ljusbågsskydd*): recommended in IEC 60364-4-42 § 421.7 for bedrooms and buildings of
+  combustible materials ([Hager 20SE0206](https://assets1.sc.hager.com/sweden/files/20SE0206CME_BRO_H_AFDD_WEB.PDF)); the text of SS 436 40 00 ed. 4 was not read.
+- **Electric heating**: an estimate of 45, 50 or 72 W/m². New houses may install 11 + 18 × Fgeo W/m²
+  ([BFS 2026:9, table 5](https://rinfo.boverket.se/BFS2026-9/pdf/BFS2026-9.pdf)); for older houses only Norwegian practice figures were found.
+- **Solar panels, DC side**: DC isolator of the right type ([Elsäkerhetsverket's answer, 2018](https://www.kau.se/files/2018-11/Svar%20p%C3%A5%20fr%C3%A5gor%20fr%C3%A5n%20Els%C3%A4kerhetsverket.pdf)), matching connectors, surge
+  protection at both ends above 10 m ([Electrical Installation Guide](https://www.electrical-installation.org/enwiki/SPD_for_photovoltaic_applications)), and the open-circuit voltage at −35 °C with
+  [Fronius's formula](https://manualmachine.com/fronius/sizingthemaximumdcvoltageforpvsystemsau/26980452-whitepaper).
+- **Existing installation**: it follows the rules of its year; an RCD may be added and is recommended; earthed and unearthed
+  outlets are not mixed in one room ([Elsäkerhetsverket, frågor och svar](https://www.elsakerhetsverket.se/fragor-och-svar/)).
 
 ---
 

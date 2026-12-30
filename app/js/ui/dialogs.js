@@ -157,6 +157,7 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
     const methods = { A1: 'A1: conduit in an insulated wall', B1: 'B1: conduit in or on a wall', B2: 'B2: cable in a channel on the wall', C: 'C: cable clipped on a wall' };
     const auto = this.app.rules.placement.protection.method[s.construction] ?? 'B1';
     const strategy = { grouped: 'Grouped RCDs (at least 2)', rcbo: 'RCBO per group' };
+    const known = (name) => sel(name, { unknown: 'Not known', yes: 'Yes', no: 'No' }, s[name]);
     const below = { none: 'Nowhere', kitchen_hall: 'Kitchen, hall and entrance', all: 'In every dry room' };
     const html = `<h2>${esc(t('Settings'))}</h2>`
       + step(t('1. House and supply'),
@@ -165,28 +166,40 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
         + field('Phases', sel('phases', { 3: '3 (400 V)', 1: '1 (230 V)' }, s.phases))
         + more(field('Wiring method', sel('wiring', WIRING, s.wiring))
           + field('Ceiling height (m)', `<input name="ceilingHeight" type="number" step="0.05" min="1.8" max="6" required value="${s.ceilingHeight}">`)
-          + field('Earthing system', sel('earthing', { 'TN-C-S': 'TN-C-S', 'TN-S': 'TN-S', TT: 'TT' }, s.earthing), t('TN-C-S is usual in Swedish houses. The grid operator knows which one you have; with TT the house has its own earth electrode.')),
-        [t(WIRING[s.wiring]?.label ?? WIRING[s.wiring]), `${s.ceilingHeight} m`, s.earthing]))
+          + field('Earthing system', sel('earthing', { 'TN-C-S': 'TN-C-S', 'TN-S': 'TN-S', TT: 'TT' }, s.earthing), t('TN-C-S is usual in Swedish houses. The grid operator knows which one you have; with TT the house has its own earth electrode.'))
+          + field('Overhead supply line', chk('overheadSupply', s.overheadSupply), t('The supply comes to the house on poles. Then the surge protection must also stand a lightning current (type 1+2).'))
+          + field('Lightning rod on the house', chk('lightningRod', s.lightningRod), t('External lightning protection (åskledare). The surge protection becomes type 1+2; the rod itself is not planned here.')),
+        [t(WIRING[s.wiring]?.label ?? WIRING[s.wiring]), `${s.ceilingHeight} m`, s.earthing, s.overheadSupply ? t('Overhead supply line') : '', s.lightningRod ? t('Lightning rod on the house') : '']))
       + step(t('2. What you want in the house'),
         field('EV charger', chk('ev', s.ev))
         + field('Ventilation', sel('ventilation', { room: 'An extract fan in every wet room', central: 'Central: heat recovery (FTX) or exhaust air unit' }, s.ventilation ?? 'room'))
         + field('Heat pump outdoor unit', sel('heatPump', { air_air: 'Air-to-air heat pump / air conditioner', air_water: 'Air-to-water heat pump', none: 'None' }, s.heatPump ?? 'none'))
+        + field('Heating of the rooms', sel('heating', { other: 'Heat pump, district heating or boiler', electric: 'Electric radiators or floor heating' }, s.heating), t('With electric heating the load estimate counts the heat the rooms need on a cold day, also when no heaters are drawn.'))
         + field('Ethernet (data outlets)', chk('data', s.data))
         + field('Wi-Fi access points (PoE)', chk('accessPoints', s.accessPoints))
         + field('Window outlets', sel('windowControl', { switch: 'Switch at the entrance', timer: 'Timer in the consumer unit', smart: 'Smart relay', none: 'Not switched' }, s.windowControl), t('Outlets at the windows for lamps, switched together.'))
         + more(field('EV load balancing', chk('evLoadBalancing', s.evLoadBalancing), t('The charger lowers its power when the house uses much, so the main fuse does not blow.'))
+          + field('Insulation of the house', sel('insulation', { new: 'New (rules from 2010 or later)', newer: 'Reasonable (about 1980 to 2010)', older: 'Older' }, s.insulation), t('For the estimate of electric heating per m².'))
           + field('Wired smoke alarms (230 V)', chk('smokeWired', s.smokeWired))
           + field('Outlet below the switch', sel('outletBelowSwitch', below, s.outletBelowSwitch)),
         [`${t('EV load balancing')}: ${yes(s.evLoadBalancing)}`, `${t('Wired smoke alarms (230 V)')}: ${yes(s.smokeWired)}`, `${t('Outlet below the switch')}: ${t(below[s.outletBelowSwitch])}`]))
       + step(t('3. Solar PV and battery'),
         field('Solar PV inverter (kW)', number('pvKw', s.pvKw, 0.1, t('none')))
         + field('Home battery capacity (kWh)', number('batteryKwh', s.batteryKwh, 0.1, t('none')))
-        + field('Home battery power (kW)', number('batteryKw', s.batteryKw, 0.1, t('none'))))
+        + field('Home battery power (kW)', number('batteryKw', s.batteryKw, 0.1, t('none')))
+        + more(field('Solar panels in series per string', number('pvSeries', s.pvSeries, 1, t('not known')), t('The longest string. From the design of the solar company.'))
+          + field('Open-circuit voltage per panel, Voc (V)', number('pvVoc', s.pvVoc, 0.1, t('not known')), t('On the data sheet of the panel (at 25 °C).'))
+          + field('Highest DC voltage of the inverter (V)', number('pvMaxV', s.pvMaxV, 1, t('not known')))
+          + field('DC cable from the panels to the inverter (m)', number('pvDcM', s.pvDcM, 1, t('not known'))),
+        [s.pvSeries && s.pvVoc ? `${s.pvSeries} × ${s.pvVoc} V` : '', s.pvDcM ? `${s.pvDcM} m` : '']))
       + step(t('4. For the electrician'),
         field('RCD strategy', sel('rcdStrategy', strategy, s.rcdStrategy), t('With an RCBO per group a fault switches off only that group. Grouped RCDs cost less.'))
+        + field('Arc-fault detection (AFDD) for bedrooms', chk('afdd', s.afdd), t('A breaker that also reacts to a spark in a damaged cable or a loose wire. Recommended for bedrooms and wooden houses, not required; it costs more.'))
         + field('Loop impedance at the meter, Zs (Ω)', number('zsSupply', s.zsSupply, 0.01, t('ask the grid operator')), t('Needed to check that the breakers switch off fast enough. Without it the checks use an assumed value.'))
         + more(field('Installation method of the cables', sel('installMethod', { auto: { text: `${t('automatic')} (${methods[auto] ? t(methods[auto]) : auto})` }, ...methods }, s.installMethod ?? 'auto'))
-          + field('Groups bunched together near the panel', number('bundled', s.bundled, 1, t('0 = estimate'))),
+          + field('Groups bunched together near the panel', number('bundled', s.bundled, 1, t('0 = estimate')))
+          + field('Existing groups behind an RCD', known('existingRcd'), t('Renovation: does the existing installation have a residual current device (jordfelsbrytare)?'))
+          + field('Existing outlets with earth', known('existingEarth')),
         [`${t('Installation method of the cables')}: ${s.installMethod && s.installMethod !== 'auto' ? s.installMethod : `${t('automatic')} (${auto})`}`, s.bundled ? `${t('Groups bunched together near the panel')}: ${s.bundled}` : '']))
       + step(t('5. Drawings and shopping list'),
         field('Status', sel('drawingStatus', STATUS, project.drawingStatus ?? 'planning'))
@@ -201,12 +214,12 @@ ${floors.map(({ building, floor }) => `<fieldset><legend>${esc(t(building.name))
 <div class="buttons sticky"><button class="btn" value="cancel" formnovalidate>${esc(t('Cancel'))}</button><button class="btn primary" value="ok">${esc(t('Save'))}</button></div>`;
     return this.open(html, (fd) => {
       const out = {};
-      for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch', 'ventilation', 'heatPump', 'earthing', 'installMethod']) out[k] = fd.get(k);
+      for (const k of ['construction', 'wiring', 'rcdStrategy', 'windowControl', 'outletBelowSwitch', 'ventilation', 'heatPump', 'earthing', 'installMethod', 'heating', 'insulation', 'existingRcd', 'existingEarth']) out[k] = fd.get(k);
       out.zsSupply = parseFloat(fd.get('zsSupply')) > 0 ? parseFloat(fd.get('zsSupply')) : null;
       out.bundled = parseInt(fd.get('bundled'), 10) > 0 ? parseInt(fd.get('bundled'), 10) : 0;
-      for (const k of ['pvKw', 'batteryKwh', 'batteryKw']) out[k] = parseFloat(fd.get(k)) > 0 ? parseFloat(fd.get(k)) : 0;
+      for (const k of ['pvKw', 'batteryKwh', 'batteryKw', 'pvVoc', 'pvMaxV', 'pvDcM', 'pvSeries']) out[k] = parseFloat(fd.get(k)) > 0 ? parseFloat(fd.get(k)) : 0;
       for (const k of ['ceilingHeight', 'mainFuse', 'phases']) out[k] = parseFloat(fd.get(k));
-      for (const k of ['smokeWired', 'data', 'accessPoints', 'ev', 'evLoadBalancing']) out[k] = fd.get(k) === 'on';
+      for (const k of ['smokeWired', 'data', 'accessPoints', 'ev', 'evLoadBalancing', 'afdd', 'overheadSupply', 'lightningRod']) out[k] = fd.get(k) === 'on';
       out.stores = stores.map(([k]) => k).filter((k) => fd.get(`store_${k}`) === 'on');
       out.drawingStatus = fd.get('drawingStatus');
       out.north = Number.isFinite(parseFloat(fd.get('north'))) ? parseFloat(fd.get('north')) : null;

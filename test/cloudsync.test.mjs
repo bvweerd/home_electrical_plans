@@ -80,7 +80,7 @@ test('file names without characters that Nextcloud or Windows refuse', () => {
   assert.equal(fileName('  Hus: 1/2 "Å"? ', '.p.json'), 'Hus- 1-2 -Å-.p.json'); assert.equal(fileName('...', '.p.json'), 'Plan.p.json'); assert.equal(nameOf('/a/My%20plan.p.json'), 'My plan.p.json');
 });
 test('a browser without room: pictures of plans that have a file go first, no plan is lost', async () => {
-  const data = {}, room = 6000; // characters
+  const data = {}, room = 7000; // characters: two plans with a picture do not fit, one with and two without do
   Object.defineProperties(data, { getItem: { value: (k) => data[k] ?? null }, removeItem: { value: (k) => { delete data[k]; } }, setItem: { value: (k, v) => { const rest = Object.entries(data).filter(([x]) => x !== k).reduce((n, [, x]) => n + x.length, 0); if (rest + v.length > room) throw new Error('quota'); data[k] = v; } } });
   globalThis.localStorage = data;
   const { Shelf, bare, heal } = await import('../app/js/ui/shelf.js'), { newProject } = await import('../app/js/core/model.js');

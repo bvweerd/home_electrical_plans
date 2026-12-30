@@ -51,12 +51,12 @@ export function deviceRows(project, plan, board, t = ident) {
     const c = byKey.get(it.ref), rcd = board.rcds.find((q) => q.id === it.ref);
     let device = '', rating = '', groups = '', purpose = '';
     if (it.what === 'main_switch') { device = t('Main switch'); rating = `${phases === 1 ? '1P+N' : '3P+N'} ${project.settings.mainFuse >= 35 ? 63 : 40} A`; }
-    else if (it.what === 'spd') { device = t('Surge protection device type 2'); rating = phases === 1 ? '1P+N' : '3P+N'; }
+    else if (it.what === 'spd') { device = board.spd === 'type12' ? t('Surge protection device type 1+2') : t('Surge protection device type 2'); rating = board.phases === 1 ? '1P+N' : '3P+N'; }
     else if (it.what === 'timer') { device = t('Timer and contactor'); purpose = t('Window outlets'); }
     else if (rcd) { device = t('RCD (jordfelsbrytare)'); rating = `${rcd.poles === 2 ? '2P' : '4P'} ${rcd.rating} A ${rcd.ma} mA ${t('type')} ${rcd.type}`; groups = rcd.circuits.map((x) => x.numberLabel).join(', '); }
     else if (it.what === 'rcd_feed' && c) { const k = c.feed?.rcd === 'rcd300s'; device = t('RCD (jordfelsbrytare)'); rating = `4P 40 A ${k ? '300 mA S' : '30 mA'}`; groups = c.numberLabel; purpose = t(c.label ?? ''); }
     else if (c) {
-      device = it.what === 'rcbo' ? t('RCBO (personskyddsautomat)') : t('MCB (dvärgbrytare)');
+      device = c.afdd ? t('RCBO with arc-fault detection (AFDD)') : it.what === 'rcbo' ? t('RCBO (personskyddsautomat)') : t('MCB (dvärgbrytare)');
       rating = `${it.what === 'rcbo' && c.poles !== 3 && c.rcdType !== 'B' ? '1P+N' : c.poles === 3 ? '3P' : '1P'} ${c.curve ?? 'C'}${c.prot}${it.what === 'rcbo' ? ` + 30 mA ${t('type')} ${c.rcdType}` : ''}`;
       groups = c.numberLabel; purpose = `${t(c.label ?? '')}${c.rooms?.length ? ` (${c.rooms.map((r) => roomText(r, t)).join(', ')})` : ''}`;
     }
@@ -88,7 +88,7 @@ export function panelLayoutSVG(plan, board, t = ident) {
     const rcd = board.rcds.find((q) => q.id === it.ref);
     let top = '', mid = '', bot = '';
     if (it.what === 'main_switch') { top = t('Main switch'); mid = '3P+N'; }
-    else if (it.what === 'spd') { top = t('Surge'); mid = 'SPD T2'; }
+    else if (it.what === 'spd') { top = t('Surge'); mid = board.spd === 'type12' ? 'SPD T1+2' : 'SPD T2'; }
     else if (it.what === 'timer') { top = t('Timer'); mid = t('window'); }
     else if (it.what === 'rcd_feed' && circ) { top = t('RCD'); mid = circ.feed?.rcd === 'rcd300s' ? '300mA S' : '30mA'; bot = circ.numberLabel; }
     else if (rcd) { top = rcd.id; mid = `${rcd.rating}A ${rcd.ma}mA`; bot = `${t('type')} ${rcd.type}`; }
@@ -149,7 +149,7 @@ export function singleLineSVG(project, plan, board, t = ident, { perRow = Infini
   // main switch symbol
   s += `${disconnector(40, 70, 84)}` + txt(50, 74, `${t('Main switch')}`, 7);
   s += `<line x1="40" y1="84" x2="40" y2="95"/><line x1="30" y1="95" x2="${W - 30}" y2="95" stroke-width="2"/>`;
-  if (isMain && board.layout.some((l) => l.what === 'spd')) s += `<line x1="150" y1="95" x2="150" y2="80"/><rect x="144" y="66" width="12" height="14"/>` + txt(160, 76, 'SPD', 7);
+  if (board.spd) s += `<line x1="150" y1="95" x2="150" y2="80"/><rect x="144" y="66" width="12" height="14"/>` + txt(160, 76, board.spd === 'type12' ? 'SPD T1+2' : 'SPD T2', 7);
   rows.forEach((row, k) => {
   if (k) s += `<g transform="translate(0 ${k * rowH})"><line x1="30" y1="95" x2="${W - 30}" y2="95" stroke-width="2"/>` + txt(30, 88, `${t('Busbar, continued')} (${boardShort(plan, board)})`, 7);
   let x = 60;

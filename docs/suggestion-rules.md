@@ -67,7 +67,8 @@ cable each).
 | Phase balance | assign circuits so phase loads differ ≤ 25 % | 🟡 |
 | Spare | ≥ 30 % spare modules in the panel, 2 spare circuits | 🟡 |
 | Voltage drop | ≤ 4 % including the feed to a sub-panel | 🟡 SS 436 40 00 ed. 2 § 525 via Voltimum; ed. 4: verify |
-| SPD | type 2 surge protection in the main panel | 🟡 |
+| SPD | type 2 surge protection in the main panel and in a sub-panel of another building; type 1+2 in the main panel with a lightning rod or an overhead supply line | 🟡 |
+| AFDD | only when chosen in the settings: an RCBO with arc-fault detection for every 1-phase group with a bedroom | 🟡 recommended, not required |
 
 ## 5. Runs
 

@@ -480,11 +480,68 @@ items:
       - {store: bauhaus, product: "Dvärgbrytare ABB SH203-C20 3-polig", price: 329, seen: 2026-12-24, url: https://www.bauhaus.se/dvargbrytare-20a-sh203-c20-3-polig-c}
   spd_type2:
     name: Surge protection device type 2, 3-phase + N
-    name_sv: Överspänningsskydd typ 2
+    name_sv: Överspänningsskydd typ 2, 3-fas + N
     name_nl: Overspanningsbeveiliging type 2, 3 fasen + N
     group: panel
     unit: pcs
+    wholesale: {enr: "5271584", product: "Hager SPB413 ÖSS T2 4P 40 kA TNS", seen: 2026-12-30, url: https://hager.com/se/katalog/produkt/spb413-oss-t2-4p-40ka-tns-indikering}
     offers: [{store: hornbach, price: null}, {store: bauhaus, price: null}]
+  spd_type2_1p:
+    name: Surge protection device type 2, 1-phase + N
+    name_sv: Överspänningsskydd typ 2, 1-fas + N
+    name_nl: Overspanningsbeveiliging type 2, 1 fase + N
+    group: panel
+    unit: pcs
+    wholesale: {enr: "5271651", product: "Hager SPB215 ÖSS T2 40 kA TT/TNS", seen: 2026-12-30, url: https://assets1.sc.hager.com/sweden/files/22SE004_BRO_HAGER_overspanningsskydd_webb.pdf}
+    offers: [{store: wholesale, price: null}]
+  spd_type12:
+    name: Surge protection device type 1+2 (lightning current), 3-phase + N
+    name_sv: Överspänningsskydd typ 1+2 (åskström), 3-fas + N
+    name_nl: Overspanningsbeveiliging type 1+2 (bliksemstroom), 3 fasen + N
+    group: panel
+    unit: pcs
+    wholesale: {enr: "5271572", product: "Hager SPA931 ÖSS T1+2 TNS 12,5 kA", seen: 2026-12-30, url: https://hager.com/se/katalog/produkt/spa931-oss-t1-2-tns-12-5ka-kontakt}
+    offers: [{store: wholesale, price: null}]
+  spd_type12_1p:
+    name: Surge protection device type 1+2 (lightning current), 1-phase + N
+    name_sv: Överspänningsskydd typ 1+2 (åskström), 1-fas + N
+    name_nl: Overspanningsbeveiliging type 1+2 (bliksemstroom), 1 fase + N
+    group: panel
+    unit: pcs
+    wholesale: {enr: "5271649", product: "Hager SPA911 ÖSS T1+2 2P TN-S 12,5 kA", seen: 2026-12-30, url: https://assets1.sc.hager.com/sweden/files/22SE004_BRO_HAGER_overspanningsskydd_webb.pdf}
+    offers: [{store: wholesale, price: null}]
+  rcbo_afdd_1pn_c6:
+    name: RCBO with arc-fault detection (AFDD) 1P+N C6 30 mA
+    name_sv: Personskyddsautomat med ljusbågsskydd (AFDD) 1P+N C6 30 mA
+    name_nl: Aardlekautomaat met vlamboogdetectie (AFDD) 1P+N C6 30 mA
+    group: panel
+    unit: pcs
+    wholesale: {enr: "2163893", product: "Hager ARF956D PSB med AFDD 6 A C 6 kA", seen: 2026-12-30, url: https://assets1.sc.hager.com/sweden/files/20SE0206CME_BRO_H_AFDD_WEB.PDF}
+    offers: [{store: wholesale, price: null}]
+  rcbo_afdd_1pn_c10:
+    name: RCBO with arc-fault detection (AFDD) 1P+N C10 30 mA
+    name_sv: Personskyddsautomat med ljusbågsskydd (AFDD) 1P+N C10 30 mA
+    name_nl: Aardlekautomaat met vlamboogdetectie (AFDD) 1P+N C10 30 mA
+    group: panel
+    unit: pcs
+    wholesale: {enr: "2163894", product: "Hager ARF960D PSB med AFDD 10 A C 6 kA", seen: 2026-12-30, url: https://assets1.sc.hager.com/sweden/files/20SE0206CME_BRO_H_AFDD_WEB.PDF}
+    offers: [{store: wholesale, price: null}]
+  rcbo_afdd_1pn_c13:
+    name: RCBO with arc-fault detection (AFDD) 1P+N C13 30 mA
+    name_sv: Personskyddsautomat med ljusbågsskydd (AFDD) 1P+N C13 30 mA
+    name_nl: Aardlekautomaat met vlamboogdetectie (AFDD) 1P+N C13 30 mA
+    group: panel
+    unit: pcs
+    wholesale: {enr: "2163895", product: "Hager ARF963D PSB med AFDD 13 A C 6 kA", seen: 2026-12-30, url: https://assets1.sc.hager.com/sweden/files/20SE0206CME_BRO_H_AFDD_WEB.PDF}
+    offers: [{store: wholesale, price: null}]
+  rcbo_afdd_1pn_c16:
+    name: RCBO with arc-fault detection (AFDD) 1P+N C16 30 mA
+    name_sv: Personskyddsautomat med ljusbågsskydd (AFDD) 1P+N C16 30 mA
+    name_nl: Aardlekautomaat met vlamboogdetectie (AFDD) 1P+N C16 30 mA
+    group: panel
+    unit: pcs
+    wholesale: {enr: "2163896", product: "Hager ARF966D PSB med AFDD 16 A C 6 kA", seen: 2026-12-30, url: https://assets1.sc.hager.com/sweden/files/20SE0206CME_BRO_H_AFDD_WEB.PDF}
+    offers: [{store: wholesale, price: null}]
   timer_din:
     name: Time switch / twilight relay for DIN rail (window outlets)
     name_sv: Kopplingsur / skymningsrelä för DIN-skena

@@ -54,6 +54,15 @@ export function defaultSettings() {
     ev: false,                   // suggest an EV charger (garage façade or beside the entrance)
     evLoadBalancing: true,
     ventilation: 'room',         // room: an extract fan in every wet room | central: FTX or exhaust air unit for the house
+    afdd: false,                 // arc-fault detection for the groups with bedrooms
+    lightningRod: false,         // external lightning protection (åskledare) on the house
+    overheadSupply: false,       // the supply comes in on an overhead line
+    heating: 'other',            // other: heat pump, district heating, boiler | electric: radiators or floor heating per room
+    insulation: 'newer',         // for the heating need per m²: new | newer | older
+    pvSeries: 0,                 // solar DC side: panels in series per string, open-circuit voltage per panel (V),
+    pvVoc: 0, pvMaxV: 0, pvDcM: 0, // highest DC voltage of the inverter (V), length of the DC cable (m); 0 = not known
+    existingRcd: 'unknown',      // existing installation: its groups are behind an RCD: unknown | yes | no
+    existingEarth: 'unknown',    // and its outlets are earthed: unknown | yes | no
     heatPump: 'air_air',         // outdoor unit on the façade: air_air | air_water | none
   };
 }

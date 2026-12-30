@@ -108,13 +108,17 @@ export function countMaterials(project, plan, runs) {
     const isNew = (c) => !old || (c.kind === 'feed' ? !isKept(c.subBoard.panel) : c.points.some((id) => !kept.has(id)));
     if (!old) add(board.panel.kind === 'main' ? 'consumer_unit' : 'consumer_unit_small', 1, `${board.size} modules`);
     for (const r of board.rcds.filter((q) => q.circuits.some(isNew))) add(`rcd_4p_${r.rating}a_30ma`, 1, 'RCDs');
-    if (!old && board.panel.kind === 'main' && board.layout.some((l) => l.what === 'spd')) add('spd_type2', 1);
+    if (!old && board.spd) {
+      add(`spd_${board.spd}${board.phases === 1 ? '_1p' : ''}`, 1);
+      if (board.spd === 'type12') add('cable_yg_16', 2, 'type 1 surge protection to the main earthing terminal: 16 mm²');
+    }
     for (const c of board.circuits.filter(isNew)) {
       if (c.kind === 'feed' && c.feed?.rcd === 'rcd300s') add('rcd_4p_40a_300ma_s', 1, 'feed to the sub-panel: selective installation protection');
       if (c.kind === 'feed' && c.feed?.rcd === 'rcd30') add('rcd_4p_40a_30ma', 1, 'feed to the sub-panel');
       // the catalogue lists curve C; another curve is named on the line
       const why = c.curve && c.curve !== 'C' ? `group ${c.numberLabel}: curve ${c.curve}` : undefined;
-      if (c.rcd === 'RCBO') {
+      if (c.afdd) add(`rcbo_afdd_1pn_c${c.prot}`, 1, why);
+      else if (c.rcd === 'RCBO') {
         if (c.poles === 3) { const typeB = c.rcdType.startsWith('B'); add(typeB ? 'rcd_4p_40a_30ma_b' : 'rcd_4p_40a_30ma', 1, c.kind === 'ev' ? 'EV: type B, or type A if the charger has 6 mA DC detection' : typeB ? 'inverter: type B, or type A if the manufacturer excludes DC fault current' : 'RCD for a 3-phase circuit'); add(`mcb_3p_c${c.prot}`, 1, why); }
         else if (c.rcdType === 'B') { add('rcd_4p_40a_30ma_b', 1, 'inverter: type B, or type A if the manufacturer excludes DC fault current'); add(`mcb_1p_c${c.prot}`, 1, why); }
         else add(`rcbo_1pn_${c.prot}a`, 1, why);

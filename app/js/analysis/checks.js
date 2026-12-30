@@ -7,6 +7,7 @@ import { voltageDrop, mainFeedCable } from './runs.js';
 import { ceilingOf } from '../core/model.js';
 import { crossSection, isGenerator } from './circuits.js';
 import { protection } from './protection.js';
+import { safety } from './safety.js';
 
 const SRC = {
   zones: 'SS 436 40 00 § 701',
@@ -31,7 +32,7 @@ const SRC = {
 };
 
 /** Said in the checks and in the report: what a registered electrician still has to judge. */
-export const NOT_CHECKED = 'Not checked by this app: electric room heating and the standard load calculation, selectivity between breakers, heating of cables during a short circuit, cables that run together while their outlet groups are heavily loaded at the same time, insulation around cables and high ambient temperature, lightning protection, arc-fault detection, the DC side of solar panels, and the existing installation. A registered electrician checks these before work starts.';
+export const NOT_CHECKED = 'Not checked by this app: the standard load calculation, the heating need per room (only an estimate per m²), selectivity for other makes of breakers than the table used, heating of cables during a short circuit, cables that run together while their outlet groups are heavily loaded at the same time, insulation around cables and high ambient temperature, the risk assessment for lightning and the lightning protection itself, the strings and cables of solar panels beyond their voltage, and the state of the existing installation. A registered electrician checks these before work starts.';
 
 const NEXT_SIZE = [6, 10, 16, 25];
 /** Main protective bonding conductor (mm² Cu): half the protective conductor of the supply, 6 to 25 mm². */
@@ -204,6 +205,8 @@ export function runChecks(project, plan, runs, load, rules) {
   }
   // dimensioning: capacity, loop impedance, short-circuit current, boxes
   out.push(...protection(project, plan, runs, rules));
+  // selectivity, surge, arc faults, heating, the DC side of solar panels, the existing installation
+  out.push(...safety(project, plan, runs, load, rules));
   // data link length
   for (const d of runs.data) if (d.length > rules.placement.limits.data_link_m) msg('error', 'data_len', 'Data cable of {L} m is longer than 90 m.', { L: d.length }, [d.point], SRC.data);
   msg('info', 'not_checked', NOT_CHECKED, {}, [], '');

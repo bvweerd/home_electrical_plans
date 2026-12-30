@@ -77,7 +77,8 @@ rcd:
 panel:
   spare_share: 0.3
   spare_circuits: 2
-  spd: true
+  spd: true                      # type 2 in the main panel, 1+2 with a lightning rod or an overhead line (safety.surge)
+  spd_sub: true                  # and type 2 in a sub-panel in another building (more than 10 m away in practice)
   modules_per_row: 12
 
 limits:
@@ -145,6 +146,75 @@ protection:
   # Conduits entering one wall box (apparatdosa) before a deeper box or a junction box is better: practice
   # (a 16 mm box has 4–6 knock-outs; verify against the box chosen).
   box_entries_max: 4
+
+# Selectivity, surge protection, heating, solar and the existing installation (app/js/analysis/safety.js).
+# Read 2026-12-30 in public secondary sources; verify all against the standard and the manufacturer of the devices.
+safety:
+  verify: true
+  selectivity:
+    source: Hager, tekniska sidor 28-04-2015, p. 561 and 568 (verify for the devices used)
+    # https://assets.hager.com/step-content/P/HA_22844865/Document/std.lang.all/SE_TECHAPP_28-04-2015_31_DVB.pdf
+    # Short-circuit current (kA) up to which only the breaker opens, behind a gL fuse (Diazed) of 25, 35, 50 or 63 A.
+    # A combination that is not in the table has no stated selectivity; fuses of 16 and 20 A are not in it at all.
+    fuse_ka:
+      B:
+        6: {25: 1.1, 35: 2.4, 50: 4.7, 63: 6}
+        10: {25: 0.9, 35: 1.7, 50: 3, 63: 6}
+        13: {35: 1.5, 50: 2.8, 63: 5.1}
+        16: {35: 1.4, 50: 2.6, 63: 4.9}
+        20: {50: 2.3, 63: 4.1}
+        25: {50: 2.1, 63: 3.8}
+        32: {50: 1.9, 63: 3.2}
+      C:
+        6: {25: 1, 35: 2, 50: 4.5, 63: 6}
+        10: {25: 0.7, 35: 1.4, 50: 3.2, 63: 6}
+        13: {35: 1.1, 50: 2.6, 63: 4.8}
+        16: {35: 1, 50: 2.4, 63: 4.6}
+        20: {50: 2.1, 63: 4.4}
+        25: {50: 1.8, 63: 3.4}
+        32: {63: 2.8}
+      D:
+        6: {25: 0.83, 35: 1.4, 50: 2.6, 63: 4.8}
+        10: {25: 0.7, 35: 1.2, 50: 2.1, 63: 3.7}
+        16: {50: 1.8, 63: 3}
+    # Breaker behind breaker: above this current (A) the one in front may open too, by its curve and rating.
+    breaker_a:
+      B: {20: 80, 25: 100, 32: 130, 40: 160, 50: 200, 63: 250}
+      C: {20: 150, 25: 190, 32: 240, 40: 300, 50: 375, 63: 470}
+      D: {6: 90, 10: 150, 16: 240, 20: 300, 25: 380, 32: 480, 40: 600, 50: 750, 63: 950}
+  surge:
+    source: SS 436 40 00 § 443 and § 534 (Hager 22SE004; verify)
+    # https://assets1.sc.hager.com/sweden/files/22SE004_BRO_HAGER_overspanningsskydd_webb.pdf : external lightning protection or
+    # an overhead line = type 1 at the supply; more than 10 m of cable to a sub-panel = another type 2 there; earth conductor
+    # 6 mm² for type 2, 16 mm² for type 1.
+    far_m: 10
+    earth_mm2: {type2: 6, type12: 16}
+  afdd:
+    source: IEC 60364-4-42 § 421.7, a recommendation (Hager 20SE0206; verify in SS 436 40 00 ed. 4)
+    # https://assets1.sc.hager.com/sweden/files/20SE0206CME_BRO_H_AFDD_WEB.PDF
+    ratings: [6, 10, 13, 16]     # C curve, 1P+N with RCD, 3 modules wide; the ones in the catalogue
+    modules: 3
+  heating:
+    source: Estimate per m² (Norwegian figures and BFS 2026:9, table 5; verify)
+    # Electric heating need at the design winter temperature, W per m² of floor. new: 11 + 18 × Fgeo at Fgeo up to 1.9 (BFS 2026:9
+    # table 5, https://rinfo.boverket.se/BFS2026-9/pdf/BFS2026-9.pdf); newer and older houses: practice figures from Norway,
+    # 45 and 60-72 W/m²; the highest is used.
+    w_m2: {new: 45, newer: 50, older: 72}
+    not_heated: [outdoor, garage, outbuilding, storage]
+  solar_dc:
+    source: SS 436 40 00 § 712; Elsäkerhetsverket 2018; Säker Sol (verify)
+    # Open-circuit voltage of a string on the coldest morning: Voc × (1 + tc × (t_min − 25)). Fronius, Sizing the maximum DC
+    # voltage for PV systems: https://manualmachine.com/fronius/sizingthemaximumdcvoltageforpvsystemsau/26980452-whitepaper
+    # The coefficient of the panel is on its data sheet; −0.35 %/K and −35 °C are on the safe side for most of Sweden.
+    tc_pct: -0.35
+    t_min: -35
+    max_v: 1000                  # highest DC voltage in and on buildings (IEC 60364-7-712; verify)
+    # https://www.electrical-installation.org/enwiki/SPD_for_photovoltaic_applications : surge protection at both ends of a DC cable
+    # longer than 10 m
+    spd_both_m: 10
+  existing:
+    source: Elsäkerhetsverket, frågor och svar; ELSÄK-FS 2022:1 and 2022:3
+    # https://www.elsakerhetsverket.se/fragor-och-svar/
 
 # Limits for the values measured at the inspection (SS 436 40 00 chapter 6, which follows IEC/HD 60364-6). Read in public
 # secondary sources on 2026-12-23; verify all against the standard.
