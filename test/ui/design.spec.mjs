@@ -270,3 +270,21 @@ test('two fingers zoom, one finger moves the plan, a tap places', async ({ page,
   await page.touchscreen.tap(q.x, q.y);
   expect((await floor(page)).points).toHaveLength(n + 1);
 });
+
+test('the drawing keeps its place when the position of the pointer appears in the bar', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'on a phone there is no such bar');
+  await openExample(page);
+  const jumps = [];
+  for (const mode of ['plan', 'points', 'routes']) for (let width = 1000; width <= 1600; width += 40) {
+    await page.setViewportSize({ width, height: 900 });
+    const [empty, full] = await page.evaluate((m) => {
+      const a = window.__app, high = () => document.querySelector('#canvas').getBoundingClientRect().height;
+      a.setMode(m); a.status('');
+      const was = high();
+      a.status('123.45, 123.45 m');
+      return [was, high()];
+    }, mode);
+    if (empty !== full) jumps.push(`${mode} at ${width}`);
+  }
+  expect(jumps).toEqual([]);
+});

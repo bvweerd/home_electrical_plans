@@ -82,7 +82,7 @@ select, input, textarea { background-color: var(--surface); color: var(--text); 
 .layers label:has(:focus-visible) { outline: 2px solid #1a73e8; border-radius: 8px; }
 .layer .btn { min-height: 30px; min-width: 32px; padding: 2px 5px; color: var(--muted); } .layer .btn[aria-pressed=true] { color: var(--accent); } .layer .btn .icon { width: 17px; height: 17px; } #layers > .btn { width: 100%; margin-top: 5px; }
 .status { display: flex; justify-content: space-between; gap: 16px; padding: 4px 12px; font-size: 12px; color: var(--muted); background: var(--surface); border-top: 1px solid var(--line); min-height: 26px; }
-#status, .status .now { white-space: nowrap; } .status .now { display: flex; align-items: center; gap: 12px; }
+#status, .status .now { white-space: nowrap; } #status { min-width: 18em; text-align: right; } /* its place is kept: else the tip wraps and the drawing jumps when the pointer moves */ .status .now { display: flex; align-items: center; gap: 12px; }
 #snapToggle { border: 1px solid var(--line); border-radius: 6px; background: none; padding: 0 8px; min-height: 24px; font-size: 12px; cursor: pointer; color: var(--muted); text-decoration: line-through; } #snapToggle[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); text-decoration: none; }
 
 /* a menu that is filled when it opens, and the search over everything (Ctrl+K) */
