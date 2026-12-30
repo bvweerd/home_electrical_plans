@@ -252,6 +252,8 @@ Read on 2026-12-30; the values are in `rules/placement.yaml` under `safety`, the
   combustible materials ([Hager 20SE0206](https://assets1.sc.hager.com/sweden/files/20SE0206CME_BRO_H_AFDD_WEB.PDF)); the text of SS 436 40 00 ed. 4 was not read.
 - **Electric heating**: an estimate of 45, 50 or 72 W/m². New houses may install 11 + 18 × Fgeo W/m²
   ([BFS 2026:9, table 5](https://rinfo.boverket.se/BFS2026-9/pdf/BFS2026-9.pdf)); for older houses only Norwegian practice figures were found.
+- **Light per room**: homes have no required level. The app compares the lamps whose lumens are filled in with guidance values (lumen method,
+  `light` in `rules/placement.yaml`; living room 110–215 lx, kitchen 320–430 lx: [Penn State EGEE 102](https://courses.ems.psu.edu/egee102/node/2363)). 🟡
 - **Solar panels, DC side**: DC isolator of the right type ([Elsäkerhetsverket's answer, 2018](https://www.kau.se/files/2018-11/Svar%20p%C3%A5%20fr%C3%A5gor%20fr%C3%A5n%20Els%C3%A4kerhetsverket.pdf)), matching connectors, surge
   protection at both ends above 10 m ([Electrical Installation Guide](https://www.electrical-installation.org/enwiki/SPD_for_photovoltaic_applications)), and the open-circuit voltage at −35 °C with
   [Fronius's formula](https://manualmachine.com/fronius/sizingthemaximumdcvoltageforpvsystemsau/26980452-whitepaper).

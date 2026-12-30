@@ -18,12 +18,14 @@
   <link rel="modulepreload" href="js/analysis/circuits.js">
   <link rel="modulepreload" href="js/analysis/index.js">
   <link rel="modulepreload" href="js/analysis/labour.js">
+  <link rel="modulepreload" href="js/analysis/light.js">
   <link rel="modulepreload" href="js/analysis/load.js">
   <link rel="modulepreload" href="js/analysis/measure.js">
   <link rel="modulepreload" href="js/analysis/protection.js">
   <link rel="modulepreload" href="js/analysis/runs.js">
   <link rel="modulepreload" href="js/analysis/safety.js">
   <link rel="modulepreload" href="js/analysis/trades.js">
+  <link rel="modulepreload" href="js/core/comments.js">
   <link rel="modulepreload" href="js/core/geom.js">
   <link rel="modulepreload" href="js/core/model.js">
   <link rel="modulepreload" href="js/core/removed.js">
@@ -36,6 +38,7 @@
   <link rel="modulepreload" href="js/import/plan.js">
   <link rel="modulepreload" href="js/import/rooms.js">
   <link rel="modulepreload" href="js/output/bomview.js">
+  <link rel="modulepreload" href="js/output/bundles.js">
   <link rel="modulepreload" href="js/output/dimensions.js">
   <link rel="modulepreload" href="js/output/documents.js">
   <link rel="modulepreload" href="js/output/drawing.js">
@@ -43,6 +46,7 @@
   <link rel="modulepreload" href="js/output/elevation.js">
   <link rel="modulepreload" href="js/output/homeruns.js">
   <link rel="modulepreload" href="js/output/labels.js">
+  <link rel="modulepreload" href="js/output/notes.js">
   <link rel="modulepreload" href="js/output/panel.js">
   <link rel="modulepreload" href="js/output/report.js">
   <link rel="modulepreload" href="js/output/schedule.js">
@@ -62,6 +66,7 @@
   <link rel="modulepreload" href="js/ui/common/icons.js">
   <link rel="modulepreload" href="js/ui/common/onplan.js">
   <link rel="modulepreload" href="js/ui/common/shell.js">
+  <link rel="modulepreload" href="js/ui/curve.js">
   <link rel="modulepreload" href="js/ui/dialogs.js">
   <link rel="modulepreload" href="js/ui/edit.js">
   <link rel="modulepreload" href="js/ui/finder.js">
@@ -70,6 +75,7 @@
   <link rel="modulepreload" href="js/ui/i18n.js">
   <link rel="modulepreload" href="js/ui/importer.js">
   <link rel="modulepreload" href="js/ui/main.js">
+  <link rel="modulepreload" href="js/ui/notes.js">
   <link rel="modulepreload" href="js/ui/panels.js">
   <link rel="modulepreload" href="js/ui/popmenu.js">
   <link rel="modulepreload" href="js/ui/position.js">
@@ -159,6 +165,7 @@
         <button role="tab" id="tab-groups" data-tab="groups" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Groups</button>
         <button role="tab" id="tab-panel" data-tab="panel" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Panel</button>
         <button role="tab" id="tab-bom" data-tab="bom" aria-controls="tabbody" aria-selected="false" tabindex="-1" data-t>Shopping list</button>
+        <button role="tab" id="tab-notes" data-tab="notes" data-key="Notes" aria-controls="tabbody" aria-selected="false" tabindex="-1"><span class="sr" data-t>Notes</span></button>
       </div><div class="grip"><button id="sideLess" class="btn quiet icon" data-icon="down" data-t-title title="Smaller panel"></button><button id="sideMore" class="btn quiet icon" data-icon="up" data-t-title title="Larger panel"></button></div></div>
       <div class="tabbody" id="tabbody" role="tabpanel" aria-labelledby="tab-props" tabindex="0"></div>
     </aside>

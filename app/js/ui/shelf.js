@@ -1,11 +1,10 @@
 // In Nextcloud the browser keeps every plan it has open, each in its own place, as a copy of the file (cloudmenu.js).
 // On the public site there is one plan and no shelf (store.js).
-import { clone, floorsOf } from '../core/model.js';
+import { clone, floorsOf, pictures } from '../core/model.js';
 import { key } from './host.js';
 
 const PLAN = key('hep.plan:'), LINK = key('hep.file:'), OPEN = key('hep.open');
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { return null; } };
-const pictures = (p) => [...floorsOf(p)].map((x) => x.floor.background).filter(Boolean);
 
 /** Did a plan lose a picture? (Also a plan from a share link has none: then its file has none either.) */
 export const bare = (p) => pictures(p).some((b) => !b.src);
@@ -13,6 +12,8 @@ export const bare = (p) => pictures(p).some((b) => !b.src);
 export function heal(p, file) {
   const from = new Map([...floorsOf(file)].map(({ floor }) => [floor.id, floor.background?.src]));
   for (const { floor } of floorsOf(p)) if (floor.background && !floor.background.src) floor.background.src = from.get(floor.id) ?? null;
+  const photos = new Map(pictures(file).filter((x) => x.id).map((x) => [x.id, x.src]));
+  for (const x of pictures(p)) if (x.id && !x.src) x.src = photos.get(x.id) ?? null;
 }
 
 export class Shelf {

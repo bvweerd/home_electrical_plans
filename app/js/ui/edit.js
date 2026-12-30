@@ -312,6 +312,8 @@ export function deleteIds(project, ids) {
   for (const id of ids) {
     const fd = findById(project, id);
     if (!fd) continue;
+    // a curved wall goes as a whole
+    if (fd.obj.arc) for (const w of fd.floor.walls.filter((x) => x.arc === fd.obj.arc && x.id !== id)) removeById(project, w.id);
     rememberRemoved(fd.floor, fd.kind, fd.obj);
     if (removeById(project, id)) n++;
   }

@@ -216,6 +216,30 @@ safety:
     source: Elsäkerhetsverket, frågor och svar; ELSÄK-FS 2022:1 and 2022:3
     # https://www.elsakerhetsverket.se/fragor-och-svar/
 
+# Light per room (analysis/light.js), general lighting only. Homes have no required level in Sweden: this is guidance.
+light:
+  verify: true
+  source: Guidance, IES figures via Penn State EGEE 102 (no Swedish requirement for homes; verify)
+  # Read on 2026-12-30: https://courses.ems.psu.edu/egee102/node/2363 (footcandles × 10.76, rounded): living room and bedroom
+  # 10-20 fc, kitchen general 30-40 fc, bathroom 20-50 fc, hall and entrance 5-20 fc. Dining, office, laundry, WC and stairs are not in
+  # that table: practice, on the level of the most similar room.
+  lux:
+    living: [110, 215]
+    bedroom: [110, 215]
+    dining: [110, 215]
+    kitchen: [320, 430]
+    office: [215, 430]
+    bathroom: [215, 540]
+    bathroom_laundry: [215, 540]
+    laundry: [215, 540]
+    wc: [110, 215]
+    hall: [55, 215]
+    entrance: [55, 215]
+    stairs: [55, 215]
+  # Part of the lamp light that reaches the floor (light walls and ceiling, a normal shade) and what is left with dust and ageing. Practice.
+  utilisation: 0.5
+  maintenance: 0.8
+
 # Limits for the values measured at the inspection (SS 436 40 00 chapter 6, which follows IEC/HD 60364-6). Read in public
 # secondary sources on 2026-12-23; verify all against the standard.
 measurements:

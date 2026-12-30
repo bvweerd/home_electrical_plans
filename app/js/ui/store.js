@@ -1,9 +1,10 @@
 // Editor state: the project, the current building/floor, selection, undo/redo, autosave and share links.
 // Changes go through commit() so that every edit can be undone and is saved.
-import { normalise, clone, findById, forLink } from '../core/model.js';
+import { normalise, clone, findById, forLink, pictures } from '../core/model.js';
 
 const KEY = 'hep.project.v1';
 const MAX_HISTORY = 100;
+const HISTORY_SIZE = 60e6; // characters: a plan with photos is large, and every step of Undo holds all of it
 const MAX_SHARE = 20e6; // bytes of JSON in a share link: far above any house, below what stalls the browser
 
 export class Store {
@@ -63,8 +64,7 @@ export class Store {
     const res = fn(this.project);
     const after = JSON.stringify(this.project);
     if (after !== before) {
-      this.undoStack.push(before);
-      if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();
+      this.remember(before);
       this.redoStack = [];
       this.save();
       this.emit(what);
@@ -72,13 +72,19 @@ export class Store {
     return res;
   }
 
+  /** A step for Undo; the oldest go when there are many, or when they are large. */
+  remember(json) {
+    this.undoStack.push(json);
+    let size = this.undoStack.reduce((n, s) => n + s.length, 0);
+    while (this.undoStack.length > 1 && (this.undoStack.length > MAX_HISTORY || size > HISTORY_SIZE)) size -= this.undoStack.shift().length;
+  }
+
   /** Start a drag: one undo step for many small moves. */
   beginGesture() { this.gesture = JSON.stringify(this.project); }
   endGesture() {
     if (this.gesture == null) return;
     if (this.gesture !== JSON.stringify(this.project)) {
-      this.undoStack.push(this.gesture);
-      if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();
+      this.remember(this.gesture);
       this.redoStack = [];
       this.save();
       this.emit('change');
@@ -131,7 +137,8 @@ export class Store {
     this.saveTimer = null;
     if (this.shelf) { this.full = !this.shelf.save(this.project); this.onSaved?.(); return; }
     try { localStorage.setItem(KEY, JSON.stringify(this.project)); } catch { /* quota: background image too large */
-      try { const p = clone(this.project); for (const b of p.buildings) for (const f of b.floors) if (f.background) f.background.src = null; localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* ignore */ }
+      try { const p = clone(this.project); for (const x of pictures(p)) x.src = null; localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* ignore */ }
+      this.onLost?.();
     }
     this.onSaved?.();
   }

@@ -1,5 +1,6 @@
 // The drawing canvas: pan/zoom, rendering of the current floor (output/drawing.js markup) and the tools.
 import { renderFloor, textsOf, floorBounds, DRAWING_CSS, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
+import { marksSvg } from './notes.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, canSwitch } from '../core/types.js';
 import { dist, centroid, closestOnSegment, sub, dot, pointInPoly } from '../core/geom.js';
 import { openingCentre } from '../suggest/roomgeo.js';
@@ -164,7 +165,7 @@ export class Canvas {
       if (p) overlay += `<g class="ghost">${renderFloor(this.store.project, b, { ...f, walls: [], openings: [], rooms: [], fixtures: [], panels: [], points: [p], background: null }, { layers: new Set(['points']), t })}</g>`;
     }
     if (this.hover && (this.tool === 'door' || this.tool === 'window' || this.tool.startsWith('fixture:'))) overlay += this.buildGhost(f, b);
-    overlay += this.guidesSvg();
+    overlay += marksSvg(store.project, f, v.k) + this.guidesSvg();
     this.size = this.svg.getBoundingClientRect();
     const grid = this.layers.has('grid') ? this.gridSvg() : '';
     if (this.mode === 'routes') overlay += this.routeOverlay();
@@ -193,6 +194,7 @@ export class Canvas {
     if (!key && !this.fainted) return;
     this.fainted = !!key;
     const by = this.app.analysis?.plan.byPoint;
+    for (const el of this.svg.querySelectorAll('.runs .bundle')) el.classList.toggle('faint', !!key && !el.dataset.keys.split('\n').includes(key));
     for (const el of this.svg.querySelectorAll('.runs [data-circuit]')) el.classList.toggle('faint', !!key && el.dataset.circuit !== key);
     for (const el of this.svg.querySelectorAll('.sym[data-id]')) { const c = by?.get(el.dataset.id)?.key; el.classList.toggle('faint', !!key && !!c && c !== key); }
   }

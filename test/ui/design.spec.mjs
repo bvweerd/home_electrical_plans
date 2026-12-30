@@ -242,10 +242,10 @@ test('the side panel gets wider and stays so', async ({ page, isMobile }) => {
   const bar = page.getByRole('separator', { name: 'Width of the panel' }), b = await bar.boundingBox();
   await page.mouse.move(b.x + 3, b.y + 200); await page.mouse.down(); await page.mouse.move(b.x - 77, b.y + 200, { steps: 3 }); await page.mouse.up();
   const width = async () => (await page.getByRole('complementary', { name: 'Details' }).boundingBox()).width;
-  expect(await width()).toBeCloseTo(484, 0);
+  expect(await width()).toBeCloseTo(520, 0);
   await page.reload();
   await expect(drawing(page)).toContainText('Kök');
-  expect(await width()).toBeCloseTo(484, 0);
+  expect(await width()).toBeCloseTo(520, 0);
 });
 
 test('two fingers zoom, one finger moves the plan, a tap places', async ({ page, isMobile }) => {

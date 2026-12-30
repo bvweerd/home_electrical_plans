@@ -105,6 +105,7 @@ class App {
     // project: share link → autosave → welcome dialog with the example behind it
     window.addEventListener('pagehide', () => this.store.flush());
     if (host) { await this.startCloud(); return; }
+    this.store.onLost = () => { if (!this.told) this.toast(t('The pictures and photos do not fit in this browser any more. Save the plan as a file, or they are gone when you close the page.'), 9000); this.told = true; };
     window.addEventListener('hashchange', () => { if (location.hash.startsWith('#p=')) location.reload(); });
     try { const own = Store.restore(); if (own) this.store.load(own); } catch { /* damaged autosave: start again */ }
     if (location.hash.startsWith('#p=')) {

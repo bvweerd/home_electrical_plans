@@ -1,5 +1,6 @@
 // The complete printable report as one HTML document: drawings per floor, checks, group schedule, door
 // label, consumer unit layout, single-line diagram, cable list and the shopping list.
+import { notesHTML, lightHTML } from './notes.js';
 import { renderSheet, roomText, panelName, detailLines } from './drawing.js';
 import { scheduleRows, scheduleHTML, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML } from './schedule.js';
 import { panelLayoutSVG, singleLineSVG } from './panel.js';
@@ -54,6 +55,7 @@ export function reportHTML(project, analysis, rules, { t = ident, lang = 'en', d
   const order = { error: 0, warn: 1, info: 2 };
   const msgs = analysis.checks.slice().sort((a, b) => order[a.level] - order[b.level]);
   parts.push(`<h2>${esc(t('Checks'))}</h2><ul>${msgs.map((m) => `<li class="msg ${m.level}"><b>${esc(t(m.level))}</b>: ${esc(messageText(m, t))}${m.source ? ` <span class="note">(${esc(m.source)})</span>` : ''}</li>`).join('')}</ul>`);
+  parts.push(notesHTML(project, t), lightHTML(project, rules, t));
   // drawings
   parts.push(`<h2>${esc(t('Installation drawings'))}</h2>`);
   const set = drawingSet(project, analysis, rules, { t, date: d });

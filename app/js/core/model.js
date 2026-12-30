@@ -106,12 +106,23 @@ export function normalise(input) {
   return p;
 }
 
+/** Everything in a project that holds an embedded picture ({ src }): the backgrounds and the photos at the objects. */
+export function pictures(project) {
+  const out = [];
+  for (const { floor } of floorsOf(project)) {
+    if (floor.background) out.push(floor.background);
+    for (const k of KINDS) for (const o of floor[k] ?? []) out.push(...(Array.isArray(o.photos) ? o.photos : []));
+  }
+  return out;
+}
+
 /** The project as a share link carries it: without embedded images and personal data (address, names). */
 export function forLink(project) {
   const p = clone(project);
   delete p.details;
   if (p.measurements) for (const m of [p.measurements, ...(p.measurements.list ?? [])]) delete m.by;
   for (const { floor } of floorsOf(p)) if (floor.background?.src?.startsWith('data:')) floor.background.src = null;
+  for (const { floor } of floorsOf(p)) for (const k of KINDS) for (const o of floor[k] ?? []) delete o.photos;
   return p;
 }
 

@@ -6,6 +6,7 @@ import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES } from '../core/type
 import { pointSymbol, LEGEND, SYMBOLS, dataText } from './symbols.js';
 import { placeTexts } from './labels.js';
 import { homeArrow, obstacles, arc, HOME_FONT } from './homeruns.js';
+import { bundlesOf, bundleMark, BUNDLE_FONT } from './bundles.js';
 import { dimensionsSvg, outerBox } from './dimensions.js';
 import { sheetSVG, AREA, LEGEND_BOX, PLAN_SCALES } from './sheet.js';
 
@@ -266,6 +267,19 @@ function homeSvg({ path, tip, dir: d, at }, label, cls, ds) {
     + `<text x="${f3(at.x)}" y="${f3(at.y)}" font-size="${HOME_FONT}" text-anchor="middle" dominant-baseline="central">${esc(label)}</text></g>`;
 }
 
+/** The conduits that lie together on this floor: not the ways to a consumer unit (arrows) and not what somebody drew. */
+function floorBundles(an, floor) {
+  const items = [], panels = new Set(an.plan.boards.map((b) => b.panel.id));
+  for (const board of an.plan.boards) for (const c of board.circuits) {
+    const r = an.runs.circuits.get(c.key);
+    if (!r) continue;
+    const add = (sg, wall) => { if (sg.floorId === floor.id && !sg.edited && !sg.parts && sg.kind !== 'floor' && !panels.has(sg.from) && !sg.floorId2) items.push({ sg, key: c.key, wall }); };
+    for (const sg of r.segments) add(sg, sg.kind === 'wall');
+    for (const sg of r.switchSegs ?? []) add(sg, false);
+  }
+  return bundlesOf(items);
+}
+
 /**
  * The run layer of one floor (see renderFloor). Of all groups together the way to the consumer unit is an arrow; ctx.focus: a
  * circuit key to show alone, in full and with lengths.
@@ -276,6 +290,7 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
   const roomOf = new Map(floor.rooms.map((r) => [r.id, r]));
   const pointRoom = new Map(floor.points.map((p) => [p.id, p.roomId]));
   const taken = obstacles(floor, [...floor.panels, ...floor.points].filter(symbolOf).map((p) => ({ p, key: symbolOf(p) })), ctx.texts);
+  const bundles = ctx.focus ? new Map() : floorBundles(an, floor), marks = [];
   for (const board of an.plan.boards) for (const c of board.circuits) {
     const r = an.runs.circuits.get(c.key);
     if (!r) continue;
@@ -290,6 +305,13 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     const k = (c.number % 5) - 2; // spread parallel arcs of different groups
     let g = '';
     const ups = new Map();
+    // one of several conduits on this way: the first draws the line, with the number at the end
+    const bundled = (sg, pts) => {
+      const x = bundles.get(sg);
+      if (!x) return false;
+      if (x.list[0].sg === sg) marks.push({ ...x, pts, wall: x.list[0].wall, col: x.keys.length > 1 ? '#3c4043' : col });
+      return true;
+    };
     // the way to the consumer unit as an arrow, unless this group is shown alone, somebody drew the way or it is short
     const home = (sg, ways, cls, ds) => {
       if (sg.from !== board.panel.id || ctx.focus === c.key) return false;
@@ -318,14 +340,14 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
           const dx = cc.x - q.x, dy = cc.y - q.y, d = Math.hypot(dx, dy) || 1;
           return { x: q.x + (dx / d) * 0.1, y: q.y + (dy / d) * 0.1 };
         });
-        if (!home(sg, [pts], 'inwall', ds)) g += `<path class="run inwall"${ds} d="M ${pts.map((p) => `${f3(p.x)} ${f3(p.y)}`).join(' L ')}"/>`;
+        if (!home(sg, [pts], 'inwall', ds) && !bundled(sg, pts)) g += `<path class="run inwall"${ds} d="M ${pts.map((p) => `${f3(p.x)} ${f3(p.y)}`).join(' L ')}"/>`;
       } else {
         const a = { x: sg.a.x - ox, y: sg.a.y - oy }, b = { x: sg.b.x - ox, y: sg.b.y - oy };
         const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
         const bend = Math.min(0.8, 0.12 * L) + 0.06 * k;
         const m = { x: (a.x + b.x) / 2 - (dy / L) * bend, y: (a.y + b.y) / 2 + (dx / L) * bend };
         const arrow = home(sg, [arc(a, b, bend), arc(a, b, 0), arc(a, b, -bend), arc(a, b, 2.5 * bend), arc(a, b, -2.5 * bend)], 'ceil', ds);
-        if (!arrow) g += `<path class="run ceil${sg.kind === 'floor' ? ' storey' : ''}"${ds} d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
+        if (!arrow && !bundled(sg, arc(a, b, bend))) g += `<path class="run ceil${sg.kind === 'floor' ? ' storey' : ''}"${ds} d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
         if (sg.fromUp && !arrow) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
         if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
         if (ctx.focus === c.key && L > 0.6) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.17" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m</text>`;
@@ -349,7 +371,7 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
       const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
       const bend = -(Math.min(0.5, 0.15 * L) + 0.05);
       const m = { x: (a.x + b.x) / 2 - (dy / L) * bend, y: (a.y + b.y) / 2 + (dx / L) * bend };
-      g += `<path class="run sw ${sg.kind}" data-seg="s:${esc(sg.from)}>${esc(sg.to)}" d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
+      if (!bundled(sg, arc(a, b, bend))) g += `<path class="run sw ${sg.kind}" data-seg="s:${esc(sg.from)}>${esc(sg.to)}" d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
       if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
       if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
       if (ctx.focus === c.key) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.14" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m · ${esc(sg.cable)}</text>`;
@@ -358,6 +380,11 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     for (const u of ups.values()) g += upMark(u.x, u.y);
     for (const j of (r.junctions ?? []).filter((x) => x.floorId === floor.id)) g += jboxMark(j.x - ox, j.y - oy);
     out.push(`<g class="run-group${on ? ' on' : ''}" data-circuit="${esc(c.key)}" stroke="${col}" fill="${col}" color="${col}">${g}</g>`);
+  }
+  for (const m of marks) {
+    const s = bundleMark(m.pts, taken), names = m.keys.map((k) => an.plan.boards.flatMap((b) => b.circuits).find((c) => c.key === k)?.numberLabel ?? '');
+    out.push(`<g class="bundle" data-keys="${esc(m.keys.join('\n'))}" data-segs="${m.list.map((x) => esc(`${x.sg.from}>${x.sg.to}`)).join(' ')}" stroke="${m.col}" fill="${m.col}"><title>${m.list.length} × (${esc(names.join(', '))})</title><path class="run ${m.wall ? 'inwall' : 'ceil'}" d="M ${m.pts.map((q) => `${f3(q.x)} ${f3(q.y)}`).join(' L ')}"/>`
+      + `<path class="stroke" d="M ${f3(s.from.x)} ${f3(s.from.y)} L ${f3(s.to.x)} ${f3(s.to.y)}"/><text x="${f3(s.at.x)}" y="${f3(s.at.y)}" font-size="${BUNDLE_FONT}" text-anchor="middle" dominant-baseline="central">${m.list.length}</text></g>`);
   }
   if (ctx.layers?.has?.('data') && !ctx.focus) {
     for (const x of an.runs.data.filter((q) => q.parts?.some((u) => u.floorId === floor.id))) out.push(crossSvg(x, floor, P, ` data-seg="d:${esc(x.point)}"`, 'run data edited'));
@@ -413,6 +440,7 @@ export const DRAWING_CSS = `
 .run.sw{stroke-width:0.022;stroke-dasharray:0.12 0.04 0.02 0.04}
 .run.sw.two_way{stroke-width:0.03;stroke-dasharray:0.02 0.04}
 .run.data{stroke:#5f6368;stroke-dasharray:0.04 0.06;stroke-width:0.02}
+.bundle .run{stroke-width:0.05}.bundle .stroke{fill:none;stroke-width:0.025}.bundle text{paint-order:stroke;stroke:#fff;stroke-width:0.04;stroke-linejoin:round;font-weight:700}
 .runs .up{stroke:none}
 .runs .jbox{fill:#fff;stroke-width:0.02}
 .runs .jdot,.home .head{stroke:none}
@@ -467,6 +495,7 @@ export function routeLegend(t = ident, x = 0, y = 0, home = false) {
     ['<path class="run ceil" d="M 0 0 Q 0.3 -0.15 0.6 0" stroke="#0072b2"/>', 'Via the ceiling (installation layer or attic)'],
     [`<g fill="#0072b2">${upMark(0.24, 0.05)}</g>`, 'Up from the box into the ceiling'],
     [`<g fill="#0072b2" stroke="#0072b2">${jboxMark(0.3, 0)}</g>`, 'Junction box (kopplingsdosa)'],
+    ...(home ? [['<g class="bundle" stroke="#3c4043" fill="#3c4043"><path class="run ceil" d="M 0 0 L 0.6 0"/><path class="stroke" d="M 0.23 0.07 L 0.37 -0.07"/><text x="0.42" y="-0.14" font-size="0.13" text-anchor="middle" dominant-baseline="central">3</text></g>', 'Several conduits on the same way, with their number']] : []),
     ['<path class="run ceil storey" d="M 0 0 L 0.6 0" stroke="#0072b2"/>', 'To another floor'],
     ['<path class="run sw switch" d="M 0 0 Q 0.3 0.15 0.6 0" stroke="#0072b2"/>', 'Switch wiring: light → switch (3G1.5)'],
     ['<path class="run sw two_way" d="M 0 0 Q 0.3 0.15 0.6 0" stroke="#0072b2"/>', 'Two-way switch travellers (5G1.5)'],

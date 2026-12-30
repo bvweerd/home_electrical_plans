@@ -1,5 +1,5 @@
 // The side panel: properties of the selection, checks, groups, consumer unit and shopping list.
-import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isSwitched, canSwitch, isLowVoltage } from '../core/types.js';
+import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isSwitched, canSwitch, isLight, isLowVoltage } from '../core/types.js';
 import { area, dist } from '../core/geom.js';
 import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML, pullCSV } from '../output/schedule.js';
 import { panelLayoutSVG, singleLineSVG, deviceRows, deviceCSV } from '../output/panel.js';
@@ -15,6 +15,10 @@ import { pointSymbol } from '../output/symbols.js';
 import { openingCentre, wallInfo } from '../suggest/roomgeo.js';
 import { explain } from '../core/why.js';
 import { allowRemoved } from '../core/removed.js';
+import { glyph } from './glyphs.js';
+import { lightOf } from '../analysis/light.js';
+import { bendWall, bowOf } from './curve.js';
+import { noteBox, notesTab, notesClick, NOTE_ACTS } from './notes.js';
 import { t, language, linkLabels } from './i18n.js';
 import { runColour } from '../output/drawing.js';
 
@@ -86,7 +90,7 @@ export class SidePanel {
 
   draw() {
     if (!this.store.project) return;
-    const fn = { props: () => this.props(), checks: () => this.checks(), groups: () => this.groups(), panel: () => this.panel(), bom: () => this.bom() }[this.tab];
+    const fn = { props: () => this.props(), checks: () => this.checks(), groups: () => this.groups(), panel: () => this.panel(), bom: () => this.bom(), notes: () => notesTab(this) }[this.tab];
     // keep focus and scroll position when the same tab is drawn again
     const top = this.el.scrollTop, had = document.activeElement;
     const key = this.el.contains(had) && had !== this.el ? sameControl(had) : null;
@@ -100,6 +104,9 @@ export class SidePanel {
     const an = this.app.analysis;
     if (an && tc) {
       const e = an.checks.filter((m) => m.level === 'error').length, w = an.checks.filter((m) => m.level === 'warn').length;
+      const open = (this.store.project.comments ?? []).filter((c) => !c.done).length, tn = this.tabs.querySelector('[data-tab=notes]');
+      tn.title = t('Notes');
+      tn.innerHTML = `${glyph('notes')}<span class="sr">${esc(t('Notes'))}</span>${open ? ` <span class="badge">${open}</span>` : ''}`;
       tc.innerHTML = `${esc(t('Checks'))}${e ? ` <span class="badge error">${e}</span>` : w ? ` <span class="badge warn">${w}</span>` : ''}`;
     }
   }
@@ -110,6 +117,15 @@ export class SidePanel {
   /** A part that starts closed; it stays open once opened. now: what is set in it, shown while it is closed. */
   fold(key, title, html, now = '') {
     return `<details class="more" data-fold="${esc(key)}"${this.open.has(key) ? ' open' : ''}><summary>${esc(title)}${now ? ` <span class="muted">${esc(now)}</span>` : ''}</summary>${html}</details>`;
+  }
+
+  /** What light a room needs, and what the lamps give that have their lumens filled in. */
+  light(floor, room) {
+    const l = lightOf(floor, room, this.app.rules);
+    if (!l) return '';
+    const lines = [t('Usual here: {low} to {high} lux, so about {a} to {b} lumens in total.', { low: l.lux[0], high: l.lux[1], a: l.lumens[0], b: l.lumens[1] }),
+      l.known ? t('{n} of {m} lamps have their lumens filled in: {lm} lumens, about {lux} lux on average.', { n: l.known, m: l.lamps, lm: l.planned, lux: l.gives }) : t('Choose a lamp and fill in its lumens (on the package) to see what it gives.')];
+    return `<h3>${esc(t('Light'))}</h3><p>${lines.map(esc).join('<br>')}</p><p class="muted">${esc(t('Guidance, not a requirement: an average, not how the light is spread.'))}</p>`;
   }
 
   // --- where an object is ----------------------------------------------------------------------------------
@@ -174,6 +190,7 @@ export class SidePanel {
       if (o.type === 'data') h += field('Ports', input('ports', o.ports ?? 2, 'number', 'min="1" max="8"'));
       if (o.type === 'smoke') h += field('Wired (230 V)', check('wired', o.wired));
       if (['switch', 'switch2'].includes(o.type)) h += field('Smart relay behind it (app)', check('smart', o.smart));
+      if (isLight(o.type)) h += field('Light of the lamp (lumen)', input('lumens', o.lumens, 'number', 'step="50" min="0" max="50000"'));
       if (o.type === 'blind') h += field('Outside on the façade', check('outdoor', o.outdoor));
       h += this.position(floor, kind, o);
       if (isSwitch(o.type)) {
@@ -203,10 +220,12 @@ export class SidePanel {
       h += field('Type', select('type', `<option value="">—</option>${opts(ROOM_TYPES, o.type)}`));
       const items = objectsByRoom(floor, this.listKinds()).find((g) => g.room === o)?.items ?? [];
       h += `<p class="muted">${area(o.poly).toFixed(1)} m² · ${floor.points.filter((p) => p.roomId === o.id).length} ${esc(t('points'))}</p>`;
+      h += this.light(floor, o);
       h += `<div class="row"><button class="btn" data-act="suggestRoom" data-room="${esc(o.id)}">${esc(t('Suggest for this room'))}</button><button class="btn" data-act="elevations">${esc(t('Wall elevations'))}</button></div>`;
       h += this.fold('inroom', `${t('In this room')} (${items.length})`, items.map((i) => this.row(i.kind, i.obj, floor)).join(''));
     } else if (kind === 'walls') {
-      h += field('Length (m)', input('length', num(dist(o.a, o.b)), 'number', 'step="0.01" min="0.1"'));
+      if (!o.arc) h += field('Length (m)', input('length', num(dist(o.a, o.b)), 'number', 'step="0.01" min="0.1"'));
+      h += field('Bow in the middle (m; minus: the other way)', input('bow', num(bowOf(floor, o)), 'number', 'step="0.1"'));
       h += field('Thickness (m)', input('thickness', o.thickness, 'number', 'step="0.01" min="0.05" max="0.8"'));
       h += field('Exterior wall', check('exterior', o.exterior));
       h += field('Fire-separating wall (brandcellsgräns)', check('fire', o.fire));
@@ -230,6 +249,7 @@ export class SidePanel {
       h += more(field('Name', input('name', o.name)) + field('Kind', select('kind', opts({ main: 'Consumer unit', sub: 'Sub-panel', media: 'Media cabinet' }, o.kind))) + status(), statusNow ?? t('New'));
       h += whyBox(o, this.app.rules?.why);
     }
+    if (['points', 'panels', 'rooms', 'fixtures'].includes(kind)) h += noteBox(this, o);
     h += `<div class="row"><button class="btn" data-act="delete">${esc(t('Delete'))} (Del)</button>${o.pinned && o.origin?.startsWith('rule:') ? `<button class="btn" data-act="unpin">${esc(t('Let suggestions replace it'))}</button>` : ''}</div>`;
     return h;
   }
@@ -675,7 +695,7 @@ export class SidePanel {
       const prop = el.dataset.prop;
       let v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? parseFloat(el.value) : el.value;
       if (prop === 'sockets') v = parseInt(v, 10);
-      if (v === '' && ['circuit', 'label', 'name', 'appliance', 'type', 'status'].includes(prop)) v = null;
+      if (v === '' && ['circuit', 'label', 'name', 'appliance', 'type', 'status', 'note'].includes(prop)) v = null;
       if (el.type === 'number' && (!Number.isFinite(v) || !el.validity.valid)) {
         // not a possible value: say why and keep the old one
         this.app.toast(el.validationMessage || t('Enter a number.'));
@@ -688,6 +708,7 @@ export class SidePanel {
         if (!fd) return;
         const o = fd.obj;
         if (fd.kind === 'walls' && prop === 'length') { if (v > 0.1) setWallLength(fd.floor, o, v); return; }
+        if (fd.kind === 'walls' && prop === 'bow') { if (!bendWall(fd.floor, o, v || 0)) this.app.toast(t('A door or window does not fit in a wall that is bent this far. Move it, make it narrower or bend the wall less.')); return; }
         if (v == null) delete o[prop]; else o[prop] = v;
         if (fd.kind === 'points' && prop === 'type') { const pt = POINT_TYPES[v]; if (pt?.mount === 'wall' && o.h == null) o.h = pt.h; if (pt?.mount === 'ceiling') o.h = null; }
         pin(o);
@@ -712,6 +733,7 @@ export class SidePanel {
     const st = this.store;
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act) {
+      if (NOTE_ACTS.has(act)) { notesClick(this, act, e.target.closest('[data-act]')); return; }
       const ids = [...st.selected];
       if (act === 'delete') { this.app.deleteSelected(); return; }
       if (act === 'unpin') { st.commit(() => { for (const id of ids) { const o = st.find(id)?.obj; if (o) delete o.pinned; } }); return; }
@@ -761,7 +783,7 @@ export class SidePanel {
       if (act === 'csvBom') { this.app.download(`${this.app.fileName(st.project.name, 'Shopping list')}.csv`, '﻿' + bomCSV(this.app.analysis.bom, this.app.rules.catalog, t, language()), 'text/csv'); return; }
     }
     const sel = e.target.closest('[data-select]');
-    if (sel) { this.app.focusIds([sel.dataset.select]); this.app.canvas.reveal(sel.dataset.select); this.focusTitle(); return; }
+    if (sel) { if (this.tab === 'notes') this.open.add('note'); this.app.focusIds([sel.dataset.select]); this.app.canvas.reveal(sel.dataset.select); this.focusTitle(); return; }
     const msg = e.target.closest('[data-ids]');
     if (msg) { const ids = msg.dataset.ids.split(',').filter(Boolean); if (ids.length) { this.app.focusIds(ids); this.focusTitle(); } return; }
     const arrange = e.target.closest('[data-arrange]')?.dataset.arrange;

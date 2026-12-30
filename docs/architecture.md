@@ -81,6 +81,15 @@ Values without a row are kept apart until the user deletes them. The limits stan
   `App.commands()`; a new tool or action gets a line there.
 - In the route drawing of all groups the way to the consumer unit (the *home run*) is an arrow with the group number (`output/homeruns.js`), on
   screen and on paper. In full: a group on its own, a run that somebody drew, a short one, and everything in the DXF file. Lengths and lists do not change.
+- Conduits between the same two places are one line with a stroke and their number (`output/bundles.js`); a group shown alone, a line that
+  somebody drew and the home runs are left out of it. The lists and lengths still count every conduit.
+- A curved wall is a chain of short straight walls with one `arc` id (`ui/curve.js`), so wiring, elevations and exports need not know about
+  curves. Bending, bending again and making straight work on the whole chain; openings, rooms, points and joining walls follow.
+- Light per room (`analysis/light.js`): an average by the lumen method from the `lumens` of the lamps, as guidance only.
+- Notes and photos belong to an object (`note`, `photos`), remarks to the project (`comments`, `core/comments.js`). Remarks have an id and the
+  time of their last change, so those from another copy (a link or a file) come back once and the newest wins. Photos are scaled down
+  in the browser and stay out of share links; notes and remarks travel with them. When the browser's storage is full, pictures and photos
+  are left out of it and the app says so.
 - How somebody works (layers and locks per mode, snap, scrolling, width of the panel, what was placed last) is kept in the browser by `prefs.js`,
   never in the project.
 
