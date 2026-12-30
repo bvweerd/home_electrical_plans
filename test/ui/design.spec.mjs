@@ -217,6 +217,25 @@ test('routes: the group under the pointer stands out before a click', async ({ p
   await expect(page.locator('#canvas .faint')).toHaveCount(0);
 });
 
+test('routes: the way to the consumer unit is an arrow; a click on it shows the whole group', async ({ page }) => {
+  await openExample(page);
+  await mode(page, /Routes/);
+  const arrows = page.locator('#canvas .home'), n = await arrows.count(), before = await floor(page);
+  expect(n).toBeGreaterThan(10);
+  // the first one that no button lies over (on a phone the buttons cover a part of the plan)
+  const { key, x, y } = await arrows.evaluateAll((all) => {
+    for (const el of all) {
+      const b = el.querySelector('text').getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      if (document.elementFromPoint(x, y)?.closest('.home') === el) return { key: el.closest('[data-circuit]').dataset.circuit, x, y };
+    }
+  });
+  await page.mouse.click(x, y);
+  expect(await page.evaluate(() => window.__app.focusRun)).toBe(key);
+  await expect(page.locator('#canvas .run-group.on .home')).toHaveCount(0);
+  await expect(page.locator('#canvas .run-group.on .runlen').first()).toBeAttached();
+  expect(await floor(page)).toEqual(before);
+});
+
 test('the side panel gets wider and stays so', async ({ page, isMobile }) => {
   test.skip(isMobile, 'on a phone the panel lies under the drawing');
   await openExample(page);

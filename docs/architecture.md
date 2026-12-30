@@ -79,6 +79,8 @@ Values without a row are kept apart until the user deletes them. The limits stan
 - `picks()` in `canvas.js` says what can be picked: the kinds of the mode, minus hidden and locked layers. Every new way to select goes through it.
 - Right mouse button, long press or the menu key: `selection.js` fills the menu, `popmenu.js` shows it. Ctrl/⌘ + K: `finder.js` searches
   `App.commands()`; a new tool or action gets a line there.
+- In the route drawing of all groups the way to the consumer unit (the *home run*) is an arrow with the group number (`output/homeruns.js`), on
+  screen and on paper. In full: a group on its own, a run that somebody drew, a short one, and everything in the DXF file. Lengths and lists do not change.
 - How somebody works (layers and locks per mode, snap, scrolling, width of the panel, what was placed last) is kept in the browser by `prefs.js`,
   never in the project.
 

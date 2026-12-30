@@ -24,7 +24,8 @@ export function symbolBoxes(p, key) {
   return boxes;
 }
 
-function wallBoxes(w) {
+/** The boxes that cover a wall; a slanting one in pieces. */
+export function wallBoxes(w) {
   const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, T = w.thickness, straight = Math.abs(dx) < 0.02 || Math.abs(dy) < 0.02;
   const n = straight ? 1 : Math.ceil(Math.hypot(dx, dy) / 0.2);
   return Array.from({ length: n }, (_, i) => around(w.a.x + (dx * (i + 0.5)) / n, w.a.y + (dy * (i + 0.5)) / n, Math.abs(dx) / n + T, Math.abs(dy) / n + T));

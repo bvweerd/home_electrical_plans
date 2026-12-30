@@ -5,6 +5,7 @@ import { centroid, area, bbox } from '../core/geom.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES } from '../core/types.js';
 import { pointSymbol, LEGEND, SYMBOLS, dataText } from './symbols.js';
 import { placeTexts } from './labels.js';
+import { homeArrow, obstacles, arc, HOME_FONT } from './homeruns.js';
 import { dimensionsSvg, outerBox } from './dimensions.js';
 import { sheetSVG, AREA, LEGEND_BOX, PLAN_SCALES } from './sheet.js';
 
@@ -196,7 +197,7 @@ export function renderFloor(project, building, floor, ctx = {}) {
   if (L.has('labels') && !paper) out.push(roomNames(floor, t));
   // runs: the conduit routes (route drawing). In the wall: solid, along the wall; via the ceiling: a dashed arc
   // between the boxes with a dot and an arrow where the conduit goes up into the ceiling; junction boxes as dots.
-  if (an && L.has('runs')) out.push(runsSvg(an, floor, ox, oy, { ...ctx, layers: L }));
+  if (an && L.has('runs')) out.push(runsSvg(an, floor, ox, oy, { ...ctx, layers: L, texts: paper }));
   // control lines: which switch switches which light (as on Swedish installation drawings)
   if (L.has('points') && (L.has('links') || sel.size)) out.push(linksSvg(floor, L.has('links') ? null : sel, sel));
   const texts = pointTexts(floor, L, an, t, !!paper);
@@ -246,7 +247,6 @@ export function linksSvg(floor, only = null, sel = new Set()) {
   return out.join('');
 }
 
-/** The run layer of one floor (see renderFloor). ctx.focus: a circuit key to show alone with lengths. */
 /** The part on this floor of a run the user drew between floors, and the riser (⇅) where it goes through. */
 function crossSvg(sg, floor, P, ds, cls) {
   let s = '';
@@ -259,11 +259,23 @@ function crossSvg(sg, floor, P, ds, cls) {
 const upMark = (x, y) => `<path class="up" d="M ${f3(x - 0.035)} ${f3(y)} a 0.035 0.035 0 1 0 0.07 0 a 0.035 0.035 0 1 0 -0.07 0 Z M ${f3(x - 0.008)} ${f3(y - 0.008)} L ${f3(x + 0.09)} ${f3(y - 0.106)} L ${f3(x + 0.106)} ${f3(y - 0.09)} L ${f3(x + 0.008)} ${f3(y + 0.008)} Z M ${f3(x + 0.15)} ${f3(y - 0.15)} L ${f3(x + 0.062)} ${f3(y - 0.112)} L ${f3(x + 0.112)} ${f3(y - 0.062)} Z"/>`;
 const jboxMark = (x, y) => `<circle class="jbox" cx="${f3(x)}" cy="${f3(y)}" r="0.09"/><circle class="jdot" cx="${f3(x)}" cy="${f3(y)}" r="0.035"/>`;
 
+/** A home run as an arrow (homeruns.js): the start of the line, its head and the number of the group; ⇅: the unit is on another floor. */
+function homeSvg({ path, tip, dir: d, at }, label, cls, ds) {
+  const back = { x: tip.x - d.x * 0.13, y: tip.y - d.y * 0.13 }, side = (s) => `${f3(back.x - d.y * 0.055 * s)} ${f3(back.y + d.x * 0.055 * s)}`;
+  return `<g class="home"${ds}><path class="run ${cls}" d="M ${path.map((q) => `${f3(q.x)} ${f3(q.y)}`).join(' L ')}"/><path class="head" d="M ${f3(tip.x)} ${f3(tip.y)} L ${side(1)} L ${side(-1)} Z"/>`
+    + `<text x="${f3(at.x)}" y="${f3(at.y)}" font-size="${HOME_FONT}" text-anchor="middle" dominant-baseline="central">${esc(label)}</text></g>`;
+}
+
+/**
+ * The run layer of one floor (see renderFloor). Of all groups together the way to the consumer unit is an arrow; ctx.focus: a
+ * circuit key to show alone, in full and with lengths.
+ */
 export function runsSvg(an, floor, ox, oy, ctx = {}) {
   const out = [`<g class="runs${ctx.focus ? ' focus' : ''}">`];
   const P = (p) => `${f3(p.x - ox)} ${f3(p.y - oy)}`;
   const roomOf = new Map(floor.rooms.map((r) => [r.id, r]));
   const pointRoom = new Map(floor.points.map((p) => [p.id, p.roomId]));
+  const taken = obstacles(floor, [...floor.panels, ...floor.points].filter(symbolOf).map((p) => ({ p, key: symbolOf(p) })), ctx.texts);
   for (const board of an.plan.boards) for (const c of board.circuits) {
     const r = an.runs.circuits.get(c.key);
     if (!r) continue;
@@ -278,6 +290,14 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
     const k = (c.number % 5) - 2; // spread parallel arcs of different groups
     let g = '';
     const ups = new Map();
+    // the way to the consumer unit as an arrow, unless this group is shown alone, somebody drew the way or it is short
+    const home = (sg, ways, cls, ds) => {
+      if (sg.from !== board.panel.id || ctx.focus === c.key) return false;
+      const label = `${board.panel.kind === 'main' ? '' : `${boardShort(an.plan, board)}:`}${c.numberLabel}${sg.kind === 'floor' ? ' ⇅' : ''}`;
+      const arrow = homeArrow(ways.map((w) => w.toReversed()), label, taken);
+      if (arrow) g += homeSvg(arrow, label, cls, ds);
+      return !!arrow;
+    };
     for (const sg of segs) {
       const ds = ` data-seg="${esc(sg.from)}>${esc(sg.to)}"`;
       if (sg.parts) { g += crossSvg(sg, floor, P, ds, 'run ceil storey edited'); continue; }
@@ -298,14 +318,15 @@ export function runsSvg(an, floor, ox, oy, ctx = {}) {
           const dx = cc.x - q.x, dy = cc.y - q.y, d = Math.hypot(dx, dy) || 1;
           return { x: q.x + (dx / d) * 0.1, y: q.y + (dy / d) * 0.1 };
         });
-        g += `<path class="run inwall"${ds} d="M ${pts.map((p) => `${f3(p.x)} ${f3(p.y)}`).join(' L ')}"/>`;
+        if (!home(sg, [pts], 'inwall', ds)) g += `<path class="run inwall"${ds} d="M ${pts.map((p) => `${f3(p.x)} ${f3(p.y)}`).join(' L ')}"/>`;
       } else {
         const a = { x: sg.a.x - ox, y: sg.a.y - oy }, b = { x: sg.b.x - ox, y: sg.b.y - oy };
         const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
         const bend = Math.min(0.8, 0.12 * L) + 0.06 * k;
         const m = { x: (a.x + b.x) / 2 - (dy / L) * bend, y: (a.y + b.y) / 2 + (dx / L) * bend };
-        g += `<path class="run ceil${sg.kind === 'floor' ? ' storey' : ''}"${ds} d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
-        if (sg.fromUp) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
+        const arrow = home(sg, [arc(a, b, bend), arc(a, b, 0), arc(a, b, -bend), arc(a, b, 2.5 * bend), arc(a, b, -2.5 * bend)], 'ceil', ds);
+        if (!arrow) g += `<path class="run ceil${sg.kind === 'floor' ? ' storey' : ''}"${ds} d="M ${f3(a.x)} ${f3(a.y)} Q ${f3(m.x)} ${f3(m.y)} ${f3(b.x)} ${f3(b.y)}"/>`;
+        if (sg.fromUp && !arrow) ups.set(`${f3(a.x)},${f3(a.y)}`, a);
         if (sg.toUp) ups.set(`${f3(b.x)},${f3(b.y)}`, b);
         if (ctx.focus === c.key && L > 0.6) g += `<text class="runlen" x="${f3(m.x)}" y="${f3(m.y)}" font-size="0.17" text-anchor="middle" dominant-baseline="central">${sg.length.toFixed(1)} m</text>`;
       }
@@ -394,7 +415,8 @@ export const DRAWING_CSS = `
 .run.data{stroke:#5f6368;stroke-dasharray:0.04 0.06;stroke-width:0.02}
 .runs .up{stroke:none}
 .runs .jbox{fill:#fff;stroke-width:0.02}
-.runs .jdot{stroke:none}
+.runs .jdot,.home .head{stroke:none}
+.home text{paint-order:stroke;stroke:#fff;stroke-width:0.045;stroke-linejoin:round;font-weight:700}
 /* on paper: a white edge, so a line behind a text does not cross it */
 .paper text{paint-order:stroke;stroke:#fff;stroke-width:0.045;stroke-linejoin:round}
 .leader{stroke:currentColor;stroke-width:0.01}
@@ -437,9 +459,10 @@ export function legendSvg(t = ident, x = 0, y = 0, used = null, { heights = fals
   }).join('');
 }
 
-/** Legend rows for the route styles of the route drawing. */
-export function routeLegend(t = ident, x = 0, y = 0) {
+/** Legend rows for the route styles of the route drawing. home: with the arrows to the consumer unit (all groups together). */
+export function routeLegend(t = ident, x = 0, y = 0, home = false) {
   const rows = [
+    ...(home ? [[`<g stroke="#0072b2" fill="#0072b2">${homeSvg({ path: [{ x: 0, y: 0 }, { x: 0.42, y: 0 }], tip: { x: 0.42, y: 0 }, dir: { x: 1, y: 0 }, at: { x: 0.56, y: 0 } }, '7', 'ceil', '')}</g>`, 'To the consumer unit, with the group number']] : []),
     ['<path class="run inwall" d="M 0 0 L 0.6 0" stroke="#0072b2"/>', 'In the wall at box height'],
     ['<path class="run ceil" d="M 0 0 Q 0.3 -0.15 0.6 0" stroke="#0072b2"/>', 'Via the ceiling (installation layer or attic)'],
     [`<g fill="#0072b2">${upMark(0.24, 0.05)}</g>`, 'Up from the box into the ceiling'],
@@ -527,9 +550,9 @@ export function renderSheet(project, building, floor, ctx = {}) {
   const title = fc ? `${t('Group')} ${fc.numberLabel}: ${t(fc.label)} · ${fc.cable} · ${fc.length ?? ''} m` : trace ? withTerm(t('Conduit routes'), t('route drawing')) : withTerm(t('Installation drawing'), t('installationsritning'));
   const used = usedSymbols([floor]), rows = LEGEND.filter(([key]) => used.has(key));
   const under = rows.length * 0.55 + 0.3, heights = layers.has('heights');
-  const tall = under + (trace ? 3.6 : heights ? 1.2 : 0.4), wide = 0.95 + Math.max(10, ...rows.map(([, l]) => t(l).length + (heights ? 9 : 0))) * 0.125;
+  const tall = under + (trace ? (fc ? 3.6 : 4.1) : heights ? 1.2 : 0.4), wide = 0.95 + Math.max(10, ...rows.map(([, l]) => t(l).length + (heights ? 9 : 0))) * 0.125;
   const ls = Math.min(11, LEGEND_BOX.h / tall, LEGEND_BOX.w / wide);
-  const legend = `<g transform="translate(${LEGEND_BOX.x} ${f3(LEGEND_BOX.y + 0.2 * ls)}) scale(${f3(ls)})">${legendSvg(t, 0, 0, used, { heights })}${trace ? routeLegend(t, 0, under) : layers.has('links') ? linkLegend(t, 0, under) : ''}`
+  const legend = `<g transform="translate(${LEGEND_BOX.x} ${f3(LEGEND_BOX.y + 0.2 * ls)}) scale(${f3(ls)})">${legendSvg(t, 0, 0, used, { heights })}${trace ? routeLegend(t, 0, under, !fc) : layers.has('links') ? linkLegend(t, 0, under) : ''}`
     + (heights ? [t('h: box centre above the finished floor, mm; noted where it differs.'), t('Dimensions in mm, from the plan: check them on site.')].map((x, i) => `<text x="0" y="${f3(under + 0.5 + i * 0.32)}" font-size="0.2"${x.length * 0.11 * ls > LEGEND_BOX.w ? ` textLength="${f3(LEGEND_BOX.w / ls)}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(x)}</text>`).join('') : '') + '</g>';
   const x = AREA.x + Math.max(0, (AREA.w - b.w * k) / 2), y = AREA.y + Math.max(0, (AREA.h - b.h * k) / 2);
   return sheetSVG(project, {
