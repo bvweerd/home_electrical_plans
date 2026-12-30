@@ -11,10 +11,10 @@ async function check(page, what) {
 
 for (const [lang, scheme] of [['en', 'light'], ['en', 'dark'], ['sv', 'light'], ['nl', 'light']]) {
   test(`screens in ${lang}, ${scheme}`, async ({ page }) => {
-    test.setTimeout(90_000); // axe on eleven screens
+    test.setTimeout(90_000); // axe on fourteen screens
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(`?lang=${lang}`);
-    await expect(page.locator('dialog')).toBeVisible();
+    await expect(page.locator('#dlg')).toBeVisible();
     await check(page, 'welcome');
     await page.keyboard.press('Escape');
     await check(page, 'start');
@@ -35,10 +35,22 @@ for (const [lang, scheme] of [['en', 'light'], ['en', 'dark'], ['sv', 'light'], 
       await check(page, 'measurements');
       await page.locator('[data-act="clearFocus"]').click();
     }
+    // the layers, the search and the menu of the right mouse button
+    await page.locator('#layersToggle').click();
+    await check(page, 'layers');
+    await page.locator('#layersToggle').click();
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#find')).toBeVisible();
+    await check(page, 'search');
+    await page.keyboard.press('Escape');
+    await clickPlan(page, p, { button: 'right' });
+    await expect(page.locator('#pop')).toBeVisible();
+    await check(page, 'actions');
+    await page.keyboard.press('Escape');
     for (const button of ['btnSettings', 'btnHelp']) {
       if (!await page.locator(`#${button}`).isVisible()) { await page.locator('#menuBtn').click(); await check(page, 'menu'); }
       await page.locator(`#${button}, [data-for=${button}]`).filter({ visible: true }).click();
-      await expect(page.locator('dialog')).toBeVisible();
+      await expect(page.locator('#dlg')).toBeVisible();
       await check(page, button);
       await page.keyboard.press('Escape');
     }

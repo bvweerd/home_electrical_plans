@@ -49,6 +49,12 @@ for (const e of Object.values(readYaml('rules/why.yaml'))) add(e.text);
 // the help dialog: [key, text] rows
 const dlg = fs.readFileSync(path.join(ROOT, 'app/js/ui/dialogs.js'), 'utf8');
 for (const m of dlg.matchAll(/\['((?:\\'|[^'])+)', '((?:\\'|[^'])+)'\],/g)) { add(m[1]); add(m[2]); }
+// the search (Ctrl+K): the parts and the names of what it lists
+const found = fs.readFileSync(path.join(ROOT, 'app/js/ui/main.js'), 'utf8');
+for (const m of found.matchAll(/\badd\('([^']+)', (?:'([^']+)')?/g)) { add(m[1]); add(m[2]); }
+for (const m of found.matchAll(/\bact\('([^']+)'/g)) add(m[1]);
+for (const m of found.matchAll(/^  \['([^']+)', \['\w+'/gm)) add(m[1]);
+for (const m of found.matchAll(/\['\w+', '([A-Z][^']+)'(?:, '\w')?\]/g)) add(m[1]);
 // texts that reach t() through a variable are not collected above, but they do stand in a source file
 const sources = [...files, ...['app/index.html', 'rules/labour.yaml', 'rules/why.yaml'].map((f) => path.join(ROOT, f))].map((f) => fs.readFileSync(f, 'utf8')).join('\n').replace(/\\'/g, "'");
 const all = [...keys].sort((a, b) => a.localeCompare(b));

@@ -14,7 +14,7 @@ import { elevationsSvg } from '../output/elevation.js';
 import { pointSymbol } from '../output/symbols.js';
 import { normalise, newProject, uid, floorsOf } from '../core/model.js';
 import { allowRemoved } from '../core/removed.js';
-import { POINT_TYPES } from '../core/types.js';
+import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES } from '../core/types.js';
 import { deleteIds, duplicateObjects, rotateFixture } from './edit.js';
 import { floorDxf } from '../output/dxf.js';
 import { nextRevision } from '../output/documents.js';
@@ -24,6 +24,11 @@ import { cloudMenu } from './cloudmenu.js';
 import { icon, drawIcons } from './common/icons.js';
 import { menu, toast, toastUndo, download } from './common/shell.js';
 import { dragOut } from './common/onplan.js';
+import { prefs, remember } from './prefs.js';
+import { glyph, drawGlyphs } from './glyphs.js';
+import { openMenu } from './popmenu.js';
+import { Selection } from './selection.js';
+import { Finder } from './finder.js';
 
 /** The picture under the example, as its file names it: an address that holds only on the public site. */
 const EXAMPLE_PICTURE = '../docs/img/example-floorplan.png';
@@ -54,8 +59,20 @@ const MODE_INFO = {
   site: { label: 'Site', layers: ['rooms', 'fixtures', 'points', 'labels'], tab: 'props' },
 };
 
-/** Point tools in the palette (the rest via the type list in the properties tab). */
-const POINT_TOOLS = ['outlet', 'window_outlet', 'switch', 'switch2', 'ceiling', 'wall_light', 'appliance', 'fixed', 'outdoor_outlet', 'data', 'ap', 'smoke', 'doorbell', 'alarm', 'fibre'];
+/** Point tools that are always in the tool bar; the others stand under "More" and, once used, below these. */
+const POINT_TOOLS = ['outlet', 'switch', 'switch2', 'ceiling', 'wall_light', 'appliance', 'data', 'smoke'];
+/** All point types, in the parts of the search. */
+const POINT_PARTS = [
+  ['Outlets', ['outlet', 'window_outlet', 'worktop_outlet', 'outdoor_outlet']],
+  ['Lighting and switches', ['switch', 'switch2', 'dimmer', 'ceiling', 'wall_light', 'under_cabinet', 'outdoor_light']],
+  ['Appliances and fixed connections', ['appliance', 'fixed', 'hob', 'cee', 'ev_charger', 'heat_pump_out', 'meter']],
+  ['Data and signal', ['data', 'ap', 'tv', 'fibre', 'doorbell']],
+  ['Safety', ['smoke', 'alarm']],
+];
+const PANELS = { main: 'Consumer unit', sub: 'Sub-panel', media: 'Media cabinet' };
+const LAYER_LIST = [['grid', 'Grid'], ['background', 'Background'], ['walls', 'Walls, doors and windows'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['links', 'Switch links'], ['runs', 'Conduit routes'], ['data', 'Data cables']];
+const LOCKABLE = ['walls', 'rooms', 'fixtures', 'points', 'runs'];
+const SIDE = { min: 300, max: 680 }; // px
 
 class App {
   constructor() {
@@ -66,8 +83,10 @@ class App {
     this.dialogs = new Dialogs($('dlg'), $('dlgForm'), this);
     this.canvas = new Canvas($('canvas'), this.store, this);
     window.__canvas = this.canvas;
-    this.canvas.layers = new Set(MODE_INFO[this.canvas.mode].layers);
+    this.modeLayers();
     this.side = new SidePanel($('tabbody'), $('tabs'), this.store, this);
+    this.selection = new Selection(this, $('pop'));
+    this.finder = new Finder($('find'), (scope) => this.commands(scope));
     this.canvas.svg.classList.add(`mode-${this.canvas.mode}`);
     this.store.on((what) => this.changed(what));
   }
@@ -79,6 +98,7 @@ class App {
     this.rules = { rooms, placement, catalog, why, labour };
     await this.setLanguage(lang);
     drawIcons();
+    drawGlyphs();
     this.buildTools();
     this.bindTop();
     // project: share link → autosave → welcome dialog with the example behind it
@@ -151,7 +171,7 @@ class App {
     const sel = $('lang');
     sel.innerHTML = Object.entries(LANGUAGES).map(([k, v]) => `<option value="${k}"${k === code ? ' selected' : ''}>${v}</option>`).join('');
     document.title = t('Home electrical plans');
-    if (this.store.project) { this.buildTools(); this.recompute(); }
+    if (this.store.project) { this.buildTools(); this.layerList(); this.recompute(); }
     this.cloud?.relabel();
   }
 
@@ -166,20 +186,24 @@ class App {
       return `<svg viewBox="-0.19 ${wall ? -0.04 : -0.02} 0.38 0.38" aria-hidden="true">${wall ? '<line x1="-0.16" y1="-0.015" x2="0.16" y2="-0.015" stroke="currentColor" stroke-width="0.03" stroke-linecap="round" opacity=".3"/>' : ''}${pointSymbol({ x: 0, y: wall ? 0 : 0.17, h: wall ? 1 : null, angle: 90, sockets: pt.sockets }, pt.sym).replace(/<text[^>]*>(\d|IP44)<\/text>/g, '')}</svg>`; // on a button without the number of sockets
     };
     const mode = this.canvas.mode;
-    let h = btn('select', '', svg(ICONS.select), 'Select') + btn('pan', '', svg(ICONS.pan), 'Pan') + '<hr>';
+    let h = btn('select', '', svg(ICONS.select), 'Select') + btn('pan', '', svg(ICONS.pan), 'Pan') + btn('measure', '', glyph('measure'), 'Measure') + '<hr>';
+    const more = `<button class="tool" data-more title="${t('Search everything that can be placed')}">${glyph('search')}<span>${t('More')}</span></button>`;
     if (mode === 'plan') {
       h += btn('wall', '', svg(ICONS.wall), 'Wall') + btn('door', '', svg(ICONS.door), 'Door') + btn('window', '', svg(ICONS.window), 'Window') + btn('room', '', svg(ICONS.room), 'Room') + '<hr>';
-      h += btn('fixture:', 'bed_double', svg(ICONS.fixture), 'Furniture') + btn('calibrate', '', svg(ICONS.calibrate), 'Scale');
+      h += btn('fixture:', 'bed_double', svg(ICONS.fixture), 'Furniture') + more + btn('calibrate', '', svg(ICONS.calibrate), 'Scale');
     } else if (mode === 'points') {
-      const short = { outlet: 'Outlet', window_outlet: 'Window outlet', switch: 'Switch', switch2: 'Two-way', ceiling: 'Ceiling', wall_light: 'Wall light', appliance: 'Appliance', fixed: 'Fixed', outdoor_outlet: 'Outdoor', data: 'Data', ap: 'Wi-Fi AP', smoke: 'Smoke alarm', doorbell: 'Doorbell', alarm: 'Alarm', fibre: 'Fibre' };
+      const short = { outlet: 'Outlet', switch: 'Switch', switch2: 'Two-way', ceiling: 'Ceiling', wall_light: 'Wall light', appliance: 'Appliance', data: 'Data', smoke: 'Smoke alarm', window_outlet: 'Window outlet', fixed: 'Fixed', outdoor_outlet: 'Outdoor', ap: 'Wi-Fi AP', doorbell: 'Doorbell', alarm: 'Alarm', fibre: 'Fibre' };
       for (const k of POINT_TOOLS) h += btn('point:', k, sym(k), short[k]);
+      const used = prefs.recent.filter((x) => x.startsWith('point:')).map((x) => x.slice(6)).filter((k) => POINT_TYPES[k] && !POINT_TOOLS.includes(k)).slice(0, 2);
+      h += used.map((k) => btn('point:', k, sym(k), short[k] ?? POINT_TYPES[k].label)).join('') + more;
       h += '<hr>' + btn('panel:', 'main', svg(ICONS.panel), 'Panel') + btn('fixture:', 'bed_double', svg(ICONS.fixture), 'Furniture');
     }
     el.innerHTML = h;
-    const keys = { select: 'V', wall: 'W', door: 'D', window: 'N' };
+    const keys = { select: 'V', measure: 'M', wall: 'W', door: 'D', window: 'N' };
     for (const b of el.querySelectorAll('[data-tool]')) if (keys[b.dataset.tool]) b.title += ` (${keys[b.dataset.tool]})`;
     this.modeBar();
     el.onclick = (e) => {
+      if (e.target.closest('[data-more]')) { this.finder.open('place'); return; }
       const b = e.target.closest('[data-tool]');
       if (!b) return;
       this.canvas.setTool(b.dataset.tool, b.dataset.arg || null);
@@ -209,13 +233,108 @@ class App {
   setMode(mode) {
     if (!MODE_INFO[mode] || mode === this.canvas.mode) return;
     const m = MODE_INFO[mode];
-    this.canvas.layers = new Set(m.layers);
-    for (const box of document.querySelectorAll('#layers [data-layer]')) box.checked = this.canvas.layers.has(box.dataset.layer);
+    this.modeLayers(mode);
     if (mode !== 'routes' && this.focusRun) this.focusRun = null;
     this.store.select([]);
     this.canvas.setMode(mode);
+    this.layerList();
     this.buildTools();
     this.side.show(m.tab);
+  }
+
+  // --- layers, scale and snapping: how the drawing looks and feels, kept in the browser ------------------------
+  modeLayers(mode = this.canvas.mode) {
+    const known = LAYER_LIST.map(([k]) => k);
+    this.canvas.layers = new Set((prefs.layers[mode] ?? MODE_INFO[mode].layers).filter((k) => known.includes(k)));
+    this.canvas.locked = new Set((prefs.locked[mode] ?? []).filter((k) => LOCKABLE.includes(k)));
+  }
+  layerList() {
+    const c = this.canvas, mode = c.mode, usual = !prefs.layers[mode] && !prefs.locked[mode];
+    $('layers').innerHTML = LAYER_LIST.map(([k, l]) => {
+      const name = escapeHtml(t(l)), shut = c.locked.has(k);
+      return `<div class="layer"><label${k === 'walls' ? ' class="always"' : ''}>${k === 'walls' ? glyph('eye') : `<input type="checkbox" class="sr" data-layer="${k}"${c.layers.has(k) ? ' checked' : ''}>${glyph('eye')}${glyph('eyeOff')}`}<span>${name}</span></label>${LOCKABLE.includes(k) ? `<button type="button" class="btn quiet icon" data-lock="${k}" aria-pressed="${shut}" title="${t('Lock')}: ${name}" aria-label="${t('Lock')}: ${name}">${glyph(shut ? 'lock' : 'unlock')}</button>` : ''}</div>`;
+    }).join('') + `<button type="button" class="btn small" data-usual${usual ? ' disabled' : ''}>${t('Usual layers of this mode')}</button>`;
+  }
+  keepLayers() {
+    const c = this.canvas, same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+    const layers = { ...prefs.layers }, locked = { ...prefs.locked };
+    if (same([...c.layers], MODE_INFO[c.mode].layers)) delete layers[c.mode]; else layers[c.mode] = [...c.layers];
+    if (c.locked.size) locked[c.mode] = [...c.locked]; else delete locked[c.mode];
+    remember({ layers, locked });
+    const had = document.activeElement, at = had?.dataset?.layer ? `[data-layer="${had.dataset.layer}"]` : had?.dataset?.lock ? `[data-lock="${had.dataset.lock}"]` : null;
+    this.layerList();
+    if (at) $('layers').querySelector(at)?.focus();
+    c.render();
+  }
+  onView() {
+    const b = $('zoomScale'), scale = `1:${Math.round(this.canvas.scale)}`;
+    b.textContent = scale; b.setAttribute('aria-label', `${scale}, ${t('Scale and view')}`);
+  }
+  viewMenu() {
+    const c = this.canvas, r = $('zoomScale').getBoundingClientRect(), now = Math.round(c.scale);
+    openMenu($('pop'), [
+      { label: t('Fit the plan'), key: 'F', icon: 'fit', run: () => c.fit() },
+      { label: t('Zoom to the selection'), key: 'Shift+F', off: !this.store.selected.size, run: () => c.fitSelection() },
+      { title: t('Scale on the screen') },
+      ...[20, 50, 100, 200].map((n) => ({ label: `1:${n}`, on: now === n, run: () => { c.scale = n; } })),
+      null,
+      { label: t('Snap'), key: 'S', on: prefs.snap, run: () => this.toggleSnap() },
+      { label: t('Scrolling moves the plan (trackpad)'), on: prefs.wheelPans, run: () => { remember({ wheelPans: !prefs.wheelPans }); this.toast(prefs.wheelPans ? t('Scrolling moves the plan; pinch, or hold Ctrl/⌘, to zoom.') : t('Scrolling zooms the plan.')); } },
+    ], r.left - 270, r.top);
+  }
+  toggleSnap() {
+    remember({ snap: !prefs.snap });
+    this.showSnap();
+    this.toast(prefs.snap ? t('Snap is on.') : t('Snap is off: positions go to the centimetre.'));
+  }
+  showSnap() { $('snapToggle').setAttribute('aria-pressed', prefs.snap); }
+  contextMenu(at, p, tg) { this.selection.open(at, p, tg); }
+
+  /** Take up a tool from any mode; what is not in the tool bar gets a place there. */
+  place(tool, arg = null) {
+    const plan = ['wall', 'door', 'window', 'room', 'calibrate'].includes(tool), points = tool === 'point:' || tool === 'panel:';
+    if (plan) this.setMode('plan'); else if (points || !['plan', 'points'].includes(this.canvas.mode) && tool === 'fixture:') this.setMode('points');
+    if (arg && tool !== 'panel:') {
+      const id = `${tool}${arg}`;
+      remember({ recent: [id, ...prefs.recent.filter((x) => x !== id)].slice(0, 6) });
+      this.buildTools();
+    }
+    this.canvas.setTool(tool, arg);
+    $('canvas').focus({ preventScroll: true });
+  }
+
+  /** What the search finds. scope 'place': only what can be placed. */
+  commands(scope) {
+    const pic = (k) => `<svg class="pic" viewBox="-0.45 -0.2 0.9 0.85" aria-hidden="true">${pointSymbol({ x: 0, y: POINT_TYPES[k].mount === 'wall' ? 0 : 0.25, h: null, angle: 90, sockets: null }, POINT_TYPES[k].sym)}</svg>`;
+    const plan = this.canvas.mode === 'plan', out = [], add = (part, label, run, extra = {}) => out.push({ part: t(part), label: t(label), run, ...extra });
+    const points = () => { for (const [part, list] of POINT_PARTS) for (const k of list) add(part, POINT_TYPES[k].label, () => this.place('point:', k), { pic: pic(k) }); for (const [k, l] of Object.entries(PANELS)) add('Panels', l, () => this.place('panel:', k), { pic: icon('number') }); };
+    const furniture = () => { for (const [k, x] of Object.entries(FIXTURE_TYPES)) add('Furniture and appliances', x.label, () => this.place('fixture:', k), { more: `${x.w} × ${x.d} m`, pic: icon('room') }); };
+    const placing = () => {
+      for (const id of prefs.recent) {
+        const [tool, k] = id.split(':'), x = tool === 'point' ? POINT_TYPES[k] : tool === 'fixture' ? FIXTURE_TYPES[k] : null;
+        if (x) add('Used last', x.label, () => this.place(`${tool}:`, k), { pic: tool === 'point' ? pic(k) : icon('room'), again: true });
+      }
+      if (plan) { furniture(); points(); } else { points(); furniture(); }
+    };
+    if (scope === 'place') { placing(); return out; }
+    const press = (id) => () => $(id).click();
+    const act = (label, key, run, k) => add('Actions', label, run, { key, pic: k ? icon(k) : undefined });
+    act('Suggest', '', press('btnSuggest'), 'suggest'); act('Undo', 'Ctrl+Z', () => this.store.undo(), 'undo'); act('Redo', 'Ctrl+Y', () => this.store.redo(), 'redo');
+    act('Fit the plan', 'F', () => this.canvas.fit(), 'fit'); act('Zoom to the selection', 'Shift+F', () => this.canvas.fitSelection()); act('Select all', 'Ctrl+A', () => this.selection.all());
+    if (this.selection.clip) act('Paste', 'Ctrl+V', () => this.selection.paste());
+    act('Snap', 'S', () => this.toggleSnap()); act('Settings', '', press('btnSettings'), 'settings'); act('Drawings', '', press('btnDrawings'), 'drawings'); act('Report / print', '', press('btnReport'), 'print');
+    act('DXF', '', press('btnDxf'), 'cad'); act('Copy link', '', press('btnShare'), 'share'); act('Save', '', press('btnSave'), 'save'); act('Open', '', press('btnOpen'), 'open'); act('New', '', press('btnNew'), 'fresh'); act('Help', '?', () => this.dialogs.help(), 'help');
+    for (const [k, l, key] of [['select', 'Select', 'V'], ['measure', 'Measure', 'M']]) add('Tools', l, () => this.canvas.setTool(k), { key });
+    for (const [k, l, key] of [['wall', 'Wall', 'W'], ['door', 'Door', 'D'], ['window', 'Window', 'N'], ['room', 'Room'], ['calibrate', 'Scale']]) add('Tools', l, () => this.place(k), { key: plan ? key : '' });
+    Object.entries(MODE_INFO).forEach(([k, m], i) => add('Go to', m.label, () => this.setMode(k), { key: String(i + 1) }));
+    for (const b of $('tabs').querySelectorAll('[data-tab]')) if (b.dataset.tab !== 'checks') add('Go to', b.dataset.key ?? b.textContent, () => { this.side.show(b.dataset.tab); b.focus(); });
+    add('Go to', 'Checks', () => { this.side.show('checks'); $('tab-checks').focus(); });
+    const many = this.store.project.buildings.length > 1;
+    for (const { building: b, floor: f } of floorsOf(this.store.project)) add('Go to', f.name, () => { this.store.setFloor(b.id, f.id); this.canvas.fit(); }, { more: many ? t(b.name) : '' });
+    for (const { floor: f } of floorsOf(this.store.project)) for (const r of f.rooms) add('Rooms', r.name || ROOM_TYPES[r.type] || 'Room', () => { this.focusIds([r.id]); this.canvas.fitSelection(); }, { more: t(f.name) });
+    for (const c of this.analysis?.plan.boards.flatMap((b) => b.circuits) ?? []) add('Groups', c.label, () => { this.setMode('routes'); this.showRun(c.key); this.side.show('groups'); }, { label: `${c.numberLabel} · ${t(c.label)}` });
+    placing();
+    return out;
   }
 
   onTool(tool, arg) {
@@ -227,12 +346,13 @@ class App {
     const hints = {
       select: {
         plan: 'Drag a wall to move it, its corners to reshape; doors and windows slide along their wall. Rooms follow.',
-        points: 'Click to select, drag to move. Shift adds to the selection. Ctrl/⌘ + click links a switch to a light.',
+        points: 'Click or draw a box to select, drag to move, Alt + drag to copy. Shift adds to the selection. Ctrl/⌘ + click links a switch to a light.',
         routes: 'Click a point or a route to see its group and lengths. Drag a route line, a switch wire or (with no group shown) a data cable to move it (a corner point is added); double-click a corner point to remove it. A route to another floor has a riser (⇅) on each floor: drag it to move the riser.',
         site: 'Click a point to mark the next step: box and conduit → cable pulled → connected and tested. Click a room for its wall elevations.',
       }[this.canvas.mode],
       pan: 'Drag to pan. Scroll to zoom.',
-      wall: 'Click the corners of the wall. Double-click or Enter ends it.',
+      wall: 'Click the corners of the wall, or type a length and press Enter. Double-click or Enter ends it.',
+      measure: 'Click two places to measure between them.',
       door: 'Click on a wall to add a door.', window: 'Click on a wall to add a window.',
       room: 'Click inside closed walls; Shift + drag for a rectangle.',
       calibrate: 'Click both ends of a known length.',
@@ -248,6 +368,9 @@ class App {
     for (const id of ['menu', 'out']) menu($(id));
     $('actbar').onclick = (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
+      const at = e.target.closest('button')?.getBoundingClientRect();
+      if (act === 'align') { this.selection.openAlign(at.left, at.bottom + 6); return; }
+      if (act === 'more') { this.contextMenu({ x: at.left, y: at.bottom + 6 }, null); return; }
       if (act === 'delete') this.deleteSelected(); else if (act === 'rotate') this.rotateSelected(); else if (act === 'duplicate') this.duplicateSelected();
       $('canvas').focus({ preventScroll: true });
     };
@@ -287,6 +410,14 @@ class App {
     };
     $('btnHelp').onclick = () => this.dialogs.help();
     window.addEventListener('pointerdown', (e) => { if (!e.target.closest('#layersBox')) closeLayers(); });
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && !$('dlg').open) { e.preventDefault(); if ($('find').open) $('find').close(); else this.finder.open(); }
+    });
+    $('btnFind').onclick = () => this.finder.open();
+    $('zoomScale').onclick = () => this.viewMenu();
+    $('snapToggle').onclick = () => this.toggleSnap();
+    this.showSnap();
+    this.bindSide();
     window.addEventListener('keydown', (e) => { if (e.key === '?' && !e.target.closest('input, textarea, select, dialog')) this.dialogs.help(); });
     $('lang').onchange = (e) => {
       // the choice wins from ?lang= in the address, also after a reload
@@ -300,15 +431,47 @@ class App {
     $('zoomOut').onclick = () => this.canvas.zoom(0.8);
     $('zoomFit').onclick = () => this.canvas.fit();
     $('fileImport').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) this.runImport(f); };
-    const L = [['grid', 'Grid'], ['background', 'Background'], ['rooms', 'Rooms'], ['fixtures', 'Furniture'], ['points', 'Points'], ['labels', 'Labels'], ['links', 'Switch links'], ['runs', 'Conduit routes'], ['data', 'Data cables']];
-    $('layers').innerHTML = L.map(([k, l]) => `<label><input type="checkbox" data-layer="${k}"${this.canvas.layers.has(k) ? ' checked' : ''}> <span data-t>${l}</span></label>`).join('');
-    translateDom($('layers'));
+    this.layerList();
     const layersOpen = (open) => { $('layersBox').classList.toggle('open', open); $('layersToggle').setAttribute('aria-expanded', open); }, closeLayers = () => layersOpen(false);
     $('layersToggle').onclick = () => layersOpen(!$('layersBox').classList.contains('open'));
     $('layers').onchange = (e) => {
       const k = e.target.dataset.layer;
       if (e.target.checked) this.canvas.layers.add(k); else this.canvas.layers.delete(k);
-      this.canvas.render();
+      this.keepLayers();
+    };
+    $('layers').onclick = (e) => {
+      const k = e.target.closest('[data-lock]')?.dataset.lock, locked = this.canvas.locked;
+      if (k) { if (locked.has(k)) locked.delete(k); else locked.add(k); this.keepLayers(); }
+      if (e.target.closest('[data-usual]')) { this.canvas.layers = new Set(MODE_INFO[this.canvas.mode].layers); locked.clear(); this.keepLayers(); }
+    };
+  }
+
+  /** The line beside the side panel makes it wider or narrower: drag it, or the arrow keys; a double click gives the usual width. */
+  bindSide() {
+    const bar = $('sideWidth'), box = $('layout'), now = () => Math.round(bar.parentElement.getBoundingClientRect().width);
+    const set = (w) => {
+      const v = w == null ? null : Math.round(Math.max(SIDE.min, Math.min(SIDE.max, innerWidth * 0.55, w)));
+      if (v == null) box.style.removeProperty('--side'); else box.style.setProperty('--side', `${v}px`);
+      bar.setAttribute('aria-valuenow', now());
+      return v;
+    };
+    bar.setAttribute('aria-valuemin', SIDE.min); bar.setAttribute('aria-valuemax', SIDE.max);
+    set(prefs.side);
+    bar.onpointerdown = (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      const x = e.clientX, w = now();
+      let v = prefs.side;
+      bar.onpointermove = (m) => { if (Math.abs(m.clientX - x) > 2 || v !== prefs.side) v = set(w + x - m.clientX); };
+      bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = bar.onpointerup = bar.onpointercancel = null; if (v !== prefs.side) remember({ side: v }); };
+    };
+    bar.ondblclick = () => remember({ side: set(null) });
+    bar.onkeydown = (e) => {
+      const d = { ArrowLeft: 20, ArrowRight: -20 }[e.key];
+      if (!d) return;
+      e.preventDefault(); e.stopPropagation();
+      remember({ side: set(now() + d) });
     };
   }
 
@@ -429,8 +592,7 @@ class App {
     if (ids?.length) this.store.select(ids);
   }
 
-  deleteSelected() {
-    const ids = [...this.store.selected];
+  deleteSelected(ids = [...this.store.selected]) {
     this.store.commit((p) => deleteIds(p, ids));
     this.store.select([]);
     if (ids.length) this.toast(ids.length > 1 ? t('{n} objects removed.', { n: ids.length }) : t('Removed.'), 7000, true);
@@ -451,7 +613,7 @@ class App {
     $('projectName').value = st.project?.name ?? '';
     $('btnUndo').disabled = !st.undoStack.length;
     $('btnRedo').disabled = !st.redoStack.length;
-    if (what !== 'select' && what !== 'floor') this.cloud?.changed();
+    if (!['select', 'floor', 'cancel'].includes(what)) this.cloud?.changed();
     if (what === 'select') { this.canvas.render(); if (this.side.tab === 'props') this.side.render(); return; }
     if (what === 'floor' || what === 'load') { this.floorBar(); }
     if (what === 'load') this.canvas.setTool('select');
@@ -551,8 +713,7 @@ class App {
     if (key) this.side.selTest = null;
     if (key) {
       this.canvas.layers.add('runs');
-      const box = document.querySelector('#layers [data-layer="runs"]');
-      if (box) box.checked = true;
+      this.layerList();
       const c = this.analysis?.plan.boards.flatMap((b) => b.circuits).find((x) => x.key === key);
       if (c?.points.length) this.focusIds(c.points, { keepTab: true });
     }

@@ -235,17 +235,24 @@ export function followWalls(floor, before) {
   }
 }
 
-/** Snap a drawing position: grid, existing wall ends, and 0/90° from the previous point. */
-export function snapDraw(floor, p, prev = null, grid = 0.05) {
-  let q = { x: Math.round(p.x / grid) * grid, y: Math.round(p.y / grid) * grid };
-  for (const w of floor.walls) for (const e of [w.a, w.b]) if (dist(e, p) < 0.25) q = { x: e.x, y: e.y };
+/**
+ * Snap a drawing position: grid, existing wall ends, and 0/90° from the previous point. on: false gives whole centimetres
+ * only. kind says what it snapped to: 'end' (a wall end), 'line' (straight from the previous point), 'grid' or null.
+ */
+export function snapAt(floor, p, prev = null, { grid = 0.05, on = true } = {}) {
+  if (!on) return { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, kind: null };
+  let q = { x: Math.round(p.x / grid) * grid, y: Math.round(p.y / grid) * grid }, kind = 'grid';
+  for (const w of floor.walls) for (const e of [w.a, w.b]) if (dist(e, p) < 0.25) { q = { x: e.x, y: e.y }; kind = 'end'; }
   if (prev) {
-    const dx = q.x - prev.x, dy = q.y - prev.y;
+    const was = { ...q }, dx = q.x - prev.x, dy = q.y - prev.y;
     if (Math.abs(dx) > 3 * Math.abs(dy)) q.y = prev.y;
     else if (Math.abs(dy) > 3 * Math.abs(dx)) q.x = prev.x;
+    if (kind === 'grid' ? q.x === prev.x || q.y === prev.y : dist(was, q) > 1e-6) kind = 'line';
   }
-  return { x: r3(q.x), y: r3(q.y) };
+  return { x: r3(q.x), y: r3(q.y), kind };
 }
+/** The position of snapAt alone. */
+export function snapDraw(floor, p, prev = null, opts = {}) { const { x, y } = snapAt(floor, p, prev, opts); return { x, y }; }
 
 export function addWall(floor, a, b, { thickness = 0.12, exterior = false } = {}) {
   if (dist(a, b) < 0.1) return null;

@@ -18,7 +18,7 @@ core  →  import ┐
 | suggest | `app/js/suggest/` | rooms → furniture guesses (`furnish.js`), room edges with walls and neighbours (`roomgeo.js`), points, switches, window outlets (`points.js`), panel position and the whole run (`index.js`) | core |
 | analysis | `app/js/analysis/` | circuits and the consumer unit (`circuits.js`), conduit and data runs (`runs.js`), load and main fuse (`load.js`), rule checks (`checks.js`), cable capacity with grouping, loop impedance and short-circuit current, box entries (`protection.js`), material count and pricing (`bom.js`), labour hours (`labour.js`), penetrations and tight boxes for the other trades (`trades.js`), the rows of the test protocol with the measured values and their limits (`measure.js`); `index.js` drops points and panels marked *remove* and runs them in order | core, import, suggest |
 | output | `app/js/output/` | SVG symbols and drawings (`symbols.js`, `drawing.js`), dimension lines (`dimensions.js`), the places of all texts on paper (`labels.js`), the A3 frame with title block (`sheet.js`) and the numbered drawing set (`sheets.js`), wall elevations of wet rooms and kitchens (`elevation.js`), group schedule and CSV, panel layout and single-line, shopping list with a wholesaler (E-number) CSV, test protocol, grid notification and revisions (`documents.js`), DXF R12 of a floor (`dxf.js`), printable report — all as strings | all lower layers |
-| ui | `app/js/ui/` | the editor: store (undo, autosave, share links), canvas (modes plan/points/routes/site, rulers, grid; site mode ticks off progress per point), edit operations without DOM (`edit.js`: wall and corner moves with rooms following; `position.js`: distances to the nearest corner, resizing, arrow keys, names), tools, side panels, dialogs, file import, i18n | everything |
+| ui | `app/js/ui/` | the editor: store (undo, autosave, share links), canvas (modes plan/points/routes/site, rulers, grid; site mode ticks off progress per point), edit operations without DOM (`edit.js`: wall and corner moves with rooms following; `arrange.js`: several objects at once — copy, paste, move, line up; `position.js`: distances to the nearest corner, resizing, arrow keys, names), tools, side panels, dialogs, file import, i18n | everything |
 
 `import` and `suggest` are siblings and must not import each other. Everything below `ui` runs without the DOM, so
 Node can run the whole pipeline (`tools/check.mjs`). `npm run layers` enforces the table and rejects cycles.
@@ -71,7 +71,16 @@ Values without a row are kept apart until the user deletes them. The limits stan
 - Checks: errors and warnings stand open, what is only good to know is folded into one line.
 - What removes something is done at once, with *Undo* in the message (`toast(…, true)`). Icons: `ui/common/icons.js`, one style.
 - Placing: a tool can be clicked or dragged onto the plan, and a ghost shows where it would come. What is selected has a bar with duplicate (Ctrl/⌘ + D), rotate and delete;
-  furniture and ceiling points line up with each other and with the room (Alt: free).
+  furniture and ceiling points line up with each other and with the room (Ctrl/⌘: free).
+- The drawing follows what design programs do. In *Floor plan* and *Points* a drag beside objects draws a box to select; Space, the middle or right
+  button and one finger move the view, two fingers zoom. Alt + drag copies, Shift keeps a drag straight, Esc puts a drag back (`Store.cancelGesture`,
+  no undo step), a typed number is a length. A combination with Ctrl/⌘ that the app does not know is left to the browser.
+- With a finger, what a tap places waits until the finger is lifted (`Canvas.tap`), so that a pinch never places anything.
+- `picks()` in `canvas.js` says what can be picked: the kinds of the mode, minus hidden and locked layers. Every new way to select goes through it.
+- Right mouse button, long press or the menu key: `selection.js` fills the menu, `popmenu.js` shows it. Ctrl/⌘ + K: `finder.js` searches
+  `App.commands()`; a new tool or action gets a line there.
+- How somebody works (layers and locks per mode, snap, scrolling, width of the panel, what was placed last) is kept in the browser by `prefs.js`,
+  never in the project.
 
 ## Shared with the other two apps
 

@@ -50,6 +50,9 @@ export class SidePanel {
     });
     el.addEventListener('change', (e) => { this.changing = true; try { this.onChange(e); } finally { this.changing = false; } });
     el.addEventListener('click', (e) => this.onClick(e));
+    // the group under the pointer in the list stands out on the drawing
+    el.addEventListener('pointerover', (e) => { if (this.tab === 'groups' && e.pointerType !== 'touch') this.app.canvas.hint(e.target.closest('.listrow[data-key]')?.dataset.key ?? null); });
+    el.addEventListener('pointerleave', () => this.app.canvas.hint(null));
     el.addEventListener('input', (e) => { if (e.target.dataset.search != null) { this.query = e.target.value; this.filter(); } });
     el.addEventListener('toggle', (e) => {
       const k = e.target.dataset?.fold;
@@ -306,7 +309,7 @@ export class SidePanel {
     const o = this.app.toolOpts, tool = this.app.canvas.tool;
     let h = '';
     if (tool === 'wall') {
-      h += `<h3>${esc(t('Wall tool'))}</h3><p class="muted">${esc(t('Click to place corners; double-click or Enter ends the wall, Esc cancels. Corners snap to 5 cm, to wall ends and to 0°/90°.'))}</p>`;
+      h += `<h3>${esc(t('Wall tool'))}</h3><p class="muted">${esc(t('Click to place corners, or type the length and press Enter. Double-click or Enter ends the wall, Esc cancels. Corners snap to 5 cm, to wall ends and to 0°/90°; hold Ctrl/⌘ to place them freely.'))}</p>`;
       h += field('Thickness (m)', `<input data-opt="wallThickness" type="number" step="0.01" value="${o.wallThickness}">`);
       h += field('Exterior wall', `<input data-opt="exterior" type="checkbox"${o.exterior ? ' checked' : ''}>`);
     } else if (tool === 'door' || tool === 'window') {
@@ -320,6 +323,8 @@ export class SidePanel {
       h += `<h3>${esc(t('Place furniture or an appliance'))}</h3>${field('Type', `<select data-opt="fixtureType">${opts(FIXTURE_TYPES, this.app.canvas.toolArg)}</select>`)}<p class="muted">${esc(t('Suggestions use furniture: beds get outlets on both sides, the TV place six, the hob its own group.'))}</p>`;
     } else if (tool.startsWith('panel:')) {
       h += `<h3>${esc(t('Place a panel'))}</h3>${field('Kind', `<select data-opt="panelKind">${opts({ main: 'Consumer unit', sub: 'Sub-panel', media: 'Media cabinet' }, this.app.canvas.toolArg)}</select>`)}`;
+    } else if (tool === 'measure') {
+      h += `<h3>${esc(t('Measure'))}</h3><p class="muted">${esc(t('Click two places. Shift keeps the line straight, Ctrl/⌘ measures anywhere. Nothing is changed in the plan.'))}</p>`;
     } else if (tool === 'calibrate') {
       h += `<h3>${esc(t('Calibrate the scale'))}</h3><p class="muted">${esc(t('Click the two ends of a known length (a dimension line or a wall), then enter the real length.'))}</p>`;
     }
@@ -359,7 +364,7 @@ export class SidePanel {
     if (f.removed?.length) h += `<p class="muted">${esc(t('Suggestions you deleted here stay away: {n}.', { n: f.removed.length }))} <button class="btn small" data-act="allowRemoved">${esc(t('Suggest them again'))}</button></p>`;
     h += this.objectList(f);
     if (an?.load) h += `<p class="muted">${esc(t('Load estimate'))}: ${an.load.worst} A ${esc(t('on the busiest phase'))} · ${esc(t('main fuse'))} ${an.load.mainFuse} A</p>`;
-    h += `<p class="muted">${esc(t('Tips: drag points to move them (they stay where you put them); Del deletes; R rotates furniture; scroll to zoom; drag the background or hold Space to pan.'))}</p>`;
+    h += `<p class="muted">${esc(t('Tips: drag a box round points to select them together; Alt + drag copies; hold Space to move the plan; the right mouse button shows what you can do; Ctrl/⌘ + K searches everything.'))}</p>`;
     return h;
   }
 

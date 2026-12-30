@@ -78,11 +78,22 @@ export class Store {
     if (this.gesture == null) return;
     if (this.gesture !== JSON.stringify(this.project)) {
       this.undoStack.push(this.gesture);
+      if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();
       this.redoStack = [];
       this.save();
       this.emit('change');
     }
     this.gesture = null;
+  }
+
+  /** Stop a drag (Esc, a second finger): everything as it was, and no undo step. */
+  cancelGesture() {
+    const was = this.gesture;
+    this.gesture = null;
+    if (was == null || was === JSON.stringify(this.project)) return;
+    this.project = normalise(JSON.parse(was));
+    for (const id of [...this.selected]) if (!this.find(id)) this.selected.delete(id);
+    this.emit('cancel');
   }
 
   undo() { this.swap(this.undoStack, this.redoStack); }

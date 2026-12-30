@@ -163,7 +163,7 @@ test('the drawings open as A3 sheets, numbered, with the north from the settings
   await openExample(page);
   await press(page, 'Settings');
   await page.locator('dialog [name=north]').fill('45');
-  await page.locator('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.locator('#dlg').getByRole('button', { name: 'Save' }).click();
   const [set] = await Promise.all([page.waitForEvent('popup'), press(page, 'Drawings')]);
   await expect(set.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible();
   const first = set.locator('.page svg.a3').first();

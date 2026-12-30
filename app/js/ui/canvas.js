@@ -2,8 +2,11 @@
 import { renderFloor, textsOf, floorBounds, DRAWING_CSS, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
 import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, isLight } from '../core/types.js';
 import { dist, centroid, closestOnSegment, sub, dot, pointInPoly } from '../core/geom.js';
+import { openingCentre } from '../suggest/roomgeo.js';
 import { roomAt } from '../import/rooms.js';
-import { makePoint, moveObject, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, deleteIds, rotateFixture, scaleFloor, pin, jointAt, moveJoint, moveWall, followWalls, snapFloor, restoreFloor, roomAtPoint } from './edit.js';
+import { makePoint, moveObject, snapAt, snapDraw, addWall, addOpening, addFixture, addRoom, addPanel, scaleFloor, pin, jointAt, moveJoint, moveWall, followWalls, snapFloor, restoreFloor, roomAtPoint } from './edit.js';
+import { snapObjects, copyObjects, pasteObjects, moveGroup, objectsIn } from './arrange.js';
+import { prefs } from './prefs.js';
 import { positionOf, nameOf, nudge, roundPosition, resizeOpening, resizeFixture, sidesOf, objectsByRoom } from './position.js';
 import { t } from './i18n.js';
 import { align, spaces, placeBar } from './common/onplan.js';
@@ -12,13 +15,16 @@ import { floorsOf } from '../core/model.js';
 
 const LAYERS = ['grid', 'background', 'rooms', 'fixtures', 'points', 'labels', 'links', 'runs', 'data'];
 
-/** What can be clicked in each mode, and what can be dragged (rooms only with Alt: they follow the walls). */
+/** What can be clicked in each mode, and what can be dragged (rooms only with Ctrl/⌘: they follow the walls). */
 const MODES = {
   plan: { pick: ['walls', 'openings', 'rooms', 'fixtures'], drag: ['walls', 'openings', 'fixtures'] },
   points: { pick: ['points', 'panels', 'fixtures'], drag: ['points', 'panels', 'fixtures'] }, // rooms and walls only in the floor-plan mode
   routes: { pick: ['points', 'panels'], drag: [] },
   site: { pick: ['points'], drag: [] },
 };
+/** What a lock in the list of layers holds: it is not picked in the drawing. */
+const LOCKS = { walls: 'walls', openings: 'walls', rooms: 'rooms', fixtures: 'fixtures', points: 'points', panels: 'points' };
+const SCREEN = 96 / 0.0254; // px per metre at scale 1:1
 const RULER = 20; // px
 const STEPS = [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100];
 const num = (v) => (Math.abs(v) < 1e-9 ? '0' : String(Math.round(v * 100) / 100));
@@ -34,6 +40,11 @@ export class Canvas {
     this.draft = null;     // wall polyline / calibration points
     this.hover = null;
     this.drag = null;
+    this.locked = new Set(); // names in LOCKS, and 'runs'
+    this.touches = new Map(); // the fingers on the drawing
+    this.typed = '';       // a length typed while drawing or dragging
+    this.measure = null;   // { a, b, done } of the measuring tool
+    this.mark = null;      // where a drawing tool snaps to
     this.bind();
   }
 
@@ -44,16 +55,28 @@ export class Canvas {
   }
   fit() {
     const f = this.store.floor;
-    const b = floorBounds(f, 1.2, { background: !f.walls.length }); // the drawn plan, not the margins of the imported image
+    this.fitBox(floorBounds(f, 1.2, { background: !f.walls.length })); // the drawn plan, not the margins of the imported image
+    this.home = { ...this.view };
+  }
+  /** Show what is selected as large as it fits, with some room round it. */
+  fitSelection() {
+    const b = this.selectionBox();
+    if (!b) { this.fit(); return; }
+    const pad = Math.max(1, (b.x1 - b.x0) * 0.15, (b.y1 - b.y0) * 0.15);
+    this.fitBox({ x: b.x0 - pad, y: b.y0 - pad, w: b.x1 - b.x0 + 2 * pad, h: b.y1 - b.y0 + 2 * pad });
+  }
+  fitBox(b) {
     const r = this.svg.getBoundingClientRect();
     if (!r.width) return;
     const wide = matchMedia('(max-width: 900px)').matches ? r.width : r.width - 44; // the zoom buttons stand beside the plan; on a phone in a row above it
-    this.view.k = Math.min(wide / b.w, r.height / b.h);
+    this.view.k = Math.min(600, wide / b.w, r.height / b.h);
     this.view.x = b.x - (wide / this.view.k - b.w) / 2;
     this.view.y = b.y - (r.height / this.view.k - b.h) / 2;
-    this.home = { ...this.view };
     this.render();
   }
+  /** The scale on the screen: 1:50 gives 50. */
+  get scale() { return SCREEN / this.view.k; }
+  set scale(n) { this.zoom(SCREEN / n / this.view.k); }
   zoom(f, cx, cy) {
     const r = this.svg.getBoundingClientRect();
     cx ??= r.width / 2; cy ??= r.height / 2;
@@ -69,8 +92,15 @@ export class Canvas {
     this.setTool('select');
   }
 
+  /** The kinds that can be picked now: what the mode works on, is shown and is not locked. */
+  picks(what = 'pick') {
+    return MODES[this.mode][what].filter((k) => !this.locked.has(LOCKS[k]) && (LOCKS[k] === 'walls' || this.layers.has(LOCKS[k])));
+  }
+  /** Snapping is on, and the key that frees it (Ctrl/⌘) is not held. */
+  snaps(e) { return prefs.snap && !(e && (e.ctrlKey || e.metaKey)); }
+
   setTool(tool, arg = null) {
-    this.tool = tool; this.toolArg = arg; this.draft = null; this.hover = null;
+    this.tool = tool; this.toolArg = arg; this.draft = null; this.hover = null; this.measure = null; this.mark = null; this.typed = '';
     this.svg.classList.toggle('tool-select', tool === 'select');
     this.svg.classList.toggle('tool-draw', tool !== 'select');
     this.app.onTool?.(tool, arg);
@@ -108,16 +138,23 @@ export class Canvas {
         if (this.mode === 'plan') overlay += ['a', 'b'].map((k) => `<circle class="handle" data-handle="${k}" data-wall="${w.id}" cx="${w[k].x}" cy="${w[k].y}" r="${7 / v.k}" stroke-width="${2 / v.k}"/><text class="handle-label" x="${w[k].x + 9 / v.k}" y="${w[k].y - 9 / v.k}" font-size="${11 / v.k}" stroke-width="${3 / v.k}">${k.toUpperCase()}</text>`).join('');
       }
       const fd = !w && store.find(id);
-      if (fd?.floor === f && MODES[this.mode].drag.includes(fd.kind)) overlay += this.positionOverlay(f, fd.kind, fd.obj);
+      if (fd?.floor === f && this.picks('drag').includes(fd.kind)) overlay += this.positionOverlay(f, fd.kind, fd.obj);
     }
     if (this.draft?.pts?.length) {
       const pts = [...this.draft.pts, this.draft.cursor].filter(Boolean);
       overlay += `<polyline class="draft" stroke-width="${2 / v.k}" points="${pts.map((p) => `${p.x},${p.y}`).join(' ')}"/>`;
       if (this.draft.cursor && pts.length >= 2) {
         const a = pts[pts.length - 2], c = this.draft.cursor;
-        overlay += `<text x="${(a.x + c.x) / 2}" y="${(a.y + c.y) / 2 - 8 / v.k}" font-size="${12 / v.k}" text-anchor="middle" fill="currentColor">${dist(a, c).toFixed(2)} m</text>`;
+        overlay += `<text x="${(a.x + c.x) / 2}" y="${(a.y + c.y) / 2 - 8 / v.k}" font-size="${12 / v.k}" text-anchor="middle" fill="currentColor">${this.typed ? `${this.typed}▏` : dist(a, c).toFixed(2)} m</text>`;
       }
     }
+    if (this.drag?.box && this.drag.moved) {
+      const { a, c } = this.drag.box;
+      overlay += `<rect class="marquee" stroke-width="${1.5 / v.k}" x="${Math.min(a.x, c.x)}" y="${Math.min(a.y, c.y)}" width="${Math.abs(c.x - a.x)}" height="${Math.abs(c.y - a.y)}"/>`;
+    }
+    if (this.typed && this.drag) { const p = this.pointer ?? this.drag.start; overlay += `<text class="typed" x="${p.x + 14 / v.k}" y="${p.y - 12 / v.k}" font-size="${14 / v.k}" stroke-width="${4 / v.k}">${this.typed}▏ m</text>`; }
+    if (this.measure) overlay += `<g class="measure">${this.dim(this.measure.a, this.measure.b, 0.01, true)}</g>` + this.markSvg(this.measure.a) + (this.measure.done ? this.markSvg(this.measure.b) : '');
+    if (this.mark) overlay += this.markSvg(this.mark);
     if (this.draft?.rect) {
       const { a, c } = this.draft.rect;
       overlay += `<rect class="draft" stroke-width="${2 / v.k}" x="${Math.min(a.x, c.x)}" y="${Math.min(a.y, c.y)}" width="${Math.abs(c.x - a.x)}" height="${Math.abs(c.y - a.y)}"/>`;
@@ -132,18 +169,69 @@ export class Canvas {
     const grid = this.layers.has('grid') ? this.gridSvg() : '';
     if (this.mode === 'routes') overlay += this.routeOverlay();
     this.svg.innerHTML = `<style>${DRAWING_CSS}</style><g transform="scale(${v.k}) translate(${-v.x} ${-v.y})">${grid}<g id="scene">${scene}</g><g id="overlay">${overlay}</g></g>${this.rulersSvg()}`;
+    this.showFaint();
     this.bar();
+    this.app.onView?.();
   }
 
-  /** The bar of buttons at one selected object; not while it is dragged. */
+  /** A small mark where a tool snaps to: a square at a wall end or corner, a ring on a line, a cross on the grid. */
+  markSvg({ x, y, kind }) {
+    const k = this.view.k, r = 5 / k, w = 1.5 / k;
+    if (kind === 'end') return `<rect class="mark" stroke-width="${w}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}"/>`;
+    if (kind === 'line') return `<circle class="mark" stroke-width="${w}" cx="${x}" cy="${y}" r="${r}"/>`;
+    return `<path class="mark" stroke-width="${w}" d="M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}"/>`;
+  }
+
+  /** Routes: the group under the pointer stands out, the others are faint, as long as no group is chosen. */
+  hint(key) {
+    if (key === (this.hinted ?? null)) return;
+    this.hinted = key;
+    this.showFaint();
+  }
+  showFaint() {
+    const key = this.mode === 'routes' && !this.app.focusRun ? this.hinted : null;
+    if (!key && !this.fainted) return;
+    this.fainted = !!key;
+    const by = this.app.analysis?.plan.byPoint;
+    for (const el of this.svg.querySelectorAll('.runs [data-circuit]')) el.classList.toggle('faint', !!key && el.dataset.circuit !== key);
+    for (const el of this.svg.querySelectorAll('.sym[data-id]')) { const c = by?.get(el.dataset.id)?.key; el.classList.toggle('faint', !!key && !!c && c !== key); }
+  }
+
+  /** What is selected on this floor and can be worked on here: [{ kind, obj }]. */
+  selection() {
+    const st = this.store, can = this.picks();
+    return [...st.selected].map((id) => st.find(id)).filter((x) => x?.floor === st.floor && can.includes(x.kind));
+  }
+  /** The box round all that is selected on this floor, or null. */
+  selectionBox() {
+    const st = this.store, boxes = [...st.selected].map((id) => st.find(id)).filter((x) => x?.floor === st.floor).map((x) => this.boxOf(x.floor, x.kind, x.obj)).filter(Boolean);
+    return boxes.length ? { x0: Math.min(...boxes.map((b) => b.x0)), x1: Math.max(...boxes.map((b) => b.x1)), y0: Math.min(...boxes.map((b) => b.y0)), y1: Math.max(...boxes.map((b) => b.y1)) } : null;
+  }
+
+  /** The bar of buttons at what is selected; not while it is dragged. */
   bar() {
-    const bar = this.svg.parentElement?.querySelector('#actbar'), st = this.store, id = st.selected.size === 1 ? [...st.selected][0] : null, fd = id && st.find(id);
+    const bar = this.svg.parentElement?.querySelector('#actbar');
     if (!bar) return;
-    const kind = fd?.floor === st.floor && this.tool === 'select' && !this.drag && (this.mode === 'plan' || this.mode === 'points') && MODES[this.mode].pick.includes(fd.kind) ? fd.kind : null;
-    if (!kind) { bar.hidden = true; return; }
-    bar.querySelector('[data-act=duplicate]').hidden = !['points', 'fixtures', 'openings'].includes(kind); bar.querySelector('[data-act=rotate]').hidden = kind !== 'fixtures';
-    const r = this.size, v = this.view, box = this.boxOf(fd.floor, kind, fd.obj);
+    const sel = this.tool === 'select' && !this.drag && (this.mode === 'plan' || this.mode === 'points') ? this.selection() : [];
+    if (!sel.length) { bar.hidden = true; return; }
+    const some = (...kinds) => sel.some((x) => kinds.includes(x.kind));
+    const show = (act, on) => { bar.querySelector(`[data-act=${act}]`).hidden = !on; };
+    show('duplicate', some('points', 'fixtures', 'openings')); show('rotate', some('fixtures'));
+    show('align', sel.filter((x) => !['walls', 'rooms'].includes(x.kind)).length > 1);
+    const r = this.size, v = this.view, box = this.selectionBox();
     placeBar(bar, box && { left: r.left + (box.x0 - v.x) * v.k, right: r.left + (box.x1 - v.x) * v.k, top: r.top + (box.y0 - v.y) * v.k, bottom: r.top + (box.y1 - v.y) * v.k }, this.svg, 34);
+    if (!bar.hidden) this.clearNames(bar, r, box && { x0: (box.x0 - v.x) * v.k, x1: (box.x1 - v.x) * v.k, y0: (box.y0 - v.y) * v.k, y1: (box.y1 - v.y) * v.k });
+  }
+  /** Move the bar when it stands on the name of a room and there is a free place at another side. */
+  clearNames(bar, r, box) {
+    if (!box) return;
+    const names = [...this.svg.querySelectorAll('.roomlabel')].map((x) => x.getBoundingClientRect()), w = bar.offsetWidth, h = bar.offsetHeight, gap = 34;
+    const covers = (x, y) => names.some((n) => n.right > r.left + x && n.left < r.left + x + w && n.bottom > r.top + y && n.top < r.top + y + h);
+    const x = parseFloat(bar.style.left), y = parseFloat(bar.style.top);
+    if (!covers(x, y)) return;
+    const mid = (box.y0 + box.y1 - h) / 2;
+    const free = [[x, box.y1 + gap], [box.x1 + gap, mid], [box.x0 - gap - w, mid]].find(([a, b]) => a >= 26 && b >= 26 && a + w <= r.width - 6 && b + h <= r.height - 6 && !covers(a, b));
+    if (free) { bar.style.left = `${free[0]}px`; bar.style.top = `${free[1]}px`; }
   }
   /** The box round an object. */
   boxOf(f, kind, o) {
@@ -278,18 +366,30 @@ export class Canvas {
     s.addEventListener('wheel', (e) => {
       e.preventDefault();
       const r = s.getBoundingClientRect();
-      if (e.ctrlKey || !e.shiftKey) this.zoom(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
-      else { this.view.x += e.deltaY / this.view.k; this.render(); }
+      const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? r.height : 1, dx = e.deltaX * unit, dy = e.deltaY * unit, x = e.clientX - r.left, y = e.clientY - r.top;
+      // two fingers that pinch on a trackpad come as a wheel with Ctrl, in small steps
+      if (e.ctrlKey || e.metaKey) { this.zoom(Math.exp(-Math.max(-25, Math.min(25, dy)) * 0.01), x, y); return; }
+      if (!prefs.wheelPans && !e.shiftKey && Math.abs(dy) >= Math.abs(dx)) { this.zoom(Math.exp(-dy * 0.0015), x, y); return; }
+      this.view.x += (e.shiftKey && !dx ? dy : dx) / this.view.k;
+      if (prefs.wheelPans && !e.shiftKey) this.view.y += dy / this.view.k;
+      this.render();
     }, { passive: false });
     s.addEventListener('pointerdown', (e) => this.down(e));
     s.addEventListener('pointermove', (e) => { this.move(e); this.card(e); this.rulerCursor(e); });
-    s.addEventListener('pointerleave', () => { this.card(null); this.rulerCursor(null); });
-    s.addEventListener('pointercancel', (e) => this.up(e));
+    s.addEventListener('pointerleave', () => { this.card(null); this.rulerCursor(null); if (!this.drag) { this.pointer = null; if (this.mark) { this.mark = null; this.render(); } } });
+    s.addEventListener('pointercancel', (e) => { this.touches.delete(e.pointerId); this.tap = null; if (!this.cancelDrag()) this.drag = null; });
     s.addEventListener('pointerup', (e) => this.up(e));
     s.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow')) this.endNudge(); });
     s.addEventListener('blur', () => this.endNudge());
     s.addEventListener('dblclick', (e) => this.dbl(e));
-    s.addEventListener('contextmenu', (e) => e.preventDefault());
+    s.addEventListener('contextmenu', (e) => {
+      e.preventDefault(); // a mouse opens the menu when the button goes up (see up), as dragging with it moves the view
+      if (e.pointerType === 'touch') { this.tap = null; this.cancelDrag(); this.context(e); } // a long press
+      else if (e.button === 0 && !e.ctrlKey && !this.drag) { // the menu key
+        const b = this.selectionBox(), r = s.getBoundingClientRect(), v = this.view;
+        this.app.contextMenu(b ? { x: r.left + (b.x1 - v.x) * v.k, y: r.top + (b.y1 - v.y) * v.k } : { x: r.left + r.width / 2, y: r.top + r.height / 2 }, null);
+      }
+    });
     window.addEventListener('keydown', (e) => this.key(e));
     // another size: what fitted fits again, else the middle of the view stays the middle
     let was = null;
@@ -307,7 +407,7 @@ export class Canvas {
     if (el?.dataset.handle) return { handle: el.dataset.handle, wallId: el.dataset.wall };
     // symbols and walls are thin lines: what is near the cursor wins over what lies under it (a room), so you
     // do not have to hit the line exactly. Only what the mode works on can be picked.
-    const pick = MODES[this.mode].pick;
+    const pick = this.picks();
     const ids = [this.nearestPoint(e), this.mode === 'plan' ? this.nearestBuilt(e) : null, el?.dataset.id,
       ...document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest('#canvas [data-id]')?.dataset.id)]; // also what lies under a symbol
     for (const id of ids) {
@@ -321,6 +421,7 @@ export class Canvas {
   nearestBuilt(e) {
     const f = this.store.floor, p = this.toWorld(e), tol = 8 / this.view.k;
     let best = null;
+    if (this.locked.has('walls')) return null;
     for (const o of f.openings) {
       const w = f.walls.find((x) => x.id === o.wallId);
       if (!w) continue;
@@ -341,7 +442,7 @@ export class Canvas {
   /** Ids of the points and panels near the pointer, nearest first (boxes above each other share a spot). */
   pointsNear(e) {
     const f = this.store.floor;
-    if (!f || !this.layers.has('points') || !MODES[this.mode].pick.includes('points')) return [];
+    if (!f || !this.picks().includes('points')) return [];
     const p = this.toWorld(e);
     const r = Math.max((e.pointerType === 'touch' ? 26 : 14) / this.view.k, 0.2); // a finger is wider
     const hits = [];
@@ -366,10 +467,54 @@ export class Canvas {
     this.endNudge();
     if (this.cardEl) this.cardEl.hidden = true;
     this.svg.focus();
+    if (e.pointerType !== 'touch') { this.press(e); return; }
+    // fingers: two of them move and zoom the view, whatever the tool; so what a tap places waits until it is over
+    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.svg.setPointerCapture(e.pointerId);
+    if (this.touches.size > 2) return;
+    if (this.touches.size === 2) { this.tap = null; this.cancelDrag(); this.startPinch(); return; }
+    const places = !['select', 'pan'].includes(this.tool) || (this.mode === 'site' && this.tool === 'select' && this.targetOf(e)?.kind === 'points');
+    if (!places) { this.press(e); return; }
+    this.tap = e;
+    this.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: this.view.x, vy: this.view.y };
+  }
+
+  /** The distance between the first two fingers and the point between them (screen). */
+  spread() {
+    const [a, b] = [...this.touches.values()], r = this.svg.getBoundingClientRect();
+    return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+  }
+  startPinch() {
+    const s = this.spread(), v = this.view;
+    this.drag = { pinch: { d: s.d, k: v.k, x: s.x / v.k + v.x, y: s.y / v.k + v.y } };
+  }
+  pinch() {
+    const s = this.spread(), g = this.drag.pinch, v = this.view;
+    v.k = Math.max(8, Math.min(600, g.k * s.d / g.d));
+    v.x = g.x - s.x / v.k; v.y = g.y - s.y / v.k;
+    this.render();
+  }
+
+  /** Stop what is being dragged and put everything back. Returns false when nothing was. */
+  cancelDrag() {
+    const d = this.drag;
+    if (!d) return false;
+    this.drag = null; this.guides = null; this.typed = '';
+    this.svg.classList.remove('panning');
+    if (d.pan) { this.view.x = d.vx; this.view.y = d.vy; }
+    this.store.cancelGesture();
+    if (this.was && !d.pan && !d.pinch) this.store.select([...this.was].filter((id) => this.store.find(id))); // draws it again
+    else this.render();
+    return true;
+  }
+
+  /** A press on the drawing with the mouse, a pen or one finger. */
+  press(e) {
     const p = this.toWorld(e);
+    this.was = new Set(this.store.selected);
     // pan: middle/right button, or space held, or the pan tool
     if (e.button === 1 || e.button === 2 || this.space || this.tool === 'pan') {
-      this.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: this.view.x, vy: this.view.y };
+      this.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: this.view.x, vy: this.view.y, menu: e.button === 2 };
       this.svg.classList.add('panning');
       this.svg.setPointerCapture(e.pointerId);
       return;
@@ -407,10 +552,18 @@ export class Canvas {
         this.app.toast(`${t(POINT_TYPES[o.type]?.label ?? o.type)}: ${t(PROGRESS[next].label)}`, 1500);
         return;
       }
-      if (!tg || this.mode === 'routes' || this.mode === 'site') {
+      const outline = tg?.kind === 'rooms' && (e.ctrlKey || e.metaKey); // Ctrl/⌘ + drag: the outline of a room on its own
+      const empty = !tg || (tg.kind === 'rooms' && !outline), editing = this.mode === 'plan' || this.mode === 'points';
+      if (empty && editing && e.pointerType !== 'touch') {
+        // a box round what you want to select; a click in a room selects the room
+        this.drag = { box: { a: p, c: p }, start: p, room: tg?.id ?? null, base: new Set(e.shiftKey ? st.selected : []), add: e.shiftKey, moved: false };
+        this.svg.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (empty || !editing) {
         st.select([], false);
         // site: a tap (not a pan) in a room shows that room, with its wall elevations
-        const room = this.mode === 'site' ? f.rooms.find((r) => pointInPoly(p, r.poly)) : null;
+        const room = this.mode === 'site' ? f.rooms.find((r) => pointInPoly(p, r.poly)) : tg?.kind === 'rooms' ? tg.obj : null;
         this.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: this.view.x, vy: this.view.y, room: room?.id };
         this.svg.setPointerCapture(e.pointerId);
         return;
@@ -422,33 +575,30 @@ export class Canvas {
       const cycle = !e.shiftKey && st.selected.size === 1 && st.selected.has(tg.id) && here.length > 1 && here.includes(tg.id);
       if (!st.selected.has(tg.id)) st.select(tg.id, e.shiftKey);
       else if (e.shiftKey) { st.selected.delete(tg.id); st.emit('select'); return; }
-      if (tg.kind === 'walls' && this.mode === 'plan' && !e.altKey && !e.shiftKey) {
+      if (tg.kind === 'walls' && this.picks('drag').includes('walls') && !e.altKey && !e.shiftKey && st.selected.size === 1) {
         // drag a wall sideways: the walls against it, the rooms and the points on it follow
         st.beginGesture();
         this.drag = { wall: tg.obj, start: p, moved: false, snap: snapFloor(f) };
         this.svg.setPointerCapture(e.pointerId);
         return;
       }
-      const movable = (k) => MODES[this.mode].drag.includes(k) || (e.altKey && this.mode === 'plan' && k === 'rooms');
-      if (movable(tg.kind)) {
+      if (outline || this.picks('drag').includes(tg.kind)) {
         st.beginGesture();
-        this.drag = { move: true, last: p, start: p, primary: tg.id, moved: false, cycle: cycle ? here[(here.indexOf(tg.id) + 1) % here.length] : null };
+        this.drag = { move: true, start: p, primary: tg.id, moved: false, copy: e.altKey, snap: snapObjects(f), cycle: cycle ? here[(here.indexOf(tg.id) + 1) % here.length] : null };
         this.svg.setPointerCapture(e.pointerId);
       }
       return;
     }
     if (tool === 'wall') {
-      const q = snapDraw(f, p, this.draft?.pts?.at(-1));
-      if (!this.draft) this.draft = { pts: [q] };
-      else {
-        const a = this.draft.pts.at(-1);
-        if (dist(a, q) > 0.05) {
-          const o = this.app.toolOpts;
-          st.commit((pr) => addWall(this.store.floor, a, q, { thickness: o.wallThickness, exterior: o.exterior }));
-          this.draft.pts.push(q);
-          if (dist(q, this.draft.pts[0]) < 0.01) this.draft = null; // closed
-        }
-      }
+      const typed = this.typedEnd();
+      this.wallTo(typed ?? snapDraw(f, p, this.draft?.pts?.at(-1), { on: this.snaps(e) }));
+      return;
+    }
+    if (tool === 'measure') {
+      const q = this.measureAt(e);
+      if (!this.measure || this.measure.done) this.measure = { a: q, b: q, done: false, press: { x: e.clientX, y: e.clientY } };
+      else Object.assign(this.measure, { b: q, done: true });
+      this.showMeasure();
       this.render();
       return;
     }
@@ -458,7 +608,7 @@ export class Canvas {
       return;
     }
     if (tool === 'room') {
-      if (e.shiftKey) { this.draft = { rect: { a: snapDraw(f, p), c: snapDraw(f, p) } }; this.svg.setPointerCapture(e.pointerId); return; }
+      if (e.shiftKey) { const q = snapDraw(f, p, null, { on: prefs.snap }); this.draft = { rect: { a: q, c: q } }; this.svg.setPointerCapture(e.pointerId); return; }
       const poly = roomAt(f, p);
       if (!poly) { this.app.toast(t('No closed walls around this point: draw walls first, or hold Shift and drag a rectangle.')); return; }
       if (f.rooms.some((r) => dist(centroid(r.poly), centroid(poly)) < 0.1)) { this.app.toast(t('There is already a room here.')); return; }
@@ -497,6 +647,78 @@ export class Canvas {
       }
       this.render();
     }
+  }
+
+  /** The wall being drawn goes on to q. */
+  wallTo(q) {
+    this.typed = '';
+    if (!this.draft) this.draft = { pts: [q] };
+    else {
+      const a = this.draft.pts.at(-1);
+      if (dist(a, q) > 0.05) {
+        const o = this.app.toolOpts;
+        this.store.commit(() => addWall(this.store.floor, a, q, { thickness: o.wallThickness, exterior: o.exterior }));
+        this.draft.pts.push(q);
+        this.draft.cursor = null;
+        if (dist(q, this.draft.pts[0]) < 0.01) this.draft = null; // closed
+      }
+    }
+    this.render();
+  }
+
+  // --- a length from the keyboard --------------------------------------------------------------------------
+  /** What was typed, in metres; null when that is no length (yet). */
+  typedLength() { const v = parseFloat(this.typed.replace(',', '.')); return Number.isFinite(v) && v > 0 && v < 1000 ? v : null; }
+  /** The end of the wall that is drawn, at the typed length towards the pointer. */
+  typedEnd() {
+    const L = this.typedLength(), a = this.draft?.pts?.at(-1), c = this.draft?.aim;
+    if (L == null || !a) return null;
+    const D = c ? dist(a, c) : 0, u = D > 0.001 ? { x: (c.x - a.x) / D, y: (c.y - a.y) / D } : { x: 1, y: 0 };
+    return { x: Math.round((a.x + u.x * L) * 1000) / 1000, y: Math.round((a.y + u.y * L) * 1000) / 1000 };
+  }
+  /** Numbers typed while a wall is drawn or something is dragged. True: the key was for this. */
+  typeKey(e) {
+    const drawing = this.tool === 'wall' && !!this.draft?.pts?.length, dragging = !!this.drag && !!(this.drag.move || this.drag.wall) && this.drag.moved;
+    if ((!drawing && !dragging) || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (/^[0-9]$/.test(e.key)) { if (this.typed.length < 7) this.typed += e.key; }
+    else if (e.key === '.' || e.key === ',') { if (!/[.,]/.test(this.typed)) this.typed += this.typed ? '.' : '0.'; }
+    else if (e.key === 'Backspace') this.typed = this.typed.slice(0, -1);
+    else if (e.key === 'Escape' && this.typed) this.typed = '';
+    else if (e.key === 'Enter' && this.typedLength() != null) {
+      if (drawing) this.wallTo(this.typedEnd()); else this.up(this.lastMove);
+      return true;
+    } else return false;
+    if (this.lastMove) this.move(this.lastMove); else this.render();
+    return true;
+  }
+  /** How far a drag goes: with Shift along one axis, with a typed length exactly that far. */
+  dragBy(p, e) {
+    const s = this.drag.start, d = { x: p.x - s.x, y: p.y - s.y }, L = this.typedLength();
+    if (e.shiftKey || L != null) { if (Math.abs(d.x) >= Math.abs(d.y)) d.y = 0; else d.x = 0; }
+    return L == null ? d : { x: Math.sign(d.x) * L, y: Math.sign(d.y) * L };
+  }
+
+  // --- measuring -------------------------------------------------------------------------------------------
+  /** Where the measuring tool takes hold: a corner of a room, a point or a corner of furniture, else the nearest wall face. */
+  measureAt(e) {
+    const f = this.store.floor, p = this.toWorld(e), tol = 10 / this.view.k, a = this.measure && !this.measure.done ? this.measure.a : null;
+    const cm = (q) => ({ x: Math.round(q.x * 1000) / 1000, y: Math.round(q.y * 1000) / 1000 });
+    let best = null;
+    if (this.snaps(e)) {
+      const near = (q, kind) => { const d = dist(p, q); if (d < (best?.d ?? tol)) best = { ...cm(q), d, kind }; };
+      for (const r of f.rooms) for (const q of r.poly) near(q, 'end');
+      for (const o of [...f.points, ...f.panels]) near(o, 'end');
+      for (const o of f.fixtures) { const b = this.boxOf(f, 'fixtures', o); for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) near({ x, y }, 'end'); }
+      if (!best) for (const r of f.rooms) r.poly.forEach((q, i) => near(closestOnSegment(p, q, r.poly[(i + 1) % r.poly.length]).point, 'line'));
+      if (!best && !f.rooms.length) for (const w of f.walls) for (const q of [w.a, w.b]) near(q, 'end');
+    }
+    const q = best ?? { ...cm(p), kind: null };
+    if (a && e.shiftKey) { if (Math.abs(q.x - a.x) >= Math.abs(q.y - a.y)) q.y = a.y; else q.x = a.x; }
+    return { x: q.x, y: q.y, kind: q.kind };
+  }
+  showMeasure() {
+    const { a, b } = this.measure;
+    this.app.status(`${t('Distance')} ${dist(a, b).toFixed(2)} m (↔ ${Math.abs(b.x - a.x).toFixed(2)} · ↕ ${Math.abs(b.y - a.y).toFixed(2)})`);
   }
 
   /** The route line as drawn (floor coordinates): the user's corners, the in-wall path, or straight. */
@@ -568,7 +790,7 @@ export class Canvas {
   /** Start dragging a route line (a new corner point), one of its corner points, or its riser. */
   routeDown(e, p) {
     const el = e.target.closest?.('[data-seg]');
-    if (!el) return false;
+    if (!el || this.locked.has('runs')) return false;
     const key = el.dataset.seg;
     // a line in the drawing of a group that is not focused yet: focus it first, then its lines are editable
     const circuit = el.closest('[data-circuit]')?.dataset.circuit;
@@ -602,7 +824,7 @@ export class Canvas {
     const d = this.drag.route;
     if (!d.moved && dist(p, d.start) * this.view.k < 4) return;
     const q = { x: Math.round(p.x * 20) / 20, y: Math.round(p.y * 20) / 20 };
-    const tol = 8 / this.view.k;
+    const tol = prefs.snap ? 8 / this.view.k : 0;
     if (d.riser) {
       // the riser: where the run goes through the floor
       d.moved = true;
@@ -650,8 +872,20 @@ export class Canvas {
   move(e) {
     const p = this.toWorld(e);
     const st = this.store;
+    if (e.pointerType === 'touch' && this.touches.has(e.pointerId)) this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.drag?.pinch) { if (this.touches.size >= 2) this.pinch(); return; }
+    this.lastMove = e; this.pointer = p;
     if (this.drag?.route) { this.routeMove(p); return; }
-    this.app.status(`${p.x.toFixed(2)}, ${p.y.toFixed(2)} m`);
+    if (this.tap && Math.hypot(e.clientX - this.tap.clientX, e.clientY - this.tap.clientY) < 8) return; // still a tap
+    this.tap = null;
+    if (!this.measure) this.app.status(`${p.x.toFixed(2)}, ${p.y.toFixed(2)} m`);
+    if (this.drag?.box) {
+      const d = this.drag;
+      if (!d.moved && dist(p, d.start) * this.view.k < 4) return;
+      d.moved = true; d.box.c = p;
+      this.render();
+      return;
+    }
     if (this.drag?.pan) {
       this.view.x = this.drag.vx - (e.clientX - this.drag.sx) / this.view.k;
       this.view.y = this.drag.vy - (e.clientY - this.drag.sy) / this.view.k;
@@ -667,7 +901,7 @@ export class Canvas {
     if (this.drag?.joint) {
       const f = st.floor, d = this.drag, mine = new Set(d.joint.map((j) => j.wall));
       restoreFloor(f, d.snap);
-      const q = snapDraw({ walls: f.walls.filter((x) => !mine.has(x)) }, p, d.other);
+      const q = snapDraw({ walls: f.walls.filter((x) => !mine.has(x)) }, p, d.other, { on: this.snaps(e) });
       moveJoint(f, d.joint, d.from, q);
       followWalls(f, d.snap);
       this.app.status(`${t('Corner')} ${q.x.toFixed(2)}, ${q.y.toFixed(2)} m`);
@@ -681,7 +915,8 @@ export class Canvas {
       restoreFloor(f, d.snap);
       // the offset across the wall, to the centimetre
       const L = dist(w.a, w.b) || 1, n = { x: -(w.b.y - w.a.y) / L, y: (w.b.x - w.a.x) / L };
-      const k = Math.round(dot(sub(p, d.start), n) * 100) / 100;
+      let k = Math.round(dot(sub(p, d.start), n) * 100) / 100;
+      if (this.typedLength() != null) k = (k < 0 ? -1 : 1) * this.typedLength();
       moveWall(f, w, { x: n.x * k, y: n.y * k });
       followWalls(f, d.snap);
       this.app.status(`${t('Wall moved')} ${Math.abs(k).toFixed(2)} m`);
@@ -690,22 +925,68 @@ export class Canvas {
     }
     if (this.drag?.move) {
       if (!this.drag.moved && dist(p, this.drag.start) * this.view.k < 3) return;
+      if (!this.drag.moved && this.drag.copy) this.dragCopy();
       this.drag.moved = true;
-      const delta = { x: p.x - this.drag.last.x, y: p.y - this.drag.last.y };
-      this.drag.last = p;
-      for (const id of st.selected) {
-        const fd = st.find(id);
-        if (!fd || fd.floor !== st.floor) continue;
-        const pos = id === this.drag.primary ? p : { x: fd.obj.x + delta.x, y: fd.obj.y + delta.y };
-        moveObject(fd.floor, fd.kind, fd.obj, pos, delta);
-        if (st.selected.size === 1) { roundPosition(fd.floor, fd.kind, fd.obj); if (!e.altKey) this.lineUp(fd.floor, fd.kind, fd.obj); else this.guides = null; }
-      }
+      this.moveSelection(p, e);
       this.redrawObject();
       return;
     }
-    if (this.draft?.rect) { this.draft.rect.c = snapDraw(st.floor, p); this.render(); return; }
-    if (this.tool === 'wall' && this.draft) { this.draft.cursor = snapDraw(st.floor, p, this.draft.pts.at(-1)); this.render(); return; }
+    if (this.draft?.rect) { this.draft.rect.c = snapDraw(st.floor, p, null, { on: prefs.snap }); this.render(); return; }
+    if (this.tool === 'measure') {
+      const q = this.measureAt(e);
+      this.mark = this.measure?.done ? null : q;
+      if (this.measure && !this.measure.done) { this.measure.b = q; this.showMeasure(); }
+      this.render();
+      return;
+    }
+    if (this.tool === 'wall' && e.pointerType !== 'touch') {
+      const q = snapAt(st.floor, p, this.draft?.pts.at(-1), { on: this.snaps(e) });
+      this.mark = q;
+      if (this.draft) { this.draft.aim = q; this.draft.cursor = this.typedEnd() ?? q; }
+      this.render();
+      return;
+    }
     if (/^(point|fixture):|^(door|window)$/.test(this.tool) && e.pointerType !== 'touch') { this.hover = p; this.render(); }
+  }
+
+  /** Alt + drag: copies of what is selected come along, the originals stay. */
+  dragCopy() {
+    const st = this.store, d = this.drag, clip = copyObjects(st.floor, [...st.selected]);
+    d.copy = false;
+    const made = clip && pasteObjects(st.floor, clip);
+    if (!made?.ids.length) return; // nothing that can be copied: it moves
+    d.loose = true;
+    d.primary = made.of.get(d.primary) ?? made.ids[0];
+    d.snap = snapObjects(st.floor);
+    st.select(made.ids);
+  }
+
+  /** Put what is dragged where the pointer is, counted from where it stood when the drag began. */
+  moveSelection(p, e) {
+    const st = this.store, f = st.floor, d = this.drag, by = this.dragBy(p, e), typed = this.typedLength() != null;
+    restoreFloor(f, d.snap);
+    const can = this.picks('drag'), ids = [...st.selected].filter((id) => { const x = st.find(id); return x?.floor === f && (can.includes(x.kind) || id === d.primary); });
+    const one = ids.length === 1 ? st.find(ids[0]) : null;
+    if (!one || one.kind === 'rooms' || one.kind === 'walls') {
+      moveGroup(f, ids, typed ? by : { x: Math.round(by.x * 100) / 100, y: Math.round(by.y * 100) / 100 }, { loose: d.loose });
+      this.app.status(`↔ ${by.x.toFixed(2)} · ↕ ${by.y.toFixed(2)} m`);
+      return;
+    }
+    const { kind, obj: o } = one, wall = kind === 'panels' || (kind === 'points' && !o.outdoor && POINT_TYPES[o.type]?.mount === 'wall');
+    if (wall && typed) moveGroup(f, ids, by);
+    // on a wall the pointer says which one; the rest goes as far as the pointer went
+    else { const c = kind === 'openings' ? openingCentre(f, o) : o; moveObject(f, kind, o, wall ? { x: d.start.x + by.x, y: d.start.y + by.y } : { x: c.x + by.x, y: c.y + by.y }, by); }
+    this.guides = null;
+    if (typed) return;
+    roundPosition(f, kind, o);
+    if (this.snaps(e) && !e.altKey) this.lineUp(f, kind, o);
+  }
+
+  /** The menu of the right mouse button or a long press, for what lies there. */
+  context(e) {
+    const st = this.store, tg = this.tool === 'select' ? this.targetOf(e) : null;
+    if (this.mode === 'plan' || this.mode === 'points') { if (tg && !st.selected.has(tg.id)) st.select(tg.id); else if (!tg) st.select([]); }
+    this.app.contextMenu({ x: e.clientX, y: e.clientY }, this.toWorld(e), tg);
   }
 
   /** Hover card: what the point under the cursor is, its group and why it is there. */
@@ -718,6 +999,7 @@ export class Canvas {
     this.svg.classList.toggle('over-wall', !near.length && !!e && this.mode === 'plan' && this.tool === 'select' && !this.drag && !!this.nearestBuilt(e));
     const id = near[0] ?? null;
     this.svg.classList.toggle('over-point', !!id);
+    if (this.mode === 'routes') this.hint(this.drag || !e || e.pointerType === 'touch' ? null : (id && this.app.analysis?.plan.byPoint.get(id)?.key) ?? e.target.closest?.('[data-circuit]')?.dataset.circuit ?? null);
     if (!id || (this.store.selected.size === 1 && this.store.selected.has(id))) { el.hidden = true; return; }
     const fd = this.store.find(id), o = fd.obj, f = fd.floor;
     const room = f.rooms.find((r) => r.id === o.roomId);
@@ -785,8 +1067,22 @@ export class Canvas {
   }
 
   up(e) {
+    this.touches.delete(e.pointerId);
+    if (this.drag?.pinch) { this.drag = null; this.render(); return; } // the finger that is left does nothing until it is lifted
+    if (this.tap) { const tap = this.tap; this.tap = null; this.drag = null; this.press(tap); if (this.drag?.pan) this.drag = null; return; }
     const st = this.store, had = this.drag;
     this.guides = null;
+    if (had?.box) {
+      this.drag = null;
+      const { a, c } = had.box;
+      if (had.moved) st.select([...had.base, ...objectsIn(st.floor, { x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), y0: Math.min(a.y, c.y), y1: Math.max(a.y, c.y) }, this.picks(), (f, kind, o) => this.boxOf(f, kind, o))]);
+      else if (had.room && had.add && st.selected.has(had.room)) { st.selected.delete(had.room); st.emit('select'); }
+      else if (had.room) st.select(had.room, had.add);
+      else if (!had.add) st.select([]);
+      return;
+    }
+    if (this.measure && !this.measure.done && this.measure.press && Math.hypot(e.clientX - this.measure.press.x, e.clientY - this.measure.press.y) > 12) { this.measure.done = true; this.mark = null; } // drawn in one go
+    else if (this.measure) this.measure.press = null;
     if (this.drag?.pan) this.svg.classList.remove('panning');
     if (this.drag?.pan && this.drag.room && Math.hypot(e.clientX - this.drag.sx, e.clientY - this.drag.sy) < 6) st.select(this.drag.room);
     if (this.drag?.route) { const d = this.drag; this.drag = null; this.routeUp(d); this.render(); return; }
@@ -802,8 +1098,9 @@ export class Canvas {
       }
       this.render();
     }
-    this.drag = null;
+    this.drag = null; this.typed = '';
     if (had) this.render();
+    if (had?.menu && Math.hypot(e.clientX - had.sx, e.clientY - had.sy) < 4) this.context(e);
   }
 
   /** While an object moves: the drawing and the numbers in the side panel. */
@@ -814,9 +1111,9 @@ export class Canvas {
 
   /** The objects that can be picked in this mode, in the order of the list in the side panel. */
   objects() {
-    const f = this.store.floor, kinds = MODES[this.mode].pick.filter((k) => k !== 'rooms' && k !== 'walls');
+    const f = this.store.floor, can = this.picks(), kinds = can.filter((k) => k !== 'rooms' && k !== 'walls');
     const list = objectsByRoom(f, kinds).flatMap((g) => g.items.map((i) => i.obj.id));
-    return this.mode === 'plan' ? [...list, ...f.walls.map((w) => w.id), ...f.rooms.map((r) => r.id)] : list;
+    return [...list, ...(can.includes('walls') ? f.walls.map((w) => w.id) : []), ...(can.includes('rooms') ? f.rooms.map((r) => r.id) : [])];
   }
 
   /** Bring an object into view when it is outside the drawing area. */
@@ -864,9 +1161,10 @@ export class Canvas {
     }
     if (!this.nudging) { this.nudging = true; st.beginGesture(); }
     const m = e.shiftKey ? 0.1 : 0.01;
-    for (const id of st.selected) {
-      const fd = st.find(id);
-      if (fd?.floor === st.floor && MODES[this.mode].drag.includes(fd.kind)) nudge(fd.floor, fd.kind, fd.obj, { x: step[0] * m, y: step[1] * m });
+    const can = this.picks('drag'), mine = [...st.selected].map((id) => st.find(id)).filter((x) => x?.floor === st.floor && can.includes(x.kind));
+    if (mine.length > 1 && mine.some((x) => x.kind === 'walls')) moveGroup(st.floor, mine.map((x) => x.obj.id), { x: step[0] * m, y: step[1] * m });
+    else for (const fd of mine) {
+      nudge(fd.floor, fd.kind, fd.obj, { x: step[0] * m, y: step[1] * m });
     }
     this.redrawObject();
     return true;
@@ -885,35 +1183,37 @@ export class Canvas {
   }
 
   key(e) {
-    if (e.target.closest('input, textarea, select, dialog')) return;
-    const st = this.store;
+    if (e.target.closest?.('input, textarea, select, dialog, [popover]')) return;
+    const st = this.store, app = this.app, k = e.key.toLowerCase();
+    if (this.typeKey(e)) { e.preventDefault(); return; }
     if (e.target === this.svg && this.drawingKey(e)) { e.preventDefault(); return; }
     this.endNudge();
-    if (e.key === ' ') { this.space = e.type === 'keydown'; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); st.redo(); return; }
-    if (e.key === 'Escape') { if (this.draft) { this.draft = null; this.render(); } else this.setTool('select'); return; }
+    if (e.ctrlKey || e.metaKey) {
+      // only what the app knows itself; everything else (Ctrl+R, Ctrl+F, Ctrl and +) belongs to the browser
+      const read = !!e.target.closest?.('.side') || !!String(getSelection()); // text in the panel is copied as text
+      const run = { z: () => (e.shiftKey ? st.redo() : st.undo()), y: () => st.redo() }[k]
+        ?? (e.shiftKey || e.altKey ? null : { d: st.selected.size && (() => app.duplicateSelected()), a: !e.target.closest?.('.side') && (() => app.selection.all()), c: !read && st.selected.size && (() => app.selection.copy()), x: !read && st.selected.size && (() => app.selection.cut()), v: () => app.selection.paste() }[k]);
+      if (run) { e.preventDefault(); if (!this.drag) run(); }
+      return;
+    }
+    if (e.altKey) return;
+    if (e.key === ' ') { this.space = true; return; }
+    if (e.key === 'Escape') {
+      if (this.cancelDrag()) return;
+      if (this.draft || this.measure) { this.draft = null; this.measure = null; this.typed = ''; this.render(); } else if (this.tool !== 'select') this.setTool('select');
+      else if (st.selected.size) st.select([]);
+      return;
+    }
+    if (this.drag) return; // first let go
     if (e.key === 'Enter' && this.tool === 'wall') { this.draft = null; this.render(); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && st.selected.size) { e.preventDefault(); this.app.duplicateSelected(); return; }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && st.selected.size) {
-      e.preventDefault();
-      st.commit((p) => deleteIds(p, [...st.selected]));
-      st.select([]);
-      return;
-    }
-    if (e.key.toLowerCase() === 'r' && st.selected.size) {
-      st.commit(() => { for (const id of st.selected) { const fd = st.find(id); if (fd?.kind === 'fixtures') rotateFixture(fd.obj); } });
-      return;
-    }
-    if (e.key.toLowerCase() === 'f') this.fit();
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && ['1', '2', '3', '4'].includes(e.key)) this.app.setMode?.(['plan', 'points', 'routes', 'site'][+e.key - 1]);
-    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-      const k = e.key.toLowerCase(), plan = this.mode === 'plan';
-      if (k === 'v') this.setTool('select');
-      if (plan && k === 'w') this.setTool('wall');
-      if (plan && k === 'd') this.setTool('door');
-      if (plan && k === 'n') this.setTool('window');
-    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && st.selected.size) { e.preventDefault(); app.deleteSelected(); return; }
+    if (k === 'r' && st.selected.size) { app.rotateSelected(); return; }
+    if (k === 'f') { if (e.shiftKey) this.fitSelection(); else this.fit(); }
+    if (['1', '2', '3', '4'].includes(e.key)) app.setMode?.(['plan', 'points', 'routes', 'site'][+e.key - 1]);
+    if (k === 'v') this.setTool('select');
+    if (k === 'm') this.setTool('measure');
+    if (k === 's') app.toggleSnap();
+    if (this.mode === 'plan') { const tool = { w: 'wall', d: 'door', n: 'window' }[k]; if (tool) this.setTool(tool); }
     if (e.key === '+' || e.key === '=') this.zoom(1.25);
     if (e.key === '-') this.zoom(0.8);
   }
