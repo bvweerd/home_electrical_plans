@@ -48,6 +48,10 @@ export const POINT_TYPES = {
   switch: { label: 'Switch', mount: 'wall', h: 1.0, load: 0, sym: 'switch' },
   switch2: { label: 'Two-way switch', mount: 'wall', h: 1.0, load: 0, sym: 'switch2' },
   dimmer: { label: 'Dimmer', mount: 'wall', h: 1.0, load: 0, sym: 'dimmer' },
+  motion: { label: 'Motion sensor (switches the light)', mount: 'wall', h: 1.0, load: 0, sym: 'motion' },
+  thermostat: { label: 'Thermostat for floor heating', mount: 'wall', h: 1.0, load: 0, sym: 'thermostat' },
+  blind: { label: 'Motor of a blind, awning or screen', mount: 'wall', h: 2.2, load: 150, sym: 'blind' },
+  blind_switch: { label: 'Switch up/down for a blind', mount: 'wall', h: 1.0, load: 0, sym: 'blind_switch' },
   data: { label: 'Data outlet (RJ45)', mount: 'wall', h: 0.25, load: 0, sym: 'data', ports: 2, lowVoltage: true },
   ap: { label: 'Wi-Fi access point (PoE)', mount: 'ceiling', load: 0, sym: 'ap', ports: 1, lowVoltage: true },
   tv: { label: 'TV / antenna outlet', mount: 'wall', h: 0.25, load: 0, sym: 'tv', lowVoltage: true },
@@ -58,7 +62,11 @@ export const POINT_TYPES = {
   meter: { label: 'Meter cabinet', mount: 'wall', h: 1.5, load: 0, sym: 'meter', outdoor: true },
 };
 
-export const isSwitch = (t) => t === 'switch' || t === 'switch2' || t === 'dimmer';
+export const SWITCHES = ['switch', 'switch2', 'dimmer', 'motion', 'blind_switch'];
+export const isSwitch = (t) => SWITCHES.includes(t);
+/** A switch of type sw can work a point of type t: an up/down switch works motors, the others light and window outlets. */
+export const canSwitch = (sw, t) => (sw === 'blind_switch' ? t === 'blind' : isLight(t) || t === 'window_outlet');
+export const isSwitched = (t) => isLight(t) || t === 'window_outlet' || t === 'blind';
 export const isLight = (t) => ['ceiling', 'wall_light', 'outdoor_light', 'under_cabinet'].includes(t);
 export const isLowVoltage = (t) => !!POINT_TYPES[t]?.lowVoltage;
 

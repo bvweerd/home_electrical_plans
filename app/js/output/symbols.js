@@ -31,6 +31,9 @@ const telecom = (s) => line(0, 0, 0, 0.06) + '<path d="M -0.14 0.2 L -0.14 0.06 
 /** What stands at a data outlet. */
 export const dataText = (p) => (p.ports ? `${p.ports}×RJ` : 'RJ');
 
+/** A switch with a relay or dimmer that listens to an app: two arcs, as on a radio. */
+const waves = (p, y) => (p.smart ? `<path d="M -0.1 ${y - 0.05} A 0.07 0.07 0 0 0 -0.1 ${y + 0.05}"/><path d="M -0.14 ${y - 0.09} A 0.13 0.13 0 0 0 -0.14 ${y + 0.09}"/>` : '');
+
 export const SYMBOLS = {
   outlet: (p) => outlet({ sockets: p.sockets ?? 2 }),
   outlet_switched: (p) => outlet({ sockets: p.sockets ?? 2, side: -1, extra: line(0, 0.13, 0.13, 0.03) + line(0.13, 0.03, 0.18, 0.08) }),
@@ -45,10 +48,16 @@ export const SYMBOLS = {
   // lighting outlets: a cross; the lamp itself (a cross in a circle) is not part of the installation
   ceiling: () => line(-S * 0.7, -S * 0.7, S * 0.7, S * 0.7) + line(-S * 0.7, S * 0.7, S * 0.7, -S * 0.7),
   wall_light: () => line(-0.13, 0.01, 0.13, 0.01) + line(-0.11, 0.01, 0.11, 0.23) + line(-0.11, 0.23, 0.11, 0.01),
-  switch: () => circle(0, 0.12, 0.06) + arm(0.12),
+  switch: (p) => circle(0, 0.12, 0.06) + arm(0.12) + waves(p, 0.12),
   // two-way: two arms in opposite directions (two arms on the same side would be a two-circuit switch)
-  switch2: () => circle(0, 0.2, 0.06) + arm(0.2) + arm(0.2, -1),
+  switch_smart: () => SYMBOLS.switch({ smart: true }),
+  switch2: (p) => circle(0, 0.2, 0.06) + arm(0.2) + arm(0.2, -1) + waves(p, 0.2),
   dimmer: () => circle(0, 0.12, 0.06) + line(0.038, 0.166, 0.15, 0.3) + '<path d="M 0 0.32 L 0.17 0.34 L 0.17 0.24 Z"/>',
+  // the app's own: a sensor with its field of view, a thermostat, a motor, a switch with up and down
+  motion: () => '<path d="M -0.1 0 A 0.1 0.1 0 0 0 0.1 0 Z" fill="currentColor"/>' + line(-0.06, 0.13, -0.16, 0.3) + line(0, 0.14, 0, 0.33) + line(0.06, 0.13, 0.16, 0.3),
+  thermostat: () => `<rect x="-0.12" y="0.03" width="0.24" height="0.24"/>` + text(0, 0.15, '°C', 0.13),
+  blind: () => line(0, 0, 0, 0.03) + circle(0, 0.16, 0.13) + text(0, 0.16, 'M', 0.14),
+  blind_switch: () => circle(0, 0.12, 0.06) + line(-0.12, 0.05, -0.12, 0.27) + '<path d="M -0.16 0.2 L -0.12 0.27 L -0.08 0.2"/>' + line(0.12, 0.05, 0.12, 0.27) + '<path d="M 0.08 0.12 L 0.12 0.05 L 0.16 0.12"/>',
   data: (p) => telecom(p.bare ? '' : dataText(p)),
   tv: () => telecom('TV'),
   ap: () => circle(0, 0, S) + text(0, 0, 'AP', 0.12),
@@ -95,6 +104,11 @@ export const LEGEND = [
   ['switch', 'Switch', {}],
   ['switch2', 'Two-way switch', {}],
   ['dimmer', 'Dimmer', {}],
+  ['switch_smart', 'Switch with a smart relay', { smart: true }],
+  ['motion', 'Motion sensor', {}],
+  ['thermostat', 'Thermostat', {}],
+  ['blind', 'Motor of a blind or awning', {}],
+  ['blind_switch', 'Switch up/down', {}],
   ['data', 'Data outlet RJ45', { ports: 2 }],
   ['tv', 'TV / antenna outlet', {}],
   ['ap', 'Wi-Fi access point', {}],

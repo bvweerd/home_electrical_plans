@@ -1,5 +1,5 @@
 // The side panel: properties of the selection, checks, groups, consumer unit and shopping list.
-import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isLight, isLowVoltage } from '../core/types.js';
+import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, APPLIANCES, isSwitch, isSwitched, canSwitch, isLowVoltage } from '../core/types.js';
 import { area, dist } from '../core/geom.js';
 import { scheduleRows, scheduleHTML, scheduleCSV, doorLabelHTML, cableRows, cableHTML, pullRows, pullHTML, pullCSV } from '../output/schedule.js';
 import { panelLayoutSVG, singleLineSVG, deviceRows, deviceCSV } from '../output/panel.js';
@@ -173,20 +173,22 @@ export class SidePanel {
       if (OUTLETS.includes(o.type)) h += field('Sockets', select('sockets', [1, 2, 3, 4, 6].map((n) => `<option${(o.sockets ?? 2) === n ? ' selected' : ''}>${n}</option>`).join('')));
       if (o.type === 'data') h += field('Ports', input('ports', o.ports ?? 2, 'number', 'min="1" max="8"'));
       if (o.type === 'smoke') h += field('Wired (230 V)', check('wired', o.wired));
+      if (['switch', 'switch2'].includes(o.type)) h += field('Smart relay behind it (app)', check('smart', o.smart));
+      if (o.type === 'blind') h += field('Outside on the façade', check('outdoor', o.outdoor));
       h += this.position(floor, kind, o);
       if (isSwitch(o.type)) {
         // all lights of the floor, the linked ones first, then by distance
         const on = new Set(o.controls ?? []);
-        const lights = floor.points.filter((p) => isLight(p.type) || p.type === 'window_outlet')
+        const lights = floor.points.filter((p) => canSwitch(o.type, p.type))
           .sort((a, b) => (on.has(b.id) - on.has(a.id)) || dist(a, o) - dist(b, o));
         const row = (l) => `<label class="field"><span>${esc(t(POINT_TYPES[l.type].label))} · ${esc(this.roomName(floor, l.roomId))} · ${dist(l, o).toFixed(1)} m</span><input type="checkbox" data-control="${l.id}"${on.has(l.id) ? ' checked' : ''}></label>`;
-        h += `<h3>${esc(t('Controls'))}</h3><p class="muted">${esc(t('Tick the lights, or Ctrl/⌘ + click a light on the drawing.'))}</p>`;
+        h += `<h3>${esc(t('Controls'))}</h3><p class="muted">${esc(o.type === 'blind_switch' ? t('Tick the blinds, or Ctrl/⌘ + click one on the drawing.') : t('Tick the lights, or Ctrl/⌘ + click a light on the drawing.'))}</p>`;
         // the linked ones and the nearest; the rest of the floor folded away
         const first = Math.max(on.size, 5);
-        h += lights.slice(0, first).map(row).join('') || `<p class="muted">${esc(t('No lights on this floor.'))}</p>`;
-        if (lights.length > first) h += this.fold('lights', `${t('Other lights on this floor')} (${lights.length - first})`, lights.slice(first).map(row).join(''));
+        h += lights.slice(0, first).map(row).join('') || `<p class="muted">${esc(o.type === 'blind_switch' ? t('No blinds on this floor.') : t('No lights on this floor.'))}</p>`;
+        if (lights.length > first) h += this.fold('lights', `${o.type === 'blind_switch' ? t('Others on this floor') : t('Other lights on this floor')} (${lights.length - first})`, lights.slice(first).map(row).join(''));
       }
-      if (isLight(o.type) || o.type === 'window_outlet') {
+      if (isSwitched(o.type)) {
         const by = floor.points.filter((p) => isSwitch(p.type) && (p.controls ?? []).includes(o.id));
         h += `<h3>${esc(t('Switched by'))}</h3>` + (by.map((p) => this.row('points', p, floor)).join('') || `<p class="muted">${esc(t('No switch yet.'))}</p>`) + `<p class="muted">${esc(t('Ctrl/⌘ + click a switch on the drawing to link or unlink it.'))}</p>`;
       }

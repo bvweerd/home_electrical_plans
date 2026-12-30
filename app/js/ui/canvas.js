@@ -1,6 +1,6 @@
 // The drawing canvas: pan/zoom, rendering of the current floor (output/drawing.js markup) and the tools.
 import { renderFloor, textsOf, floorBounds, DRAWING_CSS, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
-import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, isLight } from '../core/types.js';
+import { POINT_TYPES, FIXTURE_TYPES, ROOM_TYPES, isSwitch, canSwitch } from '../core/types.js';
 import { dist, centroid, closestOnSegment, sub, dot, pointInPoly } from '../core/geom.js';
 import { openingCentre } from '../suggest/roomgeo.js';
 import { roomAt } from '../import/rooms.js';
@@ -1052,10 +1052,9 @@ export class Canvas {
   toggleLink(a, b) {
     const st = this.store, A = st.find(a), B = st.find(b);
     if (!A || !B || A.kind !== 'points' || B.kind !== 'points' || a === b) return false;
-    const controllable = (p) => isLight(p.type) || p.type === 'window_outlet';
     let sw, li;
-    if (isSwitch(A.obj.type) && controllable(B.obj)) [sw, li] = [A.obj, B.obj];
-    else if (isSwitch(B.obj.type) && controllable(A.obj)) [sw, li] = [B.obj, A.obj];
+    if (isSwitch(A.obj.type) && canSwitch(A.obj.type, B.obj.type)) [sw, li] = [A.obj, B.obj];
+    else if (isSwitch(B.obj.type) && canSwitch(B.obj.type, A.obj.type)) [sw, li] = [B.obj, A.obj];
     else return false; // not a switch and a light: an ordinary click
     const linked = (sw.controls ?? []).includes(li.id);
     st.commit(() => {

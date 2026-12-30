@@ -46,6 +46,10 @@ export function countMaterials(project, plan, runs) {
         case 'outdoor_light': add('box_surface', 1, 'outdoor lights'); break;
         case 'switch': add(wallBox, 1, 'switches'); add('switch_1way', 1); break;
         case 'switch2': add(wallBox, 1, 'switches'); add('switch_2way', 1); break;
+        case 'motion': add(wallBox, 1, 'switches'); add('motion_sensor', 1); break;
+        case 'blind_switch': add(wallBox, 1, 'switches'); add('blind_switch', 1); break;
+        case 'thermostat': add(wallBox, 1, 'thermostats'); add('thermostat_floor', 1); break;
+        case 'blind': add(p.outdoor ? 'box_surface' : wallBox, 1, 'motors of blinds'); if (!p.outdoor) add('connection_box', 1); break;
         case 'dimmer': add(wallBox, 1, 'switches'); add('dimmer', 1); break;
         case 'data': add(wallBox, 1, 'data'); add('data_outlet_2rj45', 1); break;
         case 'tv': add(wallBox, 1, 'data'); add('tv_outlet', 1); break;
@@ -55,6 +59,7 @@ export function countMaterials(project, plan, runs) {
         case 'smoke': add((p.wired ?? s.smokeWired) ? 'smoke_alarm_230' : 'smoke_alarm', 1); if (p.wired ?? s.smokeWired) add('box_ceiling', 1); break;
         default:
       }
+      if (p.smart && ['switch', 'switch2'].includes(p.type)) add('smart_relay', 1, 'smart relay behind the switch');
     }
   }
   if (doorbells) add('doorbell_chime', 1, 'one chime for all push buttons; bell transformer or battery per chime');

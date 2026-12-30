@@ -272,6 +272,42 @@ items:
     group: devices
     unit: pcs
     offers: [{store: bauhaus, product: "Exxact Primo 2-väg jordad med lock utanpåliggande", price: 279, seen: 2026-12-24, url: https://www.bauhaus.se/vagguttag-schneider-electric-exxact-primo-2-vag-jordad-med-lock-utanpaliggande}]
+  motion_sensor:
+    name: Motion sensor for a wall box, 160°, max 500 W
+    name_sv: Rörelsevakt infälld i vägg, 160°, max 500 W
+    name_nl: Bewegingsmelder voor inbouwdoos, 160°, max. 500 W
+    group: devices
+    unit: pcs
+    offers:
+      - {store: hornbach, product: "Rörelsedetektor infälld vägg 160° max 500W vit", price: 189, seen: 2026-12-30, url: https://www.hornbach.se/p/rorelsedetektor-infalld-vagg-160-max-500w-vit/4676339/}
+      - {store: jula, product: "Rörelsevakt infälld, ersätter strömbrytare, max 500 W", price: 149, seen: 2026-12-30, url: https://www.jula.se/catalog/el-och-belysning/elinstallation/belysningstillbehor/rorelsevakter-och-skymningsrela/rorelsevakt-400235/, verify: true}
+  thermostat_floor:
+    name: Thermostat for electric floor heating, 16 A, with floor sensor
+    name_sv: Golvvärmetermostat 16 A med golvgivare
+    name_nl: Thermostaat voor elektrische vloerverwarming, 16 A, met vloersensor
+    group: devices
+    unit: pcs
+    offers:
+      - {store: hornbach, product: "Golvvärmetermostat Schneider Electric Renova 2-polig 16 A, 4 m givarkabel", price: 1145, seen: 2026-12-30, url: https://www.hornbach.se/p/golvvarmetermostat-schneider-electric-renova-elektronisk-2-polig-16a-inklusive-4m-givarkabel-vit-8580079/6261237/}
+  blind_switch:
+    name: Switch up/down for blinds
+    name_sv: Jalusibrytare
+    name_nl: Jaloezieschakelaar (op/neer)
+    group: devices
+    unit: pcs
+    offers:
+      - {store: hornbach, product: "Malmbergs jalusibrytare Optima signalvit", price: 79, seen: 2026-12-30, url: https://www.hornbach.se/p/malmbergs-jalusibrytare-optima-signalvit/5686456/}
+  smart_relay:
+    name: Smart relay for a wall box (app, Bluetooth mesh)
+    name_sv: Smart relä för apparatdosa (app, Bluetooth mesh)
+    name_nl: Slim relais voor inbouwdoos (app, Bluetooth-mesh)
+    group: devices
+    unit: pcs
+    wholesale: {enr: "1377709", product: "Plejd REL-01-2P", seen: 2026-12-30, url: https://www.ahlsell.se/products/el/installationsmateriel-11-18/13-rorelse-tid-ljusstyrning/ljusreglering/dosrela/1377709}
+    offers:
+      - {store: hornbach, product: "Relä Plejd REL-01-2P 2-pol 13 A mesh Bluetooth", price: 513, seen: 2026-12-30, url: https://www.hornbach.se/p/rela-plejd-rel-01-2p-2-pol-13a-mesh-bluetooth-1377709/10520227}
+      - {store: bauhaus, product: "Relä Plejd REL-01-2P mesh BT 2-pol 16A 13A", price: 513, seen: 2026-12-30, url: https://www.bauhaus.se/rela-plejd-rel-01-2p-mesh-bt-2-pol-16a-13a}
+      - {store: kjell, product: "Plejd REL-01-2P", price: 579, seen: 2026-12-30, url: https://www.kjell.com/se/produkter/el-verktyg/svagstrom/relaer/plejd-rel-01-2p-rela-med-1-och-2-polig-brytning-p52324}
   switch_1way:
     name: Switch (Exxact)
     name_sv: Strömbrytare trapp 1-pol (Exxact)

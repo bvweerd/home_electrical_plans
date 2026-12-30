@@ -486,6 +486,7 @@ export function usedSymbols(floors) {
     for (const p of f.points) {
       const k = POINT_TYPES[p.type]?.sym;
       if (k) s.add(k);
+      if (p.smart && (k === 'switch' || k === 'switch2')) s.add('switch_smart');
     }
     for (const p of f.panels) s.add(p.kind === 'media' ? 'panel_media' : p.kind === 'sub' ? 'panel_sub' : 'panel_main');
     for (const p of [...f.points, ...f.panels]) if (p.status === 'existing' || p.status === 'remove') s.add(`status_${p.status}`);

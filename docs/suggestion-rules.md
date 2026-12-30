@@ -70,6 +70,13 @@ cable each).
 | SPD | type 2 surge protection in the main panel and in a sub-panel of another building; type 1+2 in the main panel with a lightning rod or an overhead supply line | 🟡 |
 | AFDD | only when chosen in the settings: an RCBO with arc-fault detection for every 1-phase group with a bedroom | 🟡 recommended, not required |
 
+## 4b. Sensors, smart control and blinds
+
+Never suggested; the user places them. A motion sensor, a smart relay behind a switch and an up/down switch get a leg with
+five wires (5G1.5), since they need neutral or a second switched phase 🟡 (manuals of Malmbergs and Plejd). A motor of a
+blind hangs on the group of its room, and outdoors on the outdoor group. Floor heating asks for a thermostat with a
+conduit for the sensor in the floor.
+
 ## 5. Runs
 
 - Power: from the panel up into the ceiling/attic, along the ceiling to a ceiling box per room, down in the wall

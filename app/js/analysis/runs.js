@@ -5,7 +5,7 @@
 // Data: star from the media cabinet, one conduit per data box.
 import { manhattan, centroid, pointInPoly } from '../core/geom.js';
 import { ceilingOf } from '../core/model.js';
-import { isLowVoltage, POINT_TYPES } from '../core/types.js';
+import { isLowVoltage, isSwitch, POINT_TYPES } from '../core/types.js';
 import { crossSection } from './circuits.js';
 
 const FLOOR_HEIGHT = 2.7;
@@ -258,8 +258,10 @@ export function computeRuns(project, plan, rules) {
 function switchWiring(project, plan, rules, where, circuits, extraCables) {
   const R = rules.placement.runs, C = rules.placement.circuits;
   const legCable = C.switch_leg_cable ?? '3G1.5', twoWayCable = C.lighting_two_way_cable ?? '5G1.5';
+  // a sensor, a smart relay and an up/down switch need neutral or a second switched phase: five wires
+  const legOf = (sw) => (sw.o.smart || sw.o.type === 'motion' || sw.o.type === 'blind_switch' ? twoWayCable : legCable);
   const P = (x) => pos(project, x.b, x.f, x.o);
-  const switches = [...where.values()].filter((x) => ['switch', 'switch2', 'dimmer'].includes(x.o.type) && x.o.controls?.length);
+  const switches = [...where.values()].filter((x) => isSwitch(x.o.type) && x.o.controls?.length);
   const done = new Set();
   const add = (key, kind, a, b, x, cable) => {
     const run = circuits.get(key);
@@ -300,7 +302,7 @@ function switchWiring(project, plan, rules, where, circuits, extraCables) {
     let near = sw, far = mate;
     if (mate && routeLength(P(mate), P(first)) < routeLength(S, P(first))) [near, far] = [mate, sw];
     const key = plan.byPoint.get(first.o.id).key;
-    add(key, 'switch', first, near, first, legCable);
+    add(key, 'switch', first, near, first, legOf(near));
     if (far) add(key, 'two_way', near, far, near, twoWayCable);
     // the other lights: switched phase from light to light, nearest first. A group that is switched as a
     // whole (window outlets) carries the switched phase in its own conduit: no extra line between its boxes.
@@ -311,7 +313,7 @@ function switchWiring(project, plan, rules, where, circuits, extraCables) {
       const C0 = P(cur);
       left.sort((u, v) => routeLength(C0, P(u)) - routeLength(C0, P(v)));
       const nx = left.shift();
-      add(plan.byPoint.get(nx.o.id).key, 'switched', cur, nx, cur, legCable);
+      add(plan.byPoint.get(nx.o.id).key, 'switched', cur, nx, cur, sw.o.type === 'blind_switch' ? twoWayCable : legCable);
       cur = nx;
     }
   }

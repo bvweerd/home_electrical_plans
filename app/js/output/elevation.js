@@ -10,9 +10,9 @@ import { ceilingOf } from '../core/model.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ident = (s) => s;
 const f2 = (v) => (Math.round(v * 100) / 100).toString();
-const SHORT = { outlet: 'W', worktop_outlet: 'W', window_outlet: 'Wf', appliance: 'A', fixed: 'F', hob: 'H', switch: 'S', switch2: 'S2', dimmer: 'D', wall_light: 'L', under_cabinet: 'L', data: 'RJ', tv: 'TV', cee: 'CEE', outdoor_outlet: 'W' };
+const SHORT = { outlet: 'W', worktop_outlet: 'W', window_outlet: 'Wf', appliance: 'A', fixed: 'F', hob: 'H', switch: 'S', switch2: 'S2', dimmer: 'D', motion: 'PIR', thermostat: 'T', blind: 'M', blind_switch: 'J', wall_light: 'L', under_cabinet: 'L', data: 'RJ', tv: 'TV', cee: 'CEE', outdoor_outlet: 'W' };
 /** Point type behind each short code, for the legend of the sheet. */
-export const CODES = [['W', 'outlet'], ['Wf', 'window_outlet'], ['A', 'appliance'], ['F', 'fixed'], ['H', 'hob'], ['S', 'switch'], ['S2', 'switch2'], ['D', 'dimmer'], ['L', 'wall_light'], ['RJ', 'data'], ['TV', 'tv'], ['CEE', 'cee']].map(([code, type]) => [code, POINT_TYPES[type].label]);
+export const CODES = [['W', 'outlet'], ['Wf', 'window_outlet'], ['A', 'appliance'], ['F', 'fixed'], ['H', 'hob'], ['S', 'switch'], ['S2', 'switch2'], ['D', 'dimmer'], ['PIR', 'motion'], ['T', 'thermostat'], ['M', 'blind'], ['J', 'blind_switch'], ['L', 'wall_light'], ['RJ', 'data'], ['TV', 'tv'], ['CEE', 'cee']].map(([code, type]) => [code, POINT_TYPES[type].label]);
 /** Lengths on a drawing: whole mm. */
 const mm = (v) => String(Math.round(v * 1000));
 

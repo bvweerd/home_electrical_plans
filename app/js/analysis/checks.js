@@ -1,6 +1,6 @@
 // Checks on a plan. Each message: { level: error | warn | info, code, text, params, ids, source }.
 // Texts are English keys with {placeholders} (translated in the UI). Checks warn; they never change the plan.
-import { LIVING_ROOMS, isSwitch, POINT_TYPES, APPLIANCES } from '../core/types.js';
+import { LIVING_ROOMS, isSwitch, canSwitch, POINT_TYPES, APPLIANCES } from '../core/types.js';
 import { pointInPoly, area, outlineDistance, adjacent } from '../core/geom.js';
 import { zoneFn, isWetFixture, footprintDistance, panelIn } from '../core/zones.js';
 import { voltageDrop, mainFeedCable } from './runs.js';
@@ -65,6 +65,23 @@ function smokeChecks(b, f, rules, msg) {
   }
 }
 
+/** Sensors, smart relays, thermostats and blinds: what they need, and what works them. */
+function controlChecks(f, msg) {
+  const by = (id) => f.points.filter((p) => isSwitch(p.type) && (p.controls ?? []).includes(id));
+  const room = (p) => { const r = f.rooms.find((q) => q.id === p.roomId); return r?.name ?? r?.type ?? f.name; };
+  const five = f.points.filter((p) => p.type === 'motion' || (p.smart && ['switch', 'switch2'].includes(p.type)));
+  if (five.length) msg('info', 'neutral', '{n} sensors or smart relays on floor "{floor}" need neutral in their box: the plan has a conduit with five wires there. An existing switch box often has none.', { n: five.length, floor: f.name }, five.map((p) => p.id), 'Manuals of motion sensors and smart relays (Malmbergs, Plejd)');
+  for (const p of f.points) {
+    if (p.type === 'motion' && !(p.controls ?? []).some((id) => f.points.some((x) => x.id === id && canSwitch('motion', x.type)))) msg('warn', 'motion_idle', 'The motion sensor in "{name}" switches no light. Link it to one.', { name: room(p) }, [p.id]);
+    if (p.type === 'blind' && !by(p.id).length) msg('info', 'blind_switch', 'The blind in "{name}" has no up/down switch on the plan: is it worked by a remote control?', { name: room(p) }, [p.id]);
+    if (p.type === 'blind_switch' && (p.controls ?? []).length > 1) msg('info', 'blind_parallel', 'One up/down switch works {n} motors in "{name}": many motors may not be connected in parallel. Check the manual, or use a relay per motor.', { name: room(p), n: p.controls.length }, [p.id, ...p.controls], 'Manuals of blind motors (verify)');
+  }
+  for (const r of f.rooms) {
+    const heat = f.points.filter((p) => p.roomId === r.id && p.appliance === 'floor_heating');
+    if (heat.length && !f.points.some((p) => p.type === 'thermostat' && p.roomId === r.id)) msg('info', 'floor_thermostat', 'Floor heating in "{name}": place its thermostat, with a conduit for the sensor in the floor.', { name: r.name ?? r.type }, heat.map((p) => p.id), 'Manuals of floor heating');
+  }
+}
+
 export function runChecks(project, plan, runs, load, rules) {
   const out = [];
   const msg = (level, code, text, params = {}, ids = [], source = '') => out.push({ level, code, text, params, ids, source });
@@ -85,9 +102,9 @@ export function runChecks(project, plan, runs, load, rules) {
           const z = zone(p, p.h ?? ceilingOf(project, f));
           if (!z) continue;
           const ownType = POINT_TYPES[p.type]?.label ?? p.type;
-          if (['outlet', 'worktop_outlet', 'appliance', 'window_outlet', 'cee', 'hob', 'data', 'tv'].includes(p.type) || isSwitch(p.type))
+          if (['outlet', 'worktop_outlet', 'appliance', 'window_outlet', 'cee', 'hob', 'data', 'tv', 'thermostat'].includes(p.type) || isSwitch(p.type))
             msg('error', 'zone', '{type} in bathroom zone {zone} in "{name}": not allowed.', { type: ownType, zone: z, name }, [p.id], SRC.zones);
-          else if (['fixed', 'wall_light', 'ceiling', 'under_cabinet'].includes(p.type)) msg('info', 'zone_ip', '{type} in zone {zone} in "{name}": needs IPX4 (IPX5 with water jets).', { type: ownType, zone: z, name }, [p.id], SRC.zones);
+          else if (['fixed', 'wall_light', 'ceiling', 'under_cabinet', 'blind'].includes(p.type)) msg('info', 'zone_ip', '{type} in zone {zone} in "{name}": needs IPX4 (IPX5 with water jets).', { type: ownType, zone: z, name }, [p.id], SRC.zones);
         }
         const panels = f.panels.filter((p) => panelIn(p, room, f.rooms));
         for (const p of panels) if (zone(p, p.h ?? 1.5)) msg('error', 'zone_panel', 'A panel stands in a bathroom zone in "{name}": not allowed. Move it to a dry room.', { name }, [p.id], SRC.zones);
@@ -108,6 +125,7 @@ export function runChecks(project, plan, runs, load, rules) {
         if (LIVING_ROOMS.has(room.type) && !pts.some((p) => ['outlet', 'worktop_outlet'].includes(p.type)))
           msg('warn', 'no_outlet', 'No outlets in "{name}".', { name }, [room.id], SRC.count);
       }
+      controlChecks(f, msg);
       // points outside every room
       for (const p of f.points) {
         if (p.outdoor || p.island) continue;

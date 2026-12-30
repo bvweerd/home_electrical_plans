@@ -166,7 +166,7 @@ export function lights(pl) {
 
 export function switches(pl, lightPts) {
   const { room } = pl;
-  if (pl.mine(['switch', 'switch2', 'dimmer']).some((p) => p.pinned)) return;
+  if (pl.mine(['switch', 'switch2', 'dimmer', 'motion']).some((p) => p.pinned)) return;
   if (!lightPts.length) return;
   const md = mainDoor(pl);
   if (!md) return;

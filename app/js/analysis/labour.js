@@ -2,7 +2,7 @@
 // electrician comes (diy), and a price with VAT and the ROT deduction. Norms in rules/labour.yaml (verify).
 import { CONSTRUCTION } from '../core/model.js';
 
-const DEVICES = /^(outlet_double|outlet_single|switch_|dimmer|dcl_outlet|connection_box|tv_outlet|cee_outlet|smoke_alarm_230|doorbell_)/;
+const DEVICES = /^(outlet_double|outlet_single|switch_|dimmer|motion_sensor|thermostat_|blind_switch|smart_relay|dcl_outlet|connection_box|tv_outlet|cee_outlet|smoke_alarm_230|doorbell_)/;
 const MODULES = /^(mcb_|rcbo_|rcd_|spd_|timer_|contactor_)/;
 const CABLE = /^(pre_wired_conduit|cable_ekk|cable_n1xv)/;
 

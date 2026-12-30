@@ -64,7 +64,8 @@ const POINT_TOOLS = ['outlet', 'switch', 'switch2', 'ceiling', 'wall_light', 'ap
 /** All point types, in the parts of the search. */
 const POINT_PARTS = [
   ['Outlets', ['outlet', 'window_outlet', 'worktop_outlet', 'outdoor_outlet']],
-  ['Lighting and switches', ['switch', 'switch2', 'dimmer', 'ceiling', 'wall_light', 'under_cabinet', 'outdoor_light']],
+  ['Lighting and switches', ['switch', 'switch2', 'dimmer', 'motion', 'ceiling', 'wall_light', 'under_cabinet', 'outdoor_light']],
+  ['Heating and blinds', ['thermostat', 'blind', 'blind_switch']],
   ['Appliances and fixed connections', ['appliance', 'fixed', 'hob', 'cee', 'ev_charger', 'heat_pump_out', 'meter']],
   ['Data and signal', ['data', 'ap', 'tv', 'fibre', 'doorbell']],
   ['Safety', ['smoke', 'alarm']],
