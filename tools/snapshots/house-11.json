@@ -38,10 +38,13 @@
  ],
  "load": "7.8 A worst, 6 % imbalance",
  "checks": [
+  "info afdd",
   "info bonding",
   "info isolator",
   "info legal",
   "info not_checked",
+  "info selective_none",
+  "info surge",
   "info zone_ip",
   "warn iz_group"
  ],
