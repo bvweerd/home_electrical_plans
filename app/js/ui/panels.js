@@ -785,7 +785,7 @@ export class SidePanel {
     const sel = e.target.closest('[data-select]');
     if (sel) { if (this.tab === 'notes') this.open.add('note'); this.app.focusIds([sel.dataset.select]); this.app.canvas.reveal(sel.dataset.select); this.focusTitle(); return; }
     const msg = e.target.closest('[data-ids]');
-    if (msg) { const ids = msg.dataset.ids.split(',').filter(Boolean); if (ids.length) { this.app.focusIds(ids); this.focusTitle(); } return; }
+    if (msg) { const ids = msg.dataset.ids.split(',').filter(Boolean); if (ids.length) { this.app.showPlan?.(); this.app.focusIds(ids); this.focusTitle(); } return; }
     const arrange = e.target.closest('[data-arrange]')?.dataset.arrange;
     if (arrange) { this.openRow = this.openRow === arrange ? null : arrange; this.render(); return; }
     const test = e.target.closest('[data-test]')?.dataset.test;

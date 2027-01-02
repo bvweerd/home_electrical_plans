@@ -67,7 +67,8 @@ Values without a row are kept apart until the user deletes them. The limits stan
 
 - The bar has what is used all the time; the rest stands in the menu (`#menu`) or under *Print and export* (`#out`). Up to 900 px the buttons
   with `.wide` give way to their doubles in the menu (`data-for` presses the real one).
-- On a phone the panel lies under the drawing in three sizes (`data-side` low, mid, high); a drawing that fitted fits again.
+- On a phone the panel lies under the drawing in three sizes (`data-side` low, mid, high); high takes the whole
+  screen, and `showPlan()` brings the drawing back when something happens on it. A drawing that fitted fits again.
 - Checks: errors and warnings stand open, what is only good to know is folded into one line.
 - What removes something is done at once, with *Undo* in the message (`toast(…, true)`). Icons: `ui/common/icons.js`, one style.
 - Placing: a tool can be clicked or dragged onto the plan, and a ghost shows where it would come. What is selected has a bar with duplicate (Ctrl/⌘ + D), rotate and delete;

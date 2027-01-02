@@ -26,7 +26,7 @@ the menu of apps. For some people only: *Apps* → the app → *Limit to groups*
 CI puts the package there after every change on main, once all tests are green (the release *nextcloud*). `npm run nextcloud` makes the same one in
 `dist/`; `site/nextcloud.sh --package <file>` installs that. The app store is no option: it asks for an open licence.
 
-An existing plan comes along with *Open* and a file saved on the public site.
+An existing plan comes along with *Open a file* and a file saved on the public site.
 
 ## How it works
 

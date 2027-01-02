@@ -45,10 +45,21 @@ preload links.
 
 - `ar.js`, `align.js` (not in home_electrical_plans, which has no three.js): a model put down through the camera of a phone. `arstage.js` makes a model in mm
   ready for it; the garden has its own scene, so for that file run `--give` in timber_frame_construction.
+- `install.js`: “Install as an app” in the menu of every app, with the way to do it where the browser does not offer it itself.
 - `host.js` tells where the app runs, `i18n.js` translates, `share.js` packs a plan in a link, `shell.js` has menus, messages and downloads.
 - `cloud.js` (requests), `cloudsync.js` (which plan is which file, and one save that never overwrites) and `cloudmenu.js` (the button and the
   questions) keep every plan as a file in Nextcloud. When two people changed the same plan, the user chooses, and both stay.
 - `nextcloud/lib/Direct/` and `direct.js` open a plan in the Nextcloud app of a phone.
+
+## The same on every screen
+
+- **The menu ☰ at the top right** has what is not needed every time: open and save a file, install as an app, the language. The same thing has the same name in
+  every app: *Open a file*, *Save as a file*, *Copy link*, *Install as an app*. In Buildplans a file holds all projects, so there the first two stand under *Projects*.
+- **A phone shows one thing at a time.** The drawing or the model never stays over the settings or the lists: a bar at the bottom (the timber frame designer,
+  Buildplans, the garden) or the arrows of the panel (the electrical planner) give those the whole screen. Only for something that is picked
+  its settings are a sheet under the drawing. The check and the price stay in view.
+- **Augmented reality is a button with words on the 3D view**, also on a device that cannot do it: there it says which can. Not in Nextcloud, where the page is in a frame.
+- **Nothing important in a row that has to be pushed aside**, and no text for developers (names of files, kinds of files without a word about them).
 
 ## Without internet
 

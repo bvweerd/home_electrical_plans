@@ -35,7 +35,7 @@ export class View3D {
     const box = (k, label) => `<label><input type="checkbox" data-see="${k}"${this.see[k] ? ' checked' : ''}> ${esc(label)}</label>`;
     d.innerHTML = `<div class="row"><h2>${esc(t('3D view'))}</h2><label>${esc(t('Floor'))} <select><option value="">${esc(t('The whole house'))}</option>${floors.map(({ building: b, floor: f }) => `<option value="${esc(f.id)}">${esc([many && t(b.name), t(f.name)].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>`
       + `${box('runs', t('Conduits'))}${box('furniture', t('Furniture'))}${box('clear', t('See-through walls'))}<button class="btn" data-close>${esc(t('Close'))}</button></div>`
-      + `<canvas tabindex="0" role="img" aria-label="${esc(t('The house in 3D. Arrow keys turn it, + and − zoom.'))}"></canvas><p class="muted">${esc(t('Drag to turn, Shift + drag to move, wheel to zoom. Heights of conduits and furniture are an indication.'))}</p>`;
+      + `<canvas tabindex="0" role="img" aria-label="${esc(t('The house in 3D. Arrow keys turn it, + and − zoom.'))}"></canvas><p class="muted">${esc(matchMedia('(pointer: coarse)').matches ? t('Drag to turn, two fingers to move, pinch to zoom. Heights of conduits and furniture are indicative.') : t('Drag to turn, Shift + drag to move, wheel to zoom. Heights of conduits and furniture are an indication.'))}</p>`;
     document.body.append(d);
     this.canvas = d.querySelector('canvas');
     if (!floors.some(({ floor }) => floor.id === this.see.floorId)) this.see.floorId = null;

@@ -72,7 +72,7 @@ select, input, textarea { background-color: var(--surface); color: var(--text); 
 #canvas.panning { cursor: grabbing; }
 .hint { position: absolute; left: 50%; top: 30px; transform: translateX(-50%); display: none; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 130px); background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; box-shadow: var(--lift); padding: 5px 6px 5px 14px; font-size: 13px; }
 .hint.on { display: flex; } .hint .btn { flex: none; }
-.zoom { position: absolute; right: 12px; top: 30px; display: flex; flex-direction: column; gap: 6px; } .zoom .btn, #layersToggle { box-shadow: var(--shadow); } .zoom .scale { padding: 0 2px; min-width: 40px; width: 40px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.zoom { position: absolute; right: 12px; top: 84px; display: flex; flex-direction: column; gap: 6px; } .zoom .btn, #layersToggle { box-shadow: var(--shadow); } #see3d { position: absolute; right: 12px; top: 30px; flex-direction: column; gap: 0; padding: 3px 0; width: 40px; font-size: 11.5px; box-shadow: var(--shadow); } .zoom .scale { padding: 0 2px; min-width: 40px; width: 40px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .layers { position: absolute; left: 32px; bottom: 12px; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; }
 #layers { display: none; max-height: calc(100cqh - 90px); overflow: auto; min-width: 190px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--lift); }
 .layers.open #layers { display: block; }
@@ -282,10 +282,11 @@ table.mini { border-collapse: collapse; width: 100%; margin-bottom: 8px; font-si
 table.mini td, table.mini th { padding: 2px 4px; border-bottom: 1px solid var(--line); text-align: left; }
 table.mini .num { text-align: right; }
 
-/* phones and tablets: the drawing on top and the panel below it; the two buttons beside the tabs give either more room.
+/* phones and tablets: the drawing on top and the panel below it; the two buttons beside the tabs give either more room, the panel up to the whole screen.
    What has no room in the bar stands in the menu (.wide hidden, .narrow shown) */
 @media (max-width: 900px) {
-  .zoom { flex-direction: row; }
+  .zoom { flex-direction: row; top: 30px; }
+  #see3d { inset: auto auto 34px 132px; flex-direction: row; width: auto; gap: 6px; padding: 0 12px; font-size: 13px; } /* beside Layers: higher it lies over the plan */
   html, body { height: 100dvh; }
   .top { padding: 6px 8px; gap: 4px; }
   .logo, .top .wide { display: none; } .menu > .narrow { display: flex; } .menu > hr.narrow { display: block; } .menu { right: 8px; } .menu > button { min-height: 44px; }
@@ -293,7 +294,7 @@ table.mini .num { text-align: right; }
   #cloud { max-width: 104px; overflow: hidden; padding: 4px 6px; font-size: 12.5px; }
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 52fr) minmax(0, 48fr); }
   .layout[data-side=low] { grid-template-rows: auto minmax(0, 1fr) auto; } .layout[data-side=low] .tabbody { display: none; }
-  .layout[data-side=high] { grid-template-rows: auto minmax(0, 24fr) minmax(0, 76fr); }
+  .layout[data-side=high] { grid-template-rows: 0 0 minmax(0, 1fr); } .layout[data-side=high] > :is(.stage, .tools) { visibility: hidden; overflow: hidden; }
   .stage { order: 0; } .tools { order: 1; grid-row: 1; }
   .tools { flex-direction: row; overflow-x: auto; scrollbar-width: none; border-right: none; border-bottom: 1px solid var(--line); padding: 3px 6px; }
   .tools .tool { width: 76px; height: 62px; padding: 4px 2px; overflow: hidden; touch-action: pan-x; } .tools .tool span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 10.5px; }

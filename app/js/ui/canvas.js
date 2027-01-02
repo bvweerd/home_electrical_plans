@@ -62,13 +62,14 @@ export class Canvas {
   /** Show what is selected as large as it fits, with some room round it. */
   fitSelection() {
     const b = this.selectionBox();
+    this.app.showPlan?.();
     if (!b) { this.fit(); return; }
     const pad = Math.max(1, (b.x1 - b.x0) * 0.15, (b.y1 - b.y0) * 0.15);
     this.fitBox({ x: b.x0 - pad, y: b.y0 - pad, w: b.x1 - b.x0 + 2 * pad, h: b.y1 - b.y0 + 2 * pad });
   }
   fitBox(b) {
     const r = this.svg.getBoundingClientRect();
-    if (!r.width) return;
+    if (!r.width || !r.height) return; // behind the large panel of a phone: fit() again when it shows
     const wide = matchMedia('(max-width: 900px)').matches ? r.width : r.width - 44; // the zoom buttons stand beside the plan; on a phone in a row above it
     this.view.k = Math.min(600, wide / b.w, r.height / b.h);
     this.view.x = b.x - (wide / this.view.k - b.w) / 2;
@@ -104,7 +105,7 @@ export class Canvas {
     this.tool = tool; this.toolArg = arg; this.draft = null; this.hover = null; this.measure = null; this.mark = null; this.typed = '';
     this.svg.classList.toggle('tool-select', tool === 'select');
     this.svg.classList.toggle('tool-draw', tool !== 'select');
-    this.app.onTool?.(tool, arg);
+    this.app.onTool?.(tool, arg); if (tool !== 'select') this.app.showPlan?.();
     this.render();
   }
 
@@ -397,6 +398,7 @@ export class Canvas {
     let was = null;
     new ResizeObserver(() => {
       const r = s.getBoundingClientRect(), v = this.view, h = this.home;
+      if (!r.width || !r.height) return;
       if (h && h.k === v.k && h.x === v.x && h.y === v.y) { this.fit(); }
       else { if (was && r.width) { v.x += (was.width - r.width) / 2 / v.k; v.y += (was.height - r.height) / 2 / v.k; } this.render(); }
       was = r;
@@ -1124,6 +1126,7 @@ export class Canvas {
     const o = fd.obj, w = fd.floor.walls.find((x) => x.id === o.wallId);
     const p = o.poly ? centroid(o.poly) : fd.kind === 'walls' ? { x: (o.a.x + o.b.x) / 2, y: (o.a.y + o.b.y) / 2 } : fd.kind === 'openings' ? positionOf(fd.floor, 'openings', o)[0]?.from ?? w.a : o;
     const v = this.view, r = this.svg.getBoundingClientRect(), x = (p.x - v.x) * v.k, y = (p.y - v.y) * v.k;
+    if (!r.width || !r.height) return; // behind the large panel of a phone
     if (x > 40 && x < r.width - 40 && y > 40 && y < r.height - 40) return;
     v.x = p.x - r.width / 2 / v.k; v.y = p.y - r.height / 2 / v.k;
     this.render();

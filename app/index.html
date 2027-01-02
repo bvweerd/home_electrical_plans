@@ -72,6 +72,7 @@
   <link rel="modulepreload" href="js/ui/common/host.js">
   <link rel="modulepreload" href="js/ui/common/i18n.js">
   <link rel="modulepreload" href="js/ui/common/icons.js">
+  <link rel="modulepreload" href="js/ui/common/install.js">
   <link rel="modulepreload" href="js/ui/common/offline.js">
   <link rel="modulepreload" href="js/ui/common/onplan.js">
   <link rel="modulepreload" href="js/ui/common/share.js">
@@ -123,8 +124,8 @@
       <button data-for="btnShare" class="narrow" data-icon="share"><span data-t>Copy link</span></button>
       <hr class="narrow">
       <button id="btnNew" data-icon="fresh"><span data-t>New</span></button>
-      <button id="btnOpen" data-icon="open"><span data-t>Open</span></button>
-      <button id="btnSave" data-icon="save"><span data-t>Save</span></button>
+      <button id="btnOpen" data-icon="open"><span data-t>Open a file</span></button>
+      <button id="btnSave" data-icon="save"><span data-t>Save as a file</span></button>
       <hr class="narrow">
       <button data-for="btnDrawings" class="narrow" data-icon="drawings"><span data-t>Drawings</span></button>
       <button data-for="btnReport" class="narrow" data-icon="print"><span data-t>Report / print</span></button>
@@ -133,6 +134,7 @@
       <hr>
       <button id="btn3d" data-glyph="cube"><span data-t>3D view</span></button>
       <button id="btnFind" data-glyph="search"><span data-t>Search and commands (Ctrl+K)</span></button>
+      <button id="install" data-icon="add" hidden><span data-t>Install as an app</span></button>
       <button id="btnHelp" data-icon="help"><span data-t>Help: mouse and keys (?)</span></button>
       <label class="lang"><select id="lang" data-t-title aria-label="Language"></select></label>
       <p class="muted">© 2026 bvweerd · <span data-t>All rights reserved.</span> · <a href="../index.html" data-t>About</a> · <a href="https://ko-fi.com/bvweerd" target="_blank" rel="noopener" data-t>Support on Ko-fi</a> · <span data-t>Uses</span> <a href="https://github.com/nodeca/js-yaml/blob/master/LICENSE" target="_blank" rel="noopener">js-yaml</a> <span data-t>(MIT licence, third-party library)</span></p>
@@ -159,6 +161,7 @@
           <button type="button" data-act="delete" data-icon="remove" data-t-title title="Delete"></button>
           <button type="button" data-act="more" data-icon="more" data-t-title title="More actions"></button>
         </div>
+        <button class="btn" id="see3d" data-glyph="cube" data-t-title title="3D view"><span>3D</span></button>
         <div class="zoom">
           <button class="btn icon" id="zoomIn" data-icon="add" data-t-title title="Zoom in"></button>
           <button class="btn scale" id="zoomScale" aria-haspopup="true" data-t-title title="Scale and view"></button>
