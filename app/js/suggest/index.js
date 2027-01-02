@@ -278,13 +278,13 @@ function heatPump(project, rules) {
   const rank = (r) => (prefer.includes(r.type) ? prefer.indexOf(r.type) : prefer.length);
   const rooms = floor.rooms.filter((r) => r.type !== 'outdoor').sort((a, b) => rank(a) - rank(b) || area(b.poly) - area(a.poly));
   // first a quiet spot (≥ 1.2 m free, clear of windows), then anything free on the façade
-  for (const [minLen, clear, all] of [[1.2, 0.5, false], [0.8, 0.2, false], [0.8, 0.2, true]]) {
+  for (const [minLen, clear, all] of /** @type {[number, number, boolean][]} */ ([[1.2, 0.5, false], [0.8, 0.2, false], [0.8, 0.2, true]])) {
     for (const room of rooms) {
       if (!all && !prefer.includes(room.type)) continue;
       const E = roomEdges(floor, room).filter((x) => x.exterior && !x.openings.some((o) => o.o.kind === 'door' && o.o.width < 1.6 && room.type !== 'living'));
       let best = null;
       for (const e of E) {
-        const busy = e.openings.map((o) => [o.s0 - clear, o.s1 + clear]);
+        /** @type {any[]} */ const busy = e.openings.map((o) => [o.s0 - clear, o.s1 + clear]);
         for (const sp of freeSpans(e, room, rules, busy)) if (sp[1] - sp[0] >= minLen && (!best || sp[1] - sp[0] > best.sp[1] - best.sp[0])) best = { e, sp };
       }
       if (!best) continue;
@@ -344,7 +344,7 @@ function pvAndBattery(project) {
 }
 
 /** Run all suggestions (keeps pinned/user objects). */
-export function suggestProject(project, rules, { only } = {}) {
+export function suggestProject(project, rules, { only } = /** @type {any} */ ({})) {
   clearSuggestions(project, only?.floor ?? null);
   for (const b of project.buildings) {
     for (const f of b.floors) {

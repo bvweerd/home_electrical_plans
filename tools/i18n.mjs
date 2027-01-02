@@ -12,7 +12,7 @@ import { PROGRESS } from '../app/js/output/drawing.js';
 import { STATUS, VISUAL, DETAILS, TESTS, MARK } from '../app/js/output/documents.js';
 
 const keys = new Set();
-const add = (s) => { if (s && /\p{L}/u.test(s)) keys.add(s); };
+const add = (s) => { if (s && /\p{L}/u.test(s) && !/^(English|Nederlands|Svenska)$/.test(s)) keys.add(s); }; // (a language has its own name)
 const files = [];
 (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f.endsWith('.js')) files.push(p); } })(path.join(ROOT, 'app/js'));
 const lit = /\bt\(\s*(['"`])((?:\\.|(?!\1).)*?)\1\s*[,)]/g;

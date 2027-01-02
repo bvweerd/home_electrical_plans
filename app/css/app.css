@@ -318,6 +318,9 @@ table.mini .num { text-align: right; }
 .costsum b { font-size: 1.25em; }
 .costsum .muted, .costsum .verify { font-size: 0.85em; }
 
+/* the plans in this browser (dialogs.js) */
+.plans { list-style: none; margin: 10px 0; padding: 0; max-height: 50vh; overflow-y: auto; } .plans li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); } .plans .acts { margin-left: auto; display: flex; gap: 6px; flex: none; }
+.plans .link { border: 0; background: none; padding: 2px 0; font: inherit; font-weight: 600; color: var(--accent); text-decoration: underline; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 /* Nextcloud: the state of the open plan, the dialog with all plans and a message (cloudmenu.js) */
 #cloud { white-space: nowrap; } @media (max-width: 640px) { #cloud:is([data-state=saved], [data-state=saving], [data-state=offline], [data-state=loose]) span { display: none; } } /* a phone: the cloud and its colour say it */
 

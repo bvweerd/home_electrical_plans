@@ -1,4 +1,4 @@
-// Build app/examples/example.json from docs/img/example-floorplan.png: wall/room detection plus the plan's
+// Build app/examples/example.json from app/examples/example-floorplan.png: wall/room detection plus the plan's
 // text labels (as OCR would read them), then the suggestions. Also a regression test for the detection.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,10 +16,10 @@ const LABELS = [
 ];
 
 export function buildExample(data, { suggest = true } = {}) {
-  const img = readPng('docs/img/example-floorplan.png');
+  const img = readPng('app/examples/example-floorplan.png');
   const p = normalise(newProject('Example: one-storey house'));
   p.settings.houseType = 'fritidshus';
-  const { floor, det } = floorFromImage(img, { labels: LABELS.map(([text, x, y]) => ({ text, x, y })), rules: data, src: '../docs/img/example-floorplan.png' });
+  const { floor, det } = floorFromImage(img, { labels: LABELS.map(([text, x, y]) => ({ text, x, y })), rules: data, src: 'examples/example-floorplan.png' });
   // stable ids for the example (snapshots)
   floor.rooms.forEach((r, i) => { r.id = `r${i + 1}`; });
   floor.fixtures.forEach((x, i) => { x.id = `x${i + 1}`; x.roomId = floor.rooms.find((r) => pointInPoly(x, r.poly))?.id; });

@@ -476,7 +476,7 @@ export function removeMark(p, r = 0.16) {
 
 /** Legend as SVG rows (width ~ 5 m in drawing units). */
 export function legendSvg(t = ident, x = 0, y = 0, used = null, { heights = false } = {}) {
-  const rows = LEGEND.filter(([k]) => !used || used.has(k));
+  /** @type {any[]} */ const rows = LEGEND.filter(([k]) => !used || used.has(k));
   return rows.map(([k, label, props], i) => {
     const yy = y + i * 0.55;
     if (k.startsWith('status_')) {

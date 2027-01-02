@@ -20,11 +20,12 @@ import { floorDxf } from '../output/dxf.js';
 import { projectIfc } from '../output/ifc.js';
 import { View3D } from './view3d.js';
 import { nextRevision } from '../output/documents.js';
-import { host, key, dataUrl } from './host.js';
+import { host, key, dataUrl } from './common/host.js';
 import { Shelf, bare, heal } from './shelf.js';
-import { cloudMenu } from './cloudmenu.js';
+import { cloudMenu } from './common/cloudmenu.js';
 import { icon, drawIcons } from './common/icons.js';
-import { menu, toast, toastUndo, download } from './common/shell.js';
+import { menu, toast, toastUndo, download, persist } from './common/shell.js';
+import { offline } from './common/offline.js';
 import { dragOut } from './common/onplan.js';
 import { prefs, remember } from './prefs.js';
 import { glyph, drawGlyphs } from './glyphs.js';
@@ -33,7 +34,7 @@ import { Selection } from './selection.js';
 import { Finder } from './finder.js';
 
 /** The picture under the example, as its file names it: an address that holds only on the public site. */
-const EXAMPLE_PICTURE = '../docs/img/example-floorplan.png';
+const EXAMPLE_PICTURE = 'examples/example-floorplan.png';
 
 const $ = (id) => document.getElementById(id);
 
@@ -79,7 +80,7 @@ const SIDE = { min: 300, max: 680 }; // px
 
 class App {
   constructor() {
-    this.store = new Store(host ? new Shelf() : null);
+    this.store = new Store(new Shelf());
     this.cloud = null; // in Nextcloud: the plans as files
     this.analysis = null;
     this.toolOpts = { wallThickness: 0.12, exterior: false, doorWidth: 0.9, windowWidth: 1.2 };
@@ -106,26 +107,54 @@ class App {
     this.bindTop();
     // project: share link → autosave → welcome dialog with the example behind it
     window.addEventListener('pagehide', () => this.store.flush());
+    window.addEventListener('storage', (e) => { if (this.store.elsewhere(e.key, e.newValue)) this.toast(t('This plan was changed in another tab: that version is here now.')); });
     if (host) { await this.startCloud(); return; }
-    this.store.onLost = () => { if (!this.told) this.toast(t('The pictures and photos do not fit in this browser any more. Save the plan as a file, or they are gone when you close the page.'), 9000); this.told = true; };
+    this.store.onLost = (kept) => this.toast(kept === 'no' ? t('This browser has no room left: this plan is not saved. Save it as a file, or remove a plan.') : t('The pictures and photos do not fit in this browser any more. Save the plan as a file, or they are gone when you close the page.'), 9000);
     window.addEventListener('hashchange', () => { if (location.hash.startsWith('#p=')) location.reload(); });
-    try { const own = Store.restore(); if (own) this.store.load(own); } catch { /* damaged autosave: start again */ }
+    const { shelf } = this.store; shelf.before(); const last = shelf.last();
+    if (last) try { this.store.load(shelf.read(last), { id: last }); } catch { /* damaged: it stays where it is, and another plan gets a place of its own */ }
     if (location.hash.startsWith('#p=')) {
       const clearHash = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
       try {
-        const shared = await decodeShare(location.hash.slice(3));
-        const own = !!this.store.project;
+        const shared = await decodeShare(location.hash.slice(3)), own = shelf.ids().length;
         this.store.load(shared, { shared: true });
         this.store.onSaved = clearHash;
-        if (own) this.toast(t('Plan loaded from the link. Your own plan is still saved; it is only replaced when you change this one.'), 7000);
-        else this.toast(t('Plan loaded from the link.'));
+        this.toast(own ? t('Plan loaded from the link. Your own plans are still there; this one joins them when you change it.') : t('Plan loaded from the link.'), 7000);
       } catch { clearHash(); this.toast(t('The link could not be read.')); }
     }
     if (this.store.project) this.canvas.fit();
     else {
-      await this.loadExample();
+      await this.loadExample({ shared: true });
       this.newDialog({ first: true });
     }
+    offline({ say: toast,
+      lost: () => (!this.store.safe() && this.store.kept === 'bare' ? t('The pictures and photos of this plan are not saved: after the reload they are gone. Reload now?') : ''),
+      keep: () => { if (this.store.kept === 'no') this.store.onLost('no'); return this.store.kept !== 'no'; } }).catch((e) => console.warn('offline', e));
+  }
+
+  /** Would something be lost when the open plan makes place for another, and does the user want to keep it here? */
+  stay() {
+    return !this.store.safe() && !(host && this.store.kept === 'bare') // in Nextcloud the file has the pictures
+      && !confirm(t('The last changes of this plan, or its pictures, are not saved: this browser has no room left. Leave it and lose them?'));
+  }
+
+  /** The plans in this browser: open, copy or remove one. In Nextcloud they are files, with a menu of their own. */
+  async plans() {
+    if (this.cloud) { this.cloud.menu(); return; }
+    const { store } = this, { shelf } = store;
+    store.flush();
+    const name = (id) => t((id === shelf.id ? store.project.name : shelf.read(id)?.name) || 'Project');
+    const [act, id] = (await this.dialogs.plans(shelf.ids().map((x) => ({ id: x, name: name(x), open: x === shelf.id }))) ?? '').split(':');
+    if (act === 'new') { this.newDialog(); return; }
+    if (act === 'open' && id !== shelf.id) { if (this.stay()) return; try { store.load(shelf.read(id), { id }); this.canvas.fit(); } catch { this.toast(t('This file is not a plan.')); } return; }
+    if (act === 'copy') {
+      const used = shelf.ids().map(name), base = name(id).replace(/ \(\d+\)$/, ''); let n = 2;
+      while (used.includes(`${base} (${n})`)) n++;
+      const made = shelf.add({ ...(id === shelf.id ? store.project : shelf.read(id)), name: `${base} (${n})` });
+      if (made && this.stay()) return;
+      if (made) { store.load(shelf.read(made), { id: made }); this.canvas.fit(); } else this.toast(t('This browser has no room left for another plan.'));
+    }
+    if (act === 'remove' && confirm(t('Remove the plan "{name}" from this browser? This cannot be undone.', { name: name(id) }))) { shelf.remove(id); store.safe(); this.plans(); }
   }
 
   /** In Nextcloud a plan carries the picture of the example with it. */
@@ -173,7 +202,7 @@ class App {
     document.documentElement.lang = code;
     translateDom();
     const sel = $('lang');
-    sel.innerHTML = Object.entries(LANGUAGES).map(([k, v]) => `<option value="${k}"${k === code ? ' selected' : ''}>${v}</option>`).join('');
+    sel.innerHTML = Object.entries(LANGUAGES).map(([k, v]) => `<option value="${k}"${k === code ? ' selected' : ''}>${v[1]}</option>`).join('');
     document.title = t('Home electrical plans');
     if (this.store.project) { this.buildTools(); this.layerList(); this.recompute(); }
     this.cloud?.relabel();
@@ -327,7 +356,7 @@ class App {
     act('Fit the plan', 'F', () => this.canvas.fit(), 'fit'); act('Zoom to the selection', 'Shift+F', () => this.canvas.fitSelection()); act('Select all', 'Ctrl+A', () => this.selection.all());
     if (this.selection.clip) act('Paste', 'Ctrl+V', () => this.selection.paste());
     act('Snap', 'S', () => this.toggleSnap()); act('Settings', '', press('btnSettings'), 'settings'); act('Drawings', '', press('btnDrawings'), 'drawings'); act('Report / print', '', press('btnReport'), 'print');
-    act('DXF', '', press('btnDxf'), 'cad'); act('IFC', '', press('btnIfc'), 'building'); act('3D view', '', press('btn3d')); act('Copy link', '', press('btnShare'), 'share'); act('Save', '', press('btnSave'), 'save'); act('Open', '', press('btnOpen'), 'open'); act('New', '', press('btnNew'), 'fresh'); act('Help', '?', () => this.dialogs.help(), 'help');
+    act('DXF', '', press('btnDxf'), 'cad'); act('IFC', '', press('btnIfc'), 'building'); act('3D view', '', press('btn3d')); act('Copy link', '', press('btnShare'), 'share'); act('Save', '', press('btnSave'), 'save'); act('Open', '', press('btnOpen'), 'open'); act('My plans', '', press('btnPlans')); act('New', '', press('btnNew'), 'fresh'); act('Help', '?', () => this.dialogs.help(), 'help');
     for (const [k, l, key] of [['select', 'Select', 'V'], ['measure', 'Measure', 'M']]) add('Tools', l, () => this.canvas.setTool(k), { key });
     for (const [k, l, key] of [['wall', 'Wall', 'W'], ['door', 'Door', 'D'], ['window', 'Window', 'N'], ['room', 'Room'], ['calibrate', 'Scale']]) add('Tools', l, () => this.place(k), { key: plan ? key : '' });
     Object.entries(MODE_INFO).forEach(([k, m], i) => add('Go to', m.label, () => this.setMode(k), { key: String(i + 1) }));
@@ -388,13 +417,13 @@ class App {
     $('sideLess').onclick = () => size(-1);
     $('sideMore').onclick = () => size(1);
     $('tabs').addEventListener('click', () => { if ($('layout').dataset.side === 'low') size(1); });
+    $('btnPlans').onclick = () => this.plans();
     $('btnNew').onclick = () => this.newDialog();
     $('btnOpen').onclick = () => $('fileOpen').click();
     $('fileOpen').onchange = async (e) => {
       const f = e.target.files[0];
       if (!f) return;
-      try { this.store.load(this.withPicture(normalise(JSON.parse(await f.text())))); this.canvas.fit(); this.toast(t('Opened.')); } catch { this.toast(t('This file is not a plan.')); }
-      e.target.value = '';
+      try { const p = this.withPicture(normalise(JSON.parse(await f.text()))); if (this.stay()) return; this.store.load(p); this.canvas.fit(); this.toast(t('Opened.')); } catch { this.toast(t('This file is not a plan.')); } finally { e.target.value = ''; }
     };
     $('btnSave').onclick = () => this.download(`${this.fileName(this.store.project.name)}.json`, JSON.stringify(this.store.project, null, 1), 'application/json');
     $('btnShare').onclick = async () => {
@@ -503,19 +532,19 @@ class App {
 
   async newDialog(opts = {}) {
     const r = await this.dialogs.newProject(opts);
-    if (!r) return;
+    if (!r || this.stay()) return;
     if (r === 'import') return this.importFile({ fresh: true });
-    if (r === 'example') return this.loadExample(true);
+    if (r === 'example') return this.loadExample();
     this.store.load(r);
     if (r.buildings[0].floors[0].rooms.length) this.suggest();
     else this.setMode('plan');
     this.canvas.fit();
   }
 
-  async loadExample(suggest = true) {
-    const p = this.withPicture(await (await fetch(dataUrl('app/examples/example.json'))).json());
-    this.store.load(p);
-    if (suggest) this.suggest({ quiet: true });
+  async loadExample({ shared = false } = {}) {
+    const p = normalise(this.withPicture(await (await fetch(dataUrl('app/examples/example.json'))).json()));
+    suggestProject(p, this.rules); // part of the example, so no change of the user
+    this.store.load(p, { shared });
     this.canvas.fit();
   }
 
@@ -620,6 +649,7 @@ class App {
     $('btnUndo').disabled = !st.undoStack.length;
     $('btnRedo').disabled = !st.redoStack.length;
     if (!['select', 'floor', 'cancel'].includes(what)) this.cloud?.changed();
+    if (!host && ['change', 'suggest'].includes(what)) persist(key('hep.persist'));
     if (what === 'select') { this.canvas.render(); if (this.side.tab === 'props') this.side.render(); return; }
     if (what === 'floor' || what === 'load') { this.floorBar(); }
     if (what === 'load') this.canvas.setTool('select');

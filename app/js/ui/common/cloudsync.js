@@ -1,5 +1,6 @@
 // Keeps the plans of the browser and their files in Nextcloud the same, without a page: what belongs to which file, what was
 // changed, and one save that never overwrites the work of somebody else. The menu and the questions are in cloudmenu.js.
+// This file is the same in every app (npm run common).
 //
 // The link of a plan: { id, path, rev, name, asked, saved, bare, readonly, gone }. saved: fingerprint of what is in the file
 // (bare: of the same plan as this browser keeps it, without its pictures); name: the file name that this app gave, which
@@ -10,11 +11,14 @@ import { fileName, nameOf } from './cloud.js';
  * What the app gives (`plans`): id: of the open plan, null while it is not kept yet (an example, a shared link); project: the
  * open plan; list: all in this browser; read: one of them; keep: write the open plan now; clean: check and complete a plan,
  * throws on something else; open: one of the browser; add: a plan beside the others, open it and keep it; take: a newer version
- * of the open one; link, setLink: see above; busy: the user is in the middle of something; heal: put the pictures of the file
- * back into a plan that lost them in the browser, true when there were any to look for.
+ * of the open one (add and take give true when they changed something in it that has to go to the file); apart: a plan is about to go on as
+ * a file of its own; link, setLink: see above; busy: the user is in the middle of something; heal: put the pictures of the file
+ * back into a plan that lost them in the browser, true when there were any to look for; about: what the link of a file that was
+ * just opened must remember besides; beside: bring along what is not in the file itself (photos), after every save.
  * @typedef {{ id: () => string | null, project: () => any, list: () => { id: string, name: string }[], read: (id: string) => any, keep: () => void,
- *   clean: (p: any) => any, open: (id: string) => void, add: (p: any) => void, take: (p: any) => void, link: (id: string) => any,
- *   setLink: (id: string, link: any) => void, busy: () => boolean, fresh: () => void, bare?: (p: any) => boolean, heal?: (p: any, file: any) => void }} Plans
+ *   clean: (p: any) => any, open: (id: string) => void, add: (p: any, meta?: any) => any, take: (p: any, meta?: any) => any, apart?: (id: string, link: any) => any, link: (id: string) => any,
+ *   setLink: (id: string, link: any) => void, busy: () => boolean, fresh: () => void, bare?: (p: any) => boolean, heal?: (p: any, file: any) => void,
+ *   about?: (p: any) => any, beside?: (p: any, link: any, cloud: import('./cloud.js').Cloud, set: (link: any) => void) => Promise<void> }} Plans
  */
 
 /** A short fingerprint of a text. @param {string} s */
@@ -32,13 +36,20 @@ export class CloudSync {
     // since. `mine` holds the fingerprints of the open plan as it was here, so that a file with one of those (written by the
     // tab next door, or by a save of which the answer got lost) is not taken for the work of somebody else.
     /** @type {{ id: string | null, link: any, mine: Set<string> }} */ this.tab = { id: null, link: null, mine: new Set() };
+    /** Links for which the browser has no room: without them every try would make one more file. @type {Map<string, any>} */ this.unkept = new Map();
   }
 
   here() { const id = this.plans.id(); if (this.tab.id !== id) this.tab = { id, link: null, mine: new Set() }; return this.tab; }
   get mine() { return this.here().mine; }
   /** @param {string | null} id */
-  link(id) { if (!id) return null; if (id !== this.plans.id()) return this.plans.link(id); const h = this.here(); return (h.link ??= this.plans.link(id)); }
-  setLink(id, link) { if (id === this.plans.id()) this.here().link = link; this.plans.setLink(id, link); }
+  link(id) { if (!id) return null; if (id !== this.plans.id()) return this.unkept.get(id) ?? this.plans.link(id); const h = this.here(); return (h.link ??= this.unkept.get(id) ?? this.plans.link(id)); }
+  setLink(id, link) {
+    if (id === this.plans.id()) this.here().link = link;
+    this.unkept.delete(id);
+    try { this.plans.setLink(id, link); } catch { this.unkept.set(id, link); }
+  }
+  /** Can this version of the app read the plan? @param {() => any} get */
+  reads(get) { try { const p = get(); return !p || !!this.mark(p); } catch { return false; } }
 
   /** The fingerprint of a plan as it comes back from a file, so that the order of its fields or a filled in default is no change. */
   mark(p) { return print(JSON.stringify(this.plans.clean(structuredClone(p)))); }
@@ -51,21 +62,40 @@ export class CloudSync {
     const { plans } = this, project = plans.clean(raw), known = plans.list().find((p) => this.link(p.id)?.id === meta.id);
     if (known && known.id !== plans.id()) plans.open(known.id);
     const old = known ? this.link(known.id) : null;
-    if (old && !this.dirty(plans.project(), old)) plans.take(project);
+    let own;
+    if (old && !this.dirty(plans.project(), old)) own = plans.take(project, meta);
     else {
       if (known) this.setLink(known.id, null); // mine goes on as a plan, and so as a file, of its own
-      plans.add(project);
+      own = plans.add(project, meta);
     }
     plans.keep();
     const id = plans.id(), file = nameOf(meta.path), follows = file === fileName(project.name, this.cloud.ext); // else renamed in Files: that name stays
     if (!id) throw new Error('This browser has no room left.');
     this.remember();
-    this.setLink(id, { id: meta.id, path: meta.path, rev, name: follows ? file : old?.name ?? null, asked: follows ? file : old?.asked ?? null, saved: this.mark(plans.project()), readonly: !meta.writable });
+    this.setLink(id, { ...plans.about?.(plans.project()), id: meta.id, path: meta.path, rev, name: follows ? file : old?.name ?? null, asked: follows ? file : old?.asked ?? null, saved: this.mark(own === true ? raw : plans.project()), readonly: !meta.writable });
     return meta.writable ? 'saved' : 'readonly';
   }
 
-  /** Bring one plan to its file. @param {string} id @returns {Promise<string>} what became of it */
+  /** Bring one plan to its file. When the server refuses it, that is about this plan and not about the one that is open. @param {string} id @returns {Promise<string>} what became of it */
   async save(id) {
+    try {
+      const state = await this.file(id), { plans } = this;
+      if (state === 'saved' && plans.beside && this.link(id)) {
+        try { await plans.beside(id === plans.id() ? plans.project() : plans.read(id), this.link(id), this.cloud, (l) => this.setLink(id, l)); }
+        catch (e) { if (e.status !== 403) throw e; } // only the folder is closed: the plan itself is saved
+      }
+      return state;
+    } catch (e) {
+      if (e.status !== 403) throw e;
+      const l = this.link(id);
+      if (l) { this.setLink(id, { ...l, readonly: true }); return 'readonly'; }
+      if (id === this.plans.id()) throw e;
+      return 'offline'; // no file yet, and none may be made: said when that plan is open
+    }
+  }
+
+  /** @param {string} id @returns {Promise<string>} */
+  async file(id) {
     const { plans, cloud } = this, now = id === plans.id(), live = now ? plans.project() : plans.read(id);
     if (!live) return 'saved';
     let l = this.link(id);
@@ -74,10 +104,18 @@ export class CloudSync {
     const name = fileName(live.name, cloud.ext), bare = !!plans.bare?.(live), changed = this.dirty(live, l);
     if (l && !changed && l.asked === name && !(bare && now)) return 'saved';
     const kept = this.mark(live);
-    if (l && bare) { this.heal(live, (await cloud.read(l.path)).project); if (now) this.remember(); }
+    if (l && bare) {
+      const m = await cloud.find(l);
+      if (!m) { this.setLink(id, { ...l, gone: true }); return 'gone'; }
+      l = this.moved(l, m); this.heal(live, (await cloud.read(l.path)).project); if (now) this.remember();
+    }
     const p = structuredClone(live), text = this.mark(p);
     if (!l) {
-      const m = await cloud.create(name, p);
+      const m = await cloud.create(name, p, async (path) => {
+        const there = await cloud.meta(path);
+        if (!there?.writable || plans.list().some((x) => this.link(x.id)?.id === there.id)) return false;
+        const x = await cloud.read(path); return this.reads(() => x.project) && !!x.project && this.mark(x.project) === text;
+      });
       if (!m) throw new Error('create');
       l = { id: m.id, path: m.path, rev: m.rev, name: nameOf(m.path), asked: name, saved: text };
     } else if (text !== l.saved) {
@@ -87,11 +125,15 @@ export class CloudSync {
     } else if (kept !== text) l = { ...l, bare: kept };
     this.setLink(id, l); // the plan is safe; a new name can wait for the next time
     if (l.asked !== name) {
-      if (l.name) { const path = await cloud.rename(l.path, name); l = { ...l, path, name: nameOf(path) }; }
+      // not allowed (a shared folder): the old name stays, and the plan is saved all the same
+      if (l.name) try { const path = await cloud.rename(l.path, name); l = { ...l, path, name: nameOf(path) }; } catch (e) { if (e.status !== 403) throw e; }
       this.setLink(id, { ...l, asked: name });
     }
     return 'saved';
   }
+
+  /** The link of a file that may have another place by now; renamed in Files: that name stays. */
+  moved(link, m) { return { ...link, path: m.path, name: nameOf(m.path) === link.name ? link.name : null }; }
 
   /** Write a plan over the version its link knows. Gives the new link, with `state` when that could not be done. */
   async replace(link, p, now) {
@@ -99,9 +141,11 @@ export class CloudSync {
     if (rev) return { ...link, rev };
     const m = await cloud.find(link);
     if (!m) return { ...link, state: 'gone' };
-    let l = { ...link, path: m.path, name: nameOf(m.path) === link.name ? link.name : null }; // renamed in Files: that name stays
+    let l = this.moved(link, m);
     if (m.rev !== l.rev) {
-      const x = await cloud.read(m.path), theirs = this.mark(x.project);
+      const x = await cloud.read(m.path);
+      if (!x.project || !this.reads(() => x.project)) return { ...l, state: 'conflict' };
+      const theirs = this.mark(x.project);
       if (!now || !this.mine.has(theirs)) return { ...l, state: 'conflict' };
       l = { ...l, rev: x.rev, saved: theirs };
     }

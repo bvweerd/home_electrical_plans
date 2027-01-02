@@ -29,7 +29,7 @@ const TEXTS = new Set(['name', 'label', 'circuit', 'note', 'rev', 'date', 'origi
   'address', 'property', 'client', 'designer', 'company', 'person', 'registration', 'by', 'instrument', 'key', 'text']);
 const IDS = new Set(['id', 'wallId', 'roomId', 'building', 'object', 'floorId', 'arc']);
 const TOKEN = /^[\w.,+:#/() ×-]{0,60}$/;
-const IMAGE = /^(data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]*|\.\.\/docs\/img\/[\w-]+\.png)$/;
+const IMAGE = /^(data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]*|examples\/[\w-]+\.png)$/;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const cleanId = (v) => String(v).replace(/[^\w.:-]/g, '_').slice(0, 80);
@@ -88,7 +88,7 @@ const map = (v, key, item) => Object.fromEntries(Object.entries(isObject(v) ? v 
 
 function cleanFloor(f) {
   const { walls, openings, rooms, fixtures, points, panels, background, routes, removed, ...rest } = f;
-  const c = { ...fields(rest), background: null };
+  /** @type {any} */ const c = { ...fields(rest), background: null };
   const given = { walls, openings, rooms, fixtures, points, panels };
   for (const k of KINDS) c[k] = list(given[k]).map(k === 'rooms' ? cleanRoom : (o) => cleanObject(o, OBJECTS[k])).filter(Boolean);
   if (isObject(background)) {
@@ -102,7 +102,7 @@ function cleanFloor(f) {
 
 function cleanBuilding(b) {
   const { floors, offset, ...rest } = b;
-  const c = { ...fields(rest), offset: isObject(offset) ? fields(offset) : { x: 0, y: 0 } };
+  /** @type {any} */ const c = { ...fields(rest), offset: isObject(offset) ? fields(offset) : { x: 0, y: 0 } };
   if (!isPoint(c.offset)) c.offset = { x: 0, y: 0 };
   c.floors = list(floors).filter(isObject).map(cleanFloor);
   return c;
@@ -138,7 +138,7 @@ function cleanMeasurements({ list: records, ...rest }) {
 export function sanitize(p, defaults = {}) {
   if (!isObject(p) || (p.buildings !== undefined && !Array.isArray(p.buildings))) throw new NotAProject('not a project');
   const { settings, buildings, overrides, revisions, details, measurements, ...rest } = p;
-  const out = { ...fields(rest), settings: cleanSettings(settings, defaults), overrides: map(overrides, (k) => k, (x) => fields(x)) };
+  /** @type {any} */ const out = { ...fields(rest), settings: cleanSettings(settings, defaults), overrides: map(overrides, (k) => k, (x) => fields(x)) };
   if (buildings) out.buildings = buildings.filter(isObject).map(cleanBuilding);
   if (isObject(details)) out.details = fields(details);
   if (isObject(measurements)) out.measurements = cleanMeasurements(measurements);

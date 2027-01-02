@@ -1,5 +1,5 @@
 // Line icons of the interface, in one style (24 × 24, stroke only). data-icon="undo" in index.html is filled by drawIcons().
-// This file is the same in all three apps (npm run common).
+// This file is the same in every app (npm run common).
 
 /** @type {Record<string, string>} */
 const ICONS = {

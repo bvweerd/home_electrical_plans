@@ -1,15 +1,15 @@
 // Editor state: the project, the current building/floor, selection, undo/redo, autosave and share links.
 // Changes go through commit() so that every edit can be undone and is saved.
-import { normalise, clone, findById, forLink, pictures } from '../core/model.js';
+import { normalise, findById, forLink } from '../core/model.js';
+import { encodeLink, decodeLink } from './common/share.js';
+import { bare, heal } from './shelf.js';
 
-const KEY = 'hep.project.v1';
 const MAX_HISTORY = 100;
 const HISTORY_SIZE = 60e6; // characters: a plan with photos is large, and every step of Undo holds all of it
-const MAX_SHARE = 20e6; // bytes of JSON in a share link: far above any house, below what stalls the browser
 
 export class Store {
-  /** @param {import('./shelf.js').Shelf | null} shelf in Nextcloud: a place for every plan; else there is one plan */
-  constructor(shelf = null) {
+  /** @param {import('./shelf.js').Shelf} shelf a place for every plan */
+  constructor(shelf) {
     this.shelf = shelf;
     this.project = null;
     this.buildingId = null;
@@ -19,21 +19,22 @@ export class Store {
     this.redoStack = [];
     this.listeners = new Set();
     this.saveTimer = null;
+    /** what became of the last save of the open plan (Shelf.save) @type {'all' | 'bare' | 'no'} */ this.kept = 'all';
+    this.told = 'all'; // what the user knows of it
   }
 
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit(what) { for (const fn of this.listeners) fn(what); }
 
   /**
-   * Open a project. The plan that was open can be brought back with Undo. shared: from a link, so it is not saved
-   * over the user's own plan until they change something (the link stays in the address bar until then).
-   * With a shelf every plan has its own place: `id` of one that is there, else a new place. It keeps the plans apart, so Undo
-   * does not go back to another one. same: a newer version of the open plan; the floor stays.
+   * Open a project in a place of its own on the shelf: `id` of one that is there, else a new place. Undo does not go back to
+   * another plan. shared: from a link, or the example: it gets a place with the first change (until then the link stays in the
+   * address bar). same: a newer version of the open plan; the floor stays.
    */
   load(project, { shared = false, id = null, same = false } = {}) {
     const next = normalise(project);
     this.flush(); // a waiting change belongs to the plan that goes away
-    const before = this.project ? JSON.stringify(this.project) : null;
+    if (!same) this.kept = this.told = 'all';
     this.project = next;
     if (!same || !this.project.buildings.some((b) => b.id === this.buildingId && b.floors.some((f) => f.id === this.floorId))) {
       const b = this.project.buildings[0];
@@ -41,8 +42,8 @@ export class Store {
       this.floorId = b.floors[0].id;
     }
     this.selected.clear();
-    this.undoStack = before && !this.shelf ? [before] : [];
-    if (this.shelf && !same) this.shelf.use(id ?? (shared ? null : this.shelf.newId()));
+    this.undoStack = [];
+    if (!same) this.shelf.use(id ?? (shared ? null : this.shelf.newId()));
     this.redoStack = [];
     if (!shared) this.save();
     this.emit('load');
@@ -124,7 +125,7 @@ export class Store {
   }
 
   save() {
-    if (this.shelf && !this.shelf.id) this.shelf.use(this.shelf.newId()); // the first change of an example: now it is a plan
+    if (!this.shelf.id) this.shelf.use(this.shelf.newId()); // the first change of an example: now it is a plan
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.saveNow(), 300);
   }
@@ -135,48 +136,35 @@ export class Store {
   saveNow() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
-    if (this.shelf) { this.full = !this.shelf.save(this.project); this.onSaved?.(); return; }
-    try { localStorage.setItem(KEY, JSON.stringify(this.project)); } catch { /* quota: background image too large */
-      try { const p = clone(this.project); for (const x of pictures(p)) x.src = null; localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* ignore */ }
-      this.onLost?.();
-    }
+    const kept = this.kept = this.shelf.save(this.project);
+    if (kept !== 'all' && kept !== this.told) this.onLost?.(kept);
+    this.told = kept;
     this.onSaved?.();
   }
 
-  static restore() {
-    try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch { return null; }
+  /** Is everything of the open plan kept in this browser? When the last save had no room, it is tried again: a plan can be gone since. */
+  safe() {
+    this.flush();
+    if (this.kept !== 'all' && this.shelf.id) this.saveNow();
+    return this.kept === 'all';
+  }
+
+  /**
+   * The open plan was saved in another tab: take that version over, or the last tab to save would undo the other. Not in the middle
+   * of something, or with a change of this tab that is about to be saved: then this one goes on. @returns {boolean} taken over
+   */
+  elsewhere(key, value) {
+    if (!this.project || !value || !this.shelf.mine(key) || this.gesture != null || this.saveTimer) return false;
+    let p;
+    try { p = JSON.parse(value); if (JSON.stringify(normalise(p)) === JSON.stringify(this.project)) return false; } catch { return false; } // damaged: keep ours
+    if (bare(p)) heal(p, this.project); // the other tab had no room for the pictures
+    this.load(p, { same: true, shared: true });
+    return true;
   }
 }
 
-// --- share links: deflate + base64url in the URL hash (see forLink for what is left out) -----------------------------
+// --- share links: the plan in the address after # (common/share.js; see forLink for what is left out) ---------------------
 
-const unb64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-
-/** Send bytes through a (de)compression stream; stops with an error above max bytes. */
-async function pipe(bytes, stream, max = Infinity) {
-  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
-  const parts = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > max) { await reader.cancel(); throw new Error('too large'); }
-    parts.push(value);
-  }
-  return new Uint8Array(await new Blob(parts).arrayBuffer());
-}
-
-export async function encodeShare(project) {
-  const bytes = new TextEncoder().encode(JSON.stringify(forLink(project)));
-  const z = await pipe(bytes, new CompressionStream('deflate-raw'));
-  let s = '';
-  for (let i = 0; i < z.length; i += 0x8000) s += String.fromCharCode(...z.subarray(i, i + 0x8000));
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export async function decodeShare(s) {
-  const z = unb64url(s);
-  const bytes = await pipe(z, new DecompressionStream('deflate-raw'), MAX_SHARE);
-  return JSON.parse(new TextDecoder().decode(bytes));
-}
+const MAX_SHARE = 20e6; // bytes of JSON in a share link: far above any house, below what stalls the browser
+export const encodeShare = (project) => encodeLink(forLink(project));
+export const decodeShare = (s) => decodeLink(s, MAX_SHARE);

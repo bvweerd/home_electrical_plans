@@ -49,6 +49,14 @@ export class Dialogs {
 
   close() { if (this.dlg.open) this.dlg.close(); }
 
+  /** The plans in this browser. @param {{ id: string, name: string, open: boolean }[]} list @returns {Promise<string | null>} 'open:id', 'copy:id', 'remove:id' or 'new' */
+  plans(list) {
+    const row = ({ id, name, open }) => `<li><button class="link" data-choice="open:${esc(id)}">${esc(name)}</button>${open ? ` <b>${esc(t('open now'))}</b>` : ''}<span class="acts"><button class="btn small" data-choice="copy:${esc(id)}" aria-label="${esc(`${t('Copy')}: ${name}`)}">${esc(t('Copy'))}</button>${open ? '' : `<button class="btn small" data-choice="remove:${esc(id)}" aria-label="${esc(`${t('Remove')}: ${name}`)}">${esc(t('Remove'))}</button>`}</span></li>`;
+    return this.open(`<h2>${esc(t('My plans'))}</h2>${list.length ? `<ul class="plans">${list.map(row).join('')}</ul>` : ''}
+<p class="muted">${esc(t('The plans are kept in this browser only. Save a plan as a file to keep it safe or to take it to another computer.'))}</p>
+<div class="buttons"><button class="btn" data-choice="new">${esc(t('New plan'))}</button><button class="btn primary" value="cancel" formnovalidate>${esc(t('Close'))}</button></div>`);
+  }
+
   /** Help: how to work with the drawing. */
   help() {
     const rows = [

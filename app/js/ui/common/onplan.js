@@ -1,6 +1,6 @@
 // Placing and moving on a plan: guides that line things up while they are dragged, the free space round a thing, a small bar
 // of buttons at what is selected, and dragging a tool out of the tool bar onto the plan. Lengths in the unit of the plan.
-// This file is the same in all three apps (npm run common).
+// This file is the same in every app (npm run common).
 
 /** @typedef {{ x0: number, y0: number, x1: number, y1: number }} Box */
 

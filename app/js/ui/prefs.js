@@ -1,5 +1,5 @@
 // How this person likes to work: kept in the browser, never in the plan (the plan stays the same for everyone who opens it).
-import { key } from './host.js';
+import { key } from './common/host.js';
 
 const KEY = 'hep.view';
 const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : null);

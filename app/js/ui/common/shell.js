@@ -1,5 +1,5 @@
 // What every app has around its own parts: menus that close after a choice, and a message with a button (Undo).
-// This file is the same in all three apps (npm run common).
+// This file is the same in every app (npm run common).
 
 /**
  * A menu (an element with `popover`): a choice closes it. A button with data-for presses another button: the one that has
@@ -36,4 +36,16 @@ export function download(name, content, type = 'application/json') {
   const a = document.createElement('a'), url = URL.createObjectURL(new Blob([content], { type }));
   a.href = url; a.download = name.replace(/[\\/:*?"<>|]+/g, '_'); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+let tried = false;
+/** Ask the browser to keep what is stored here, also when space is short. Firefox puts a question to the user: so only after a change, and at most once a month. @param {string} name where the day of the last time is kept */
+export async function persist(name) {
+  if (tried) return;
+  tried = true;
+  try {
+    if (await navigator.storage?.persisted?.() || Date.now() - (Number(localStorage.getItem(name)) || 0) < 30 * 864e5) return;
+    localStorage.setItem(name, String(Date.now()));
+    await navigator.storage?.persist?.();
+  } catch { /* not in this browser */ }
 }

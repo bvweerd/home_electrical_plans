@@ -62,13 +62,13 @@ again; the **+** button makes a new one. In Files on the web a click does the sa
 ## Inside
 
 `tools/nextcloud.mjs` puts `nextcloud/` (a page, a frame, the translations; no database), `app/`, `rules/` and `catalog/` together.
-The app runs in a frame, for its styles; it talks to WebDAV with the session of the page around it: `ui/cloud.js` (the requests),
-`ui/cloudsync.js` (what belongs to which file, and one safe save), `ui/cloudmenu.js` (the button, the questions). `ui/host.js` tells where the app
+The app runs in a frame, for its styles; it talks to WebDAV with the session of the page around it: `ui/common/cloud.js` (the requests),
+`ui/common/cloudsync.js` (what belongs to which file, and one safe save), `ui/common/cloudmenu.js` (the button, the questions). `ui/common/host.js` tells where the app
 runs and gives the address of a data file: not every web server hands out the `.yaml` and `.json` files of an app, so there they come
 through the controller. The folder `web/` has the version in its name, because browsers keep the files of apps for months. These
-four modules are the same in home_electrical_plans and timber_frame_construction (`test/cloudsync.test.mjs` of the first tests the safe save).
+modules are the same in every app ([shared.md](shared.md)); `test/cloudsync.test.mjs` of home_electrical_plans tests the safe save.
 
 For a new Nextcloud: raise `max-version` in `nextcloud/appinfo/info.xml` and `VERSION` in `tools/nextcloud-server.sh`, and run
 `npm run ui:nextcloud`. That installs a real Nextcloud in `.cache/nextcloud` and tries saving, two devices, sharing, moving, deleting and
-working without a network. A new version of pdf.js or Tesseract also goes into `LIBRARIES` of `nextcloud/lib/Service/Frame.php`.
+working without a network. A new version of pdf.js or Tesseract also goes into `LIBRARIES` of `nextcloud/lib/AppInfo/Application.php`.
 CI runs it in two halves and keeps the installed Nextcloud (before the app is in it) until `tools/nextcloud-server.sh` changes.

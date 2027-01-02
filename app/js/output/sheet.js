@@ -67,6 +67,6 @@ ${body}
 ${legend ? `<text x="${LEGEND_BOX.x}" y="${FRAME.y + 7}" font-size="4.2" font-weight="700">${esc(t('Legend'))}</text>` : ''}
 ${legend}
 ${meta.scale ? scaleBar(meta.scale, TB.x + 5, TB.y - 6) : ''}${north == null ? '' : northArrow(TB.x + TB.w - 9, TB.y - 9, north, t)}
-${titleBlock(project, meta, t)}
+${titleBlock(project, /** @type {any} */ (meta), t)}
 </svg>`;
 }

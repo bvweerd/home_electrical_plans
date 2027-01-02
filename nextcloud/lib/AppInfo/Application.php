@@ -25,6 +25,19 @@ class Application extends App implements IBootstrap {
 	/** Texts of l10n/. */
 	public const NAME = 'Electrical plans', NEW = 'New electrical plan', OPEN = 'Open in Electrical plans';
 
+	/** The folder of index.html in the site, and the public site: a share link holds the whole plan after the #, so it opens there, without an account here. */
+	public const HOME = 'app', SHARE = 'https://bvweerd.github.io/home_electrical_plans/app/';
+	/**
+	 * Other hosts: those that scripts come from, and those that the app asks something. To import a drawing the browser gets pdf.js and
+	 * Tesseract from jsDelivr, in the versions that ui/importer.js names; the drawing itself stays in the browser.
+	 */
+	public const LIBRARIES = ['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/', 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/', 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/'];
+	public const CONNECT = ['https://cdn.jsdelivr.net/npm/'];
+	/** Does the app ask the browser for the position? */
+	public const PLACE = false;
+	/** Addresses of this server that the app needs besides the usual ones: name => route. */
+	public const ROUTES = [];
+
 	public function __construct(array $urlParams = []) {
 		parent::__construct(self::APP_ID, $urlParams);
 	}

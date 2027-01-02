@@ -5,7 +5,7 @@ import { floorsOf, findById, uid, normalise } from '../core/model.js';
 import { nameOf } from './position.js';
 import { pin } from './edit.js';
 import { decodeShare } from './store.js';
-import { key } from './host.js';
+import { key } from './common/host.js';
 import { t } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

@@ -96,21 +96,15 @@ Values without a row are kept apart until the user deletes them. The limits stan
 - How somebody works (layers and locks per mode, snap, scrolling, width of the panel, what was placed last) is kept in the browser by `prefs.js`,
   never in the project.
 
-## Shared with the other two apps
+## Shared with the other apps
 
-The kitchen garden planner, the electrical planner and the building app look and work the same. `app/js/ui/common/` is byte for byte the
-same in all three: `icons.js` (one set of line icons), `shell.js` (menus, the message with *Undo*, a file to download) and `onplan.js`
-(guides, free space, the bar at what is selected, a tool dragged onto the plan). They know nothing of one app. To change one: change it
-here, run `npm run common -- --give` with the three repositories beside each other, and test all three. `npm run common` compares the files
-with `tools/common.json`; a test does the same, so that a change in one app only does not go unseen.
-Of the Nextcloud apps `nextcloud/lib/Direct/`, `DirectController.php` (opening from the phone app) and `nextcloud/js/files.js` are shared too; there
-only the PHP namespace differs. What an app calls itself, its files and its folder stand in `nextcloud/lib/AppInfo/Application.php`.
+The four apps are made the same way, and share modules, tools and the Nextcloud parts: [shared.md](shared.md).
 
 ## Nextcloud
 
-The same app runs inside Nextcloud ([nextcloud.md](nextcloud.md)): there every plan is a file. `ui/host.js` tells where it runs; names in
+The same app runs inside Nextcloud ([nextcloud.md](nextcloud.md)): there every plan is a file. `ui/common/host.js` tells where it runs; names in
 the browser's storage go through its `key` and addresses of data files through its `dataUrl`. `Store` then has a `Shelf` (`ui/shelf.js`), a
-place for every plan, instead of the one plan of the public site.
+place for every plan, as on the public site, where *My plans* (`plans()` in `main.js`) lists them.
 
 ## Tools
 
@@ -121,10 +115,11 @@ place for every plan, instead of the one plan of the public site.
 | `npm run prices` | the catalogue against today's prices at Bauhaus and Byggmax ([prices.md](prices.md)); by hand, not in CI |
 | `npm run snapshot` | summaries of the example and six houses against `tools/snapshots/` (`-- --update` to accept a change) |
 | `npm run detect` | generated houses drawn as images in varied styles; the detection must find the rooms back |
-| `npm run example` | re-imports `docs/img/example-floorplan.png`, a broker plan without dimensions; the scale follows from the doors, 0.9 m wide (`-- --write` updates `app/examples/example.json`) |
+| `npm run example` | re-imports `app/examples/example-floorplan.png`, a broker plan without dimensions; the scale follows from the doors, 0.9 m wide (`-- --write` updates `app/examples/example.json`) |
 | `npm run i18n` | every UI text has a Swedish and a Dutch translation (`-- -v` lists unused ones) |
 | `npm run ui` | Playwright (`test/ui/`): the core tasks on a desktop and a phone, every screen in three languages and dark mode; fails on console errors, calls to other sites, serious axe findings and sideways overflow. The report with a trace goes to `tools/out/` |
-| `npm run preload` | the `modulepreload` links in `app/index.html`, one for every module `main.js` needs, so the browser fetches them at once; run it after adding, removing or renaming a module (`npm run check` fails when they are out of date) |
+| `npm run types` | types in JSDoc, of everything but the editor (`ui/`) |
+| `npm run offline` | `app/sw.js`, the list of files for use without internet, and the `modulepreload` links in `app/index.html`, one for every module `main.js` needs, so the browser fetches them at once; run it after any change in `app/`, `rules/` or `catalog/` (`npm run check` fails when they are out of date) |
 | `npm run pages` | the landing page, a page per room and per subject of `tools/pages-texts.mjs` in English, Dutch and Swedish, and `sitemap.xml`: plain HTML, because the app shows search engines nothing. The drawings, points and groups are the app's own suggestions for the home in `tools/pages-home.mjs`; never edited by hand. A slug that is live stays. `google*.html` proves to Google Search Console who owns the site |
 | `npm run nextcloud`, `npm run ui:nextcloud` | packs the Nextcloud app; tries it in a real Nextcloud |
 | `npm run vendor` | copies js-yaml to `app/vendor/` |

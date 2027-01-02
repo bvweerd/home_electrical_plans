@@ -8,6 +8,9 @@
   <!-- Only own scripts and the pinned import libraries run, also in the report windows (they inherit this policy).
        The hash is the import map below; test/vendor.test.mjs checks it. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ds/xfGuIxXwF8qepgi4Esavv72uQ28EK/vomRqBt+do=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/ https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/; worker-src 'self' blob: https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/app.css">
   <script type="importmap">
   { "imports": { "js-yaml": "./vendor/js-yaml.mjs" } }
@@ -62,19 +65,22 @@
   <link rel="modulepreload" href="js/suggest/roomgeo.js">
   <link rel="modulepreload" href="js/ui/arrange.js">
   <link rel="modulepreload" href="js/ui/canvas.js">
-  <link rel="modulepreload" href="js/ui/cloud.js">
-  <link rel="modulepreload" href="js/ui/cloudmenu.js">
-  <link rel="modulepreload" href="js/ui/cloudsync.js">
+  <link rel="modulepreload" href="js/ui/common/cloud.js">
+  <link rel="modulepreload" href="js/ui/common/cloudmenu.js">
+  <link rel="modulepreload" href="js/ui/common/cloudsync.js">
   <link rel="modulepreload" href="js/ui/common/direct.js">
+  <link rel="modulepreload" href="js/ui/common/host.js">
+  <link rel="modulepreload" href="js/ui/common/i18n.js">
   <link rel="modulepreload" href="js/ui/common/icons.js">
+  <link rel="modulepreload" href="js/ui/common/offline.js">
   <link rel="modulepreload" href="js/ui/common/onplan.js">
+  <link rel="modulepreload" href="js/ui/common/share.js">
   <link rel="modulepreload" href="js/ui/common/shell.js">
   <link rel="modulepreload" href="js/ui/curve.js">
   <link rel="modulepreload" href="js/ui/dialogs.js">
   <link rel="modulepreload" href="js/ui/edit.js">
   <link rel="modulepreload" href="js/ui/finder.js">
   <link rel="modulepreload" href="js/ui/glyphs.js">
-  <link rel="modulepreload" href="js/ui/host.js">
   <link rel="modulepreload" href="js/ui/i18n.js">
   <link rel="modulepreload" href="js/ui/importer.js">
   <link rel="modulepreload" href="js/ui/main.js">
@@ -92,7 +98,7 @@
 <body>
   <header class="top">
     <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
-    <input id="projectName" class="pname" maxlength="120" data-t-title title="Project name">
+    <input id="projectName" class="pname" maxlength="120" data-t-title title="Project name"><button id="btnPlans" class="btn quiet icon" data-icon="down" data-t-title title="My plans"></button>
     <div class="history">
       <button id="btnUndo" class="btn quiet icon" data-icon="undo" data-t-title title="Undo (Ctrl+Z)"></button>
       <button id="btnRedo" class="btn quiet icon wide" data-icon="redo" data-t-title title="Redo (Ctrl+Y)"></button>

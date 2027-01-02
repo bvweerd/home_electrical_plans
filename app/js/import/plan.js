@@ -9,7 +9,7 @@ import { pointInPoly } from '../core/geom.js';
  * img: { width, height, data (RGBA) }. labels: [{ text, x, y }] in image pixels. rules: { rooms } (room_types.yaml).
  * Returns { floor, det }.
  */
-export function floorFromImage(img, { labels = [], rules, src = null, name = 'Ground floor', level = 0, options = {} } = {}) {
+export function floorFromImage(img, { labels = [], rules, src = null, name = 'Ground floor', level = 0, options = {} } = /** @type {any} */ ({})) {
   const det = detectPlan(img, options);
   const f = newFloor(name, level);
   f.background = src ? { src, x: 0, y: 0, scale: det.scale, w: img.width, h: img.height, opacity: 0.35 } : null;

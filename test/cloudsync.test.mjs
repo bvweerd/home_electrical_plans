@@ -1,15 +1,16 @@
 // A plan and its file in Nextcloud (ui/cloudsync.js), with a server in memory: what is written, and what never is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CloudSync } from '../app/js/ui/cloudsync.js';
-import { fileName, nameOf } from '../app/js/ui/cloud.js';
+import { CloudSync } from '../app/js/ui/common/cloudsync.js';
+import { fileName, nameOf } from '../app/js/ui/common/cloud.js';
 
 /** The files of a server, with the answers of ui/cloud.js. */
 class Server {
   constructor() { this.ext = '.p.json'; this.files = new Map(); this.n = 0; this.reads = 0; }
   put(id, path, project) { this.files.set(id, { id, path, rev: `r${++this.n}`, text: JSON.stringify(project), writable: true }); return this.files.get(id); }
   at(path) { return [...this.files.values()].find((f) => f.path === path); }
-  async create(name, project) { let path = `/f/${name}`; for (let i = 2; this.at(path); i++) path = `/f/${name.replace(this.ext, ` (${i})${this.ext}`)}`; return { ...this.put(`n${++this.n}`, path, project) }; }
+  async meta(path) { const f = this.at(path); return f ? { ...f } : null; }
+  async create(name, project, mine) { let path = `/f/${name}`; for (let i = 2; this.at(path); i++) { if (await mine?.(path)) return this.meta(path); path = `/f/${name.replace(this.ext, ` (${i})${this.ext}`)}`; } return { ...this.put(`n${++this.n}`, path, project) }; }
   async find({ id }) { return this.files.has(id) ? { ...this.files.get(id) } : null; }
   async read(path) { this.reads++; const f = this.at(path); return { rev: f.rev, project: JSON.parse(f.text) }; }
   async write(path, project, rev) { const f = this.at(path); return f?.rev === rev ? this.put(f.id, path, project).rev : null; }
@@ -91,4 +92,26 @@ test('a browser without room: pictures of plans that have a file go first, no pl
   assert.ok(bare(shelf.read(first))); assert.deepEqual(shelf.read(second), two);
   shelf.use(shelf.newId()); assert.ok(shelf.save(plan('Three'))); assert.ok(bare(shelf.read(shelf.id))); assert.deepEqual(shelf.read(second), two); // Two has no file yet: whole
   const back = shelf.read(first); heal(back, one); assert.deepEqual(back, one); assert.equal(shelf.ids().length, 3);
+});
+test('a new file of which the answer got lost is not made twice; an equal plan of this browser gets its own', async () => {
+  const server = new Server(), a = open(server), make = server.create.bind(server); a.plans.add({ name: 'House', v: 1 });
+  server.create = async (...x) => { await make(...x); throw new Error('network'); }; await assert.rejects(a.save()); server.create = make;
+  assert.equal(await a.save(), 'saved'); assert.equal(server.files.size, 1);
+  a.plans.add({ name: 'House', v: 1 }); assert.equal(await a.save(), 'saved'); assert.equal(server.files.size, 2);
+});
+test('a name that may not be given leaves the plan saved and writable', async () => {
+  const { server, a } = await start(); server.rename = async () => { throw Object.assign(new Error('403'), { status: 403 }); };
+  a.tab.project.name = 'Cabin'; assert.equal(await a.save(), 'saved'); a.change(6); assert.equal(await a.save(), 'saved'); assert.equal(server.get('/f/House.p.json').v, 6);
+});
+test('no room in the browser for the link: still one file', async () => {
+  const server = new Server(), a = open(server); a.plans.setLink = () => { throw new Error('full'); }; a.plans.add({ name: 'House', v: 1 }); const id = a.tab.id;
+  await a.save(); a.plans.add({ name: 'Other', v: 1 }); await a.sync.save(id); await a.sync.save(id); assert.equal(server.files.size, 1);
+});
+test('a damaged file is a conflict, never written over', async () => {
+  const { server, a } = await start(); server.put([...server.files.keys()][0], '/f/House.p.json', null); a.change(2); assert.equal(await a.save(), 'conflict'); assert.equal(server.get('/f/House.p.json'), null);
+});
+test('in the phone app a plan that was opened before uses the key of now', async () => {
+  const { withKey } = await import('../app/js/ui/common/direct.js'), asked = [];
+  const C = withKey(class { async call(method, path) { asked.push(path); return { status: 200, ok: true, json: async () => ({ id: '7', name: 'A.p.json' }) }; } }, { direct: '/apps/x/direct/new' });
+  await new C().meta('/apps/x/direct/old/files/7/A.p.json'); assert.deepEqual(asked, ['/apps/x/direct/new/files/7/A.p.json?about=1']);
 });

@@ -41,7 +41,7 @@
      "level": 0,
      "ceiling": null,
      "background": {
-      "src": "../docs/img/example-floorplan.png",
+      "src": "examples/example-floorplan.png",
       "x": 0,
       "y": 0,
       "scale": 90.58823529411765,

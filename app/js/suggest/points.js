@@ -26,7 +26,7 @@ export function ceilingPoint(type, p, room, extra = {}) {
 /** Context for one room: geometry, the fixtures in it, points so far, and placement helpers. */
 export class RoomPlanner {
   constructor({ project, floor, room, rules, fixtures, points }) {
-    Object.assign(this, { project, floor, room, rules, settings: project.settings });
+    this.project = project; this.floor = floor; this.room = room; this.rules = rules; this.settings = project.settings;
     this.E = roomEdges(floor, room);
     this.fixtures = fixtures.filter((f) => f.roomId === room.id || pointInPoly(f, room.poly));
     this.points = points; // all points of the floor (existing + new)

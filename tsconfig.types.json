@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "allowJs": true, "checkJs": true, "noEmit": true, "strict": true, "noImplicitAny": false, "strictNullChecks": false, "useUnknownInCatchVariables": false,
+    "target": "ESNext", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ESNext", "DOM", "DOM.Iterable"], "types": [], "skipLibCheck": true
+  },
+  "include": ["app/js/core/**/*.js", "app/js/import/**/*.js", "app/js/suggest/**/*.js", "app/js/analysis/**/*.js", "app/js/output/**/*.js", "app/js/ui/common/**/*.js"]
+}

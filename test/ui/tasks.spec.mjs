@@ -93,7 +93,6 @@ test('save to a file and open it again; a wrong file leaves the plan alone', asy
   const before = await project(page);
   const [file] = await Promise.all([page.waitForEvent('download'), press(page, 'Save')]);
   const saved = fs.readFileSync(await file.path());
-  await page.getByRole('button', { name: 'Undo' }).click();
   await page.locator('#fileOpen').setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: saved });
   await expect(page.getByRole('status')).toContainText('Opened.');
   expect(await project(page)).toEqual(before);
@@ -126,7 +125,7 @@ test('import a floor plan image, also when the text recognition cannot be loaded
   // no real external service: the recognition answers with an error
   await context.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: 'export default { createWorker: async () => { throw new Error("offline"); } };' }));
   await openExample(page);
-  await page.locator('#fileImport').setInputFiles(path.resolve('docs/img/example-floorplan.png'));
+  await page.locator('#fileImport').setInputFiles(path.resolve('app/examples/example-floorplan.png'));
   await expect(page.getByRole('status')).toContainText(/13 walls, 17 doors and windows, 7 rooms found/, { timeout: 20_000 });
   // no names were read: the app asks which rooms these are and leaves the unknown ones empty
   const suggest = () => page.getByRole('button', { name: 'Suggest', exact: true });

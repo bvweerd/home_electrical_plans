@@ -147,7 +147,7 @@ function furnishKitchen(floor, room, rules, E, mine) {
     if (best) {
       const L = Math.min(best.sp[1] - best.sp[0], 4.8);
       const s0 = best.sp[0];
-      const wt = fixtureOnEdge('worktop', best.e, s0 + L / 2, room, { w: L, d: 0.6 });
+      /** @type {any} */ const wt = fixtureOnEdge('worktop', best.e, s0 + L / 2, room, { w: L, d: 0.6 });
       wt.s0 = s0; wt.s1 = s0 + L;
       out.push(wt);
       worktops = [wt];

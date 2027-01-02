@@ -26,12 +26,13 @@ use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 
 /**
  * The app inside the Nextcloud app of a phone, where a page has no session: the key in the address says who it is (Direct/Keys.php).
  * It gives the plans in the folder of the opened file and nothing else. The answers are those of WebDAV, as far as
- * ui/cloud.js uses it: If-Match, 412, OC-ETag (ui/common/direct.js).
+ * ui/common/cloud.js uses it: If-Match, 412, OC-ETag (ui/common/direct.js).
  */
 class DirectController extends Controller {
 	/** Names of their own: a field of the plan that is sent, such as id, would go before the one in the address. */
@@ -44,6 +45,7 @@ class DirectController extends Controller {
 		private IRootFolder $root,
 		private IUserSession $session,
 		private IURLGenerator $urls,
+		private ILockingProvider $locks,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -77,7 +79,7 @@ class DirectController extends Controller {
 	public function create(string $planKey): Response {
 		return $this->with($planKey, function (File $file, IUser $user, Folder $folder): Response {
 			$text = $this->body($folder);
-			return new JSONResponse($this->about($folder->newFile($this->free($folder, (string)$this->request->getParam('called')), $text), $user));
+			return $this->alone($folder->getId(), fn (): Response => new JSONResponse($this->about($folder->newFile($this->free($folder, (string)$this->request->getParam('called')), $text), $user)));
 		});
 	}
 
@@ -102,12 +104,15 @@ class DirectController extends Controller {
 	#[FrontpageRoute(verb: 'PUT', url: '/direct/{planKey}/files/{planId}/{planName}', requirements: self::FILE)]
 	public function write(string $planKey, int $planId): Response {
 		return $this->with($planKey, function (File $file, IUser $user, Folder $folder) use ($planId): Response {
-			$plan = $this->find($folder, $planId);
-			if ($this->rev($plan) !== $this->request->getHeader('If-Match')) {
-				return new JSONResponse([], Http::STATUS_PRECONDITION_FAILED);
-			}
-			$plan->putContent($this->body($folder));
-			return new JSONResponse([], 200, ['OC-ETag' => $this->rev($this->find($folder, $planId))]);
+			$text = $this->body($folder);
+			return $this->alone($planId, function () use ($folder, $planId, $text): Response {
+				$plan = $this->find($folder, $planId);
+				if ($this->rev($plan) !== $this->request->getHeader('If-Match')) {
+					return new JSONResponse([], Http::STATUS_PRECONDITION_FAILED);
+				}
+				$plan->putContent($text);
+				return new JSONResponse([], 200, ['OC-ETag' => $this->rev($this->find($folder, $planId))]);
+			});
 		});
 	}
 
@@ -117,12 +122,15 @@ class DirectController extends Controller {
 	#[FrontpageRoute(verb: 'POST', url: '/direct/{planKey}/files/{planId}/{planName}', requirements: self::FILE)]
 	public function rename(string $planKey, int $planId): Response {
 		return $this->with($planKey, function (File $file, IUser $user, Folder $folder) use ($planId): Response {
-			$plan = $this->find($folder, $planId);
-			$to = (string)$this->request->getParam('called');
-			if ($plan->getName() !== $to) {
-				$plan->move($folder->getPath() . '/' . $this->free($folder, $to));
-			}
-			return new JSONResponse($this->about($this->find($folder, $planId), $user));
+			// also the lock of write(): that one has to write to the place it looked at
+			return $this->alone($folder->getId(), fn (): Response => $this->alone($planId, function () use ($folder, $planId, $user): Response {
+				$plan = $this->find($folder, $planId);
+				$to = (string)$this->request->getParam('called');
+				if ($plan->getName() !== $to) {
+					$plan->move($folder->getPath() . '/' . $this->free($folder, $to));
+				}
+				return new JSONResponse($this->about($this->find($folder, $planId), $user));
+			}));
 		});
 	}
 
@@ -194,6 +202,21 @@ class DirectController extends Controller {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		} finally {
 			$this->session->setVolatileActiveUser($before);
+		}
+	}
+
+	/**
+	 * Look and then write, without another phone in between: that one gets 423 and tries again (ui/common/cloudmenu.js). The lock has a
+	 * name of its own, because Nextcloud takes the lock of the file itself while it writes. A write through WebDAV does not wait for it.
+	 * @param \Closure(): Response $do
+	 */
+	private function alone(int $id, \Closure $do): Response {
+		$lock = 'files/' . md5(Application::APP_ID . '/direct/' . $id);
+		$this->locks->acquireLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
+		try {
+			return $do();
+		} finally {
+			$this->locks->releaseLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
 		}
 	}
 

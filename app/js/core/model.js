@@ -91,7 +91,7 @@ export function newProject(name = 'New project') {
 
 /** Clean a project from outside (see sanitize.js) and fill missing fields (older files, hand-written JSON). */
 export function normalise(input) {
-  const p = sanitize(input, defaultSettings());
+  const p = /** @type {any} */ (sanitize(input, defaultSettings()));
   p.version ??= VERSION;
   p.name ??= 'Project';
   p.settings = { ...defaultSettings(), ...p.settings };
