@@ -11,14 +11,15 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), LIST = 'tools/common.json', JS = 'app/js/ui/common';
 const FOLDERS = [JS, 'nextcloud/lib/Direct', 'nextcloud/js'];
 const ALSO = ['.githooks/pre-commit', 'docs/shared.md', 'eslint.config.mjs', 'nextcloud/lib/Controller/DirectController.php', 'nextcloud/lib/Controller/PageController.php', 'nextcloud/lib/Service/Frame.php', 'site/nextcloud.sh',
-  'tools/common.mjs', 'tools/nextcloud-server.sh', 'tools/nextcloud.mjs', 'tools/offline.mjs', 'tools/preload.mjs', 'tools/layers.mjs', 'tools/serve.mjs', 'tools/sw-off.js', 'tools/worker.js'];
+  'tools/common.mjs', 'tools/fakexr.js', 'tools/nextcloud-server.sh', 'tools/nextcloud.mjs', 'tools/offline.mjs', 'tools/preload.mjs', 'tools/layers.mjs', 'tools/serve.mjs', 'tools/sw-off.js', 'tools/worker.js'];
 /** @type {Record<string, { php: string, id: string, js?: string }>} the repositories: the namespace of their PHP, their name in Nextcloud, the folder of the modules */
 const APPS = {
   moestuin_planner: { php: 'Moestuin', id: 'moestuin' }, home_electrical_plans: { php: 'HomeElectricalPlans', id: 'home_electrical_plans' },
   timber_frame_construction: { php: 'TimberFrameConstruction', id: 'timber_frame_construction' }, Buildplans: { php: 'Buildplans', id: 'buildplans', js: 'configurator/js/app/common' },
 };
-/** What Buildplans does not take: it has layers, preload links, icons and menus of its own. */
-const PART = { Buildplans: /\/(icons|onplan)\.js$|^tools\/(preload|layers|serve)\.mjs$/ };
+/** What an app does not take: Buildplans has layers, preload links, icons and menus of its own; home_electrical_plans draws its 3D without three.js, so no augmented
+ *  reality; the garden has a stage of its own for it. */
+const PART = { Buildplans: /\/(icons|onplan)\.js$|^tools\/(preload|layers|serve)\.mjs$/, home_electrical_plans: /\/(ar|align|arstage|fakexr)\.js$/, moestuin_planner: /\/arstage\.js$/ };
 const any = (/** @type {(string)[]} */ names) => `(?:${names.join('|')})`, REPO = any(Object.keys(APPS)), ID = any(Object.values(APPS).map((a) => a.id)), PHP = any(Object.values(APPS).map((a) => a.php));
 /** The text as it is in one app. @param {string} text @param {string} repo */
 const as = (text, repo) => {

@@ -43,6 +43,8 @@ change it in moestuin_planner, run `npm run common -- --give` there with the fou
 in each, and test all four. A test fails in an app where such a file is different. Buildplans has its own icons, layers check and
 preload links.
 
+- `ar.js`, `align.js` (not in home_electrical_plans, which has no three.js): a model put down through the camera of a phone. `arstage.js` makes a model in mm
+  ready for it; the garden has its own scene, so for that file run `--give` in timber_frame_construction.
 - `host.js` tells where the app runs, `i18n.js` translates, `share.js` packs a plan in a link, `shell.js` has menus, messages and downloads.
 - `cloud.js` (requests), `cloudsync.js` (which plan is which file, and one save that never overwrites) and `cloudmenu.js` (the button and the
   questions) keep every plan as a file in Nextcloud. When two people changed the same plan, the user chooses, and both stay.
