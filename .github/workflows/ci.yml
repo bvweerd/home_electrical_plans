@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -18,9 +18,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run check
       - run: npm run snapshot
@@ -39,7 +40,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
@@ -57,7 +58,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
       - run: npm ci
       - run: npx playwright install --only-shell chromium
@@ -75,8 +76,17 @@ jobs:
           path: .cache/nextcloud
           key: ${{ steps.installed.outputs.cache-primary-key }}
       - run: npm run ui:nextcloud -- --shard=${{ matrix.part }}/2
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --no-banner
+
   release: # the package that site/nextcloud.sh installs: only of what passed every test
-    needs: [checks, ui, nextcloud]
+    needs: [checks, ui, nextcloud, secrets]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -88,7 +98,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
       - run: npm ci
       - run: npm run nextcloud
@@ -98,5 +108,6 @@ jobs:
         run: |
           notes="Made from ${GITHUB_SHA::7}. Install or update: docs/nextcloud.md"
           gh release view nextcloud >/dev/null 2>&1 || gh release create nextcloud --target "$GITHUB_SHA" --title "Nextcloud app" --notes "$notes"
-          gh release upload nextcloud dist/home_electrical_plans.tar.gz --clobber
+          (cd dist && sha256sum home_electrical_plans.tar.gz > home_electrical_plans.tar.gz.sha256)
+          gh release upload nextcloud dist/home_electrical_plans.tar.gz.sha256 dist/home_electrical_plans.tar.gz --clobber
           gh release edit nextcloud --notes "$notes"

@@ -43,7 +43,6 @@ const ICONS = {
   remove: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>',
   copy: '<path d="M8 8h12v12H8zM16 8V4H4v12h4"/>',
   compare: '<path d="M4 5h6v14H4zM14 5h6v14h-6z"/>',
-  drive: '<path d="M8.5 4h7l5.5 10-3 6H6l-3-6zM3 14h17.5M8.5 4l6 10M15.5 4L9.5 14"/>',
   select: '<path d="M6 3l12 9-5.5 1.2L9.5 19z"/>',
   exterior: '<path d="M4 20V4h16M8 20V8h12"/>',
   interior: '<path d="M4 4h16v16H4zM12 4v16"/>',

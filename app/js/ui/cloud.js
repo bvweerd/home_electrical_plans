@@ -5,8 +5,12 @@ const PROPS = '<oc:fileid/><d:getetag/><d:getlastmodified/><oc:permissions/><oc:
 const xml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const folderOf = (path) => path.slice(0, path.lastIndexOf('/'));
 export const nameOf = (path) => decodeURIComponent(path.slice(path.lastIndexOf('/') + 1));
-/** A file name without the characters that Nextcloud or Windows refuse. @param {string} name @param {string} ext */
-export const fileName = (name, ext) => `${String(name ?? '').replace(/[\\/:*?"<>|\p{Cc}]+/gu, '-').replace(/^[\s.]+|[\s.]+$/g, '').slice(0, 120) || 'Plan'}${ext}`;
+/** A file name without the characters that Nextcloud or Windows refuse, at most 120 characters and 250 bytes (a disk takes 255). @param {string} name @param {string} ext */
+export const fileName = (name, ext) => {
+  const cs = [...String(name ?? '').replace(/[\\/:*?"<>|\p{Cc}]+/gu, '-').replace(/^[\s.]+|[\s.]+$/g, '')].slice(0, 120), size = (x) => new TextEncoder().encode(x).length;
+  while (size(cs.join('') + ext) > 250) cs.pop();
+  return `${cs.join('') || 'Plan'}${ext}`;
+};
 
 /** @typedef {{ id: string, path: string, rev: string, time: number, writable: boolean, owner: string | null }} Meta */
 

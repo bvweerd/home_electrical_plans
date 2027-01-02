@@ -91,6 +91,10 @@ main() {
   if [ -z "$package" ]; then
     tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT; package=$tmp
     curl -fsSL --retry 3 "$PACKAGE_URL" -o "$package" || stop "could not download $PACKAGE_URL"
+    # the checksum published beside it: a package that is damaged on the way, or replaced without it, is not installed
+    sum=$(curl -fsSL --retry 3 "$PACKAGE_URL.sha256" 2>/dev/null | cut -d' ' -f1) || sum=
+    if [ -z "$sum" ]; then echo "! no checksum published for this package: not verified" >&2
+    elif [ "$(sha256sum "$package" | cut -d' ' -f1)" != "$sum" ]; then stop "the package is not the one that was published (checksum): try again in a few minutes"; fi
   fi
   [ -r "$package" ] || stop "no package $package"
   package=$(realpath "$package")
