@@ -9,7 +9,7 @@ const FILES = {
   'app/css/app.css': '5b492c933ab79fc29b4c',
   'app/examples/example-floorplan.png': '46626e0aee2d4c8c59ad',
   'app/examples/example.json': 'cd8006184e3761e708c3',
-  'app/i18n/nl.json': '758551f6d8a29a092d4e',
+  'app/i18n/nl.json': '6edd5006bbed13b76def',
   'app/i18n/sv.json': '639dd173f8a7a1b1d81f',
   'app/icons/icon-192.png': '517ee3d598d43b59ff61',
   'app/icons/icon-512.png': '04bfa11e3d945d1620bd',

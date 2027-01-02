@@ -108,7 +108,7 @@ test('the picture under a plan is in the file, and comes back when the browser h
 });
 test('languages, the report and the drawings work inside Nextcloud', async ({ device }) => {
   const a = await begin(device);
-  await a.app.locator('#menuBtn').click(); await a.app.locator('#lang').selectOption('nl'); await expect(a.app.locator('#cloud')).toContainText('Bewaard'); await expect(a.app.locator('#btnSave')).toHaveText('Downloaden');
+  await a.app.locator('#menuBtn').click(); await a.app.locator('#lang').selectOption('nl'); await expect(a.app.locator('#cloud')).toContainText('Opgeslagen'); await expect(a.app.locator('#btnSave')).toHaveText('Downloaden');
   for (const b of ['#btnReport', '#btnDrawings']) { await a.app.locator('#outBtn').click(); const [w] = await Promise.all([a.context.waitForEvent('page'), a.app.locator(b).click()]); await expect(w.locator('#print')).toBeVisible(); await expect(w.locator('svg').first()).toBeVisible(); await w.close(); }
   await expect(a.app.locator('a[href*="bvweerd.github.io"]').first()).toHaveAttribute('href', /^https:\/\/bvweerd\.github\.io\//);
 });
