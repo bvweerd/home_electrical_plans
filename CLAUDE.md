@@ -33,7 +33,7 @@ what holds for all four apps: `docs/shared.md`.
 
 ## Before every commit
 
-`npm test && npm run check && npm run types && npm run snapshot && npm run i18n`; after import changes also `npm run detect` and
+`npm test && npm run check && npm run types && npm run lint && npm run snapshot && npm run i18n`; after import changes also `npm run detect` and
 `npm run example`; after any change in `app/`, `rules/` or `catalog/` `npm run offline`, as the last step; after a change of
 the suggestions, `rules/`, a drawing or its texts `npm run pages` (`check` fails without it); after UI changes `npm run ui`. A deliberate change of output: `npm run snapshot -- --update`, in its own
 commit.

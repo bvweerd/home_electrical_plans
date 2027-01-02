@@ -1,6 +1,6 @@
 // Every screen, language and colour scheme: accessible (axe), no sideways overflow, no missing texts.
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, openExample, clickPlan, floor, press } from './app.mjs';
+import { test, expect, openExample, clickPlan, floor } from './app.mjs';
 
 async function check(page, what) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

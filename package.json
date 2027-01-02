@@ -4,6 +4,8 @@
   "type": "module",
   "description": "Plan Swedish home electrical installations from a floor plan",
   "scripts": {
+    "lint": "eslint .",
+    "prepare": "git config core.hooksPath .githooks",
     "common": "node tools/common.mjs",
     "test": "node --test test/*.test.mjs",
     "check": "node tools/check.mjs && node tools/layers.mjs && node tools/offline.mjs --check && node tools/pages.mjs --check",
@@ -23,7 +25,10 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
     "js-yaml": "5.6.1",
     "pngjs": "7.0.0",
     "typescript": "7.1.2"

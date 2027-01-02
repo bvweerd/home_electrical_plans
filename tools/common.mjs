@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), LIST = 'tools/common.json', JS = 'app/js/ui/common';
 const FOLDERS = [JS, 'nextcloud/lib/Direct', 'nextcloud/js'];
-const ALSO = ['docs/shared.md', 'nextcloud/lib/Controller/DirectController.php', 'nextcloud/lib/Controller/PageController.php', 'nextcloud/lib/Service/Frame.php', 'site/nextcloud.sh',
+const ALSO = ['.githooks/pre-commit', 'docs/shared.md', 'eslint.config.mjs', 'nextcloud/lib/Controller/DirectController.php', 'nextcloud/lib/Controller/PageController.php', 'nextcloud/lib/Service/Frame.php', 'site/nextcloud.sh',
   'tools/common.mjs', 'tools/nextcloud-server.sh', 'tools/nextcloud.mjs', 'tools/offline.mjs', 'tools/preload.mjs', 'tools/layers.mjs', 'tools/serve.mjs', 'tools/sw-off.js', 'tools/worker.js'];
 /** @type {Record<string, { php: string, id: string, js?: string }>} the repositories: the namespace of their PHP, their name in Nextcloud, the folder of the modules */
 const APPS = {

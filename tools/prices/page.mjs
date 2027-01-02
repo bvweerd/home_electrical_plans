@@ -15,11 +15,8 @@ function bauhausOld(html) {
   const marks = [...html.matchAll(/data-price-amount="([\d.]+)"\s+data-price-type="(finalPrice|oldPrice)"/g)];
   const first = marks.findIndex((m) => m[2] === 'finalPrice');
   if (first < 0) return null;
-  for (const m of marks.slice(first + 1)) {
-    if (m[2] === 'finalPrice') return null;
-    return number(m[1]);
-  }
-  return null;
+  const next = marks[first + 1];
+  return next?.[2] === 'oldPrice' ? number(next[1]) : null;
 }
 
 /** Byggmax writes the old price into the template of the crossed-out price; without a sale it equals the price. */

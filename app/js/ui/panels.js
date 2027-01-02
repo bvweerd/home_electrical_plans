@@ -6,7 +6,7 @@ import { panelLayoutSVG, singleLineSVG, deviceRows, deviceCSV } from '../output/
 import { bomHTML, bomCSV, wholesaleCSV, labourHTML, bomSummary } from '../output/bomview.js';
 import { messageText } from '../output/report.js';
 import { boardShort, roomText, PROGRESS, PROGRESS_ORDER } from '../output/drawing.js';
-import { RATINGS, feedSettings } from '../analysis/circuits.js';
+import { RATINGS } from '../analysis/circuits.js';
 import { MARKS, ZERO, META, setMeasured, setMeta, dropMeasured } from '../analysis/measure.js';
 import { TESTS, MARK, VISUAL_ITEMS, measuredSummary, rcdName, rcdKind, lostText, valueText } from '../output/documents.js';
 import { pin, setWallLength, roomAtPoint } from './edit.js';

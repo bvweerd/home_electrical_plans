@@ -41,7 +41,6 @@ function longestSpan(e, room, rules, extra) {
   return sp.sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0] ?? null;
 }
 
-const windowSpans = (e) => e.openings.filter((o) => o.o.kind === 'window').map((o) => [o.s0 - 0.1, o.s1 + 0.1]);
 /** Depth of the room in front of an edge (distance to the opposite side, sampled at the middle). */
 function depthFrom(e, room) {
   const mid = posOn(e, e.len / 2);

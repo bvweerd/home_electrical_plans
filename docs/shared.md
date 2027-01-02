@@ -20,7 +20,8 @@ every app (`npm run common`); what only one app needs is in its `CLAUDE.md` and 
 | | |
 |---|---|
 | `npm run check` | layers and the domain: every example or design without errors |
-| `npm run types` | types in JSDoc |
+| `npm run types` | types in JSDoc, without the interface in two of them |
+| `npm run lint` | names that do not exist or are there twice, and what nobody uses, in every file (`eslint.config.mjs`); nothing about form |
 | `npm run layers` | which module may import what, no cycles, no module that became too large |
 | `npm run i18n` (Buildplans also: `translation`) | every text in Dutch and Swedish |
 | `npm run ui` (Buildplans also: `uitest`; the timber frame designer: `ui:panel`) | the tasks of a person in a real browser |
@@ -30,6 +31,9 @@ every app (`npm run common`); what only one app needs is in its `CLAUDE.md` and 
 | `npm run common` | compares the shared files with `tools/common.json` |
 
 Unit tests run with `npm test`; the timber frame designer has them in `npm run check`.
+
+Before every commit git runs `.githooks/pre-commit`: lint of the files in it and `npm run offline -- --check`, a few seconds. `npm install` switches
+it on.
 
 ## Shared files
 

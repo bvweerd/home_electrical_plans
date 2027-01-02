@@ -72,7 +72,7 @@ export function triangles(poly) {
 /** Every conduit as a line in space, in site coordinates: [{ key (group or 'data'), kind, floorIds, from, to, path: [{ x, y, z }] }]. */
 export function runLines(project, analysis) {
   const where = new Map(), floors = new Map();
-  for (const { building: b, floor: f } of floorsOf(project)) {
+  for (const { floor: f } of floorsOf(project)) {
     floors.set(f.id, { f, H: ceilingOf(project, f) });
     for (const o of [...f.points, ...f.panels]) where.set(o.id, levelZ(f) + (o.h ?? ceilingOf(project, f)));
   }

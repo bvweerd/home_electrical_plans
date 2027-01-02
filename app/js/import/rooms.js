@@ -33,10 +33,8 @@ export function roomAt(floor, p, { cell = CELL } = {}) {
   const label = new Int32Array(gw * gh);
   const stack = [sy * gw + sx];
   label[stack[0]] = 1;
-  let n = 0;
   while (stack.length) {
     const i = stack.pop();
-    n++;
     const x = i % gw, y = (i - x) / gw;
     if (x === 0 || y === 0 || x === gw - 1 || y === gh - 1) return null; // leaks out: walls not closed
     for (const j of [i - 1, i + 1, i - gw, i + gw]) if (!solid[j] && !label[j]) { label[j] = 1; stack.push(j); }
