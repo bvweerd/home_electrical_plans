@@ -10,7 +10,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   timeout: 30_000,
   expect: { timeout: 5_000 },
-  reporter: 'list',
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: { baseURL: `http://127.0.0.1:${PORT}/app/`, locale: 'en-GB', screenshot: 'only-on-failure', trace: 'retain-on-failure', launchOptions: { executablePath: process.env.CHROMIUM || undefined } },
   webServer: { command: `node tools/serve.mjs ${PORT}`, url: `http://127.0.0.1:${PORT}/app/`, reuseExistingServer: false },
   projects: [

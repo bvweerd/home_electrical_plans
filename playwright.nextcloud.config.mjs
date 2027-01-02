@@ -1,7 +1,7 @@
 // npm run ui:nextcloud: the app inside a real Nextcloud (tools/nextcloud-server.sh; the first time it downloads 240 MB).
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
-  testDir: 'test/nextcloud', outputDir: 'tools/out/nextcloud', workers: 3, fullyParallel: true, forbidOnly: !!process.env.CI, timeout: 60_000, expect: { timeout: 15_000 }, reporter: 'list',
+  testDir: 'test/nextcloud', outputDir: 'tools/out/nextcloud', workers: 3, fullyParallel: true, forbidOnly: !!process.env.CI, timeout: 60_000, expect: { timeout: 15_000 }, reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: {
     actionTimeout: 15_000,
     locale: 'en-GB', timezoneId: 'Europe/Amsterdam', viewport: { width: 1280, height: 860 }, screenshot: 'only-on-failure',
