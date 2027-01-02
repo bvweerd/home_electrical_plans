@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { test as base, expect } from '@playwright/test';
 
 const ID = 'home_electrical_plans', FOLDER = 'Electrical plans', EXT = '.elplan.json', BASE = 0;
@@ -114,8 +115,9 @@ test('languages, the report and the drawings work inside Nextcloud', async ({ de
 test('without an account there is nothing to see', async ({ page }) => {
   for (const p of ['', 'frame']) { await page.goto(`${SITE}/index.php/apps/${ID}/${p}`); await expect(page.locator('#user')).toBeVisible(); }
   // the translations and rules are public, as in the repository: the page in the app of a phone has no session. Nothing else is there
-  const data = async (name) => (await fetch(`${SITE}/index.php/apps/${ID}/data/${name}`, { redirect: 'manual' })).status;
-  expect(await data('nl')).toBe(200); for (const name of ['nothing', '..%2Findex', '..%2F..%2Fappinfo%2Finfo', 'nl.json']) expect(await data(name), name).toBe(404);
+  const now = fs.readFileSync(`dist/${ID}/web/current`, 'utf8').trim(), data = async (name, version = now) => (await fetch(`${SITE}/index.php/apps/${ID}/data/${version}/${name}`, { redirect: 'manual' })).status;
+  expect(await data('app/i18n/nl.json')).toBe(200); expect(await data('app/i18n/nl.json', 'older')).toBe(404);
+  for (const name of ['app/i18n/nothing.json', 'nl', 'app/js/ui/main.js', '..%2Fcurrent', '..%2F..%2Fappinfo%2Finfo.xml', 'app/..%2F..%2F..%2Fappinfo/info.json']) expect(await data(name), name).toBe(404);
 });
 
 // --- the app of a phone: no session, only a key in the address (nextcloud/lib/Controller/DirectController.php) ------------
