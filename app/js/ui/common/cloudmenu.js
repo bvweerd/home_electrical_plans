@@ -189,9 +189,7 @@ export function cloudMenu({ button, ext, folder, photos, hint, loose, shown, pla
     if (act === 'new') plans.fresh(); else if (act === 'local') plans.open(id);
     if (act === 'again') await apart(/** @type {string} */ (plans.id()));
     if (act === 'choose') { asked = null; queue(() => guard(choose)); }
-    if (act === 'file' && (id !== l?.id || l.gone)) {
-      await pick(/** @type {import('./cloud.js').Meta} */ (files?.find((x) => x.id === id)));
-    }
+    if (act === 'file' && (id !== l?.id || l.gone)) await pick(/** @type {import('./cloud.js').Meta} */ (files?.find((x) => x.id === id)));
   }
 
   /** The app calls this after every change and after opening a plan. */
