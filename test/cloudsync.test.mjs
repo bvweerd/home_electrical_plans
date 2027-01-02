@@ -115,3 +115,22 @@ test('in the phone app a plan that was opened before uses the key of now', async
   const C = withKey(class { async call(method, path) { asked.push(path); return { status: 200, ok: true, json: async () => ({ id: '7', name: 'A.p.json' }) }; } }, { direct: '/apps/x/direct/new' });
   await new C().meta('/apps/x/direct/old/files/7/A.p.json'); assert.deepEqual(asked, ['/apps/x/direct/new/files/7/A.p.json?about=1']);
 });
+test('who stays with the open plan keeps its file, and the other file stays as it is', async () => {
+  const { server, a } = await start(); server.put('other', '/f/Barn.p.json', { name: 'Barn', v: 7 });
+  a.change(2); a.plans.add = () => {}; // “leave and lose the changes?”: no
+  const f = server.at('/f/Barn.p.json'), x = await server.read(f.path); assert.throws(() => a.sync.put({ ...f }, x.project, x.rev), (e) => e.stayed);
+  assert.equal(await a.save(), 'saved'); assert.equal(server.get('/f/Barn.p.json').v, 7); assert.equal(server.get('/f/House.p.json').v, 2);
+  const g = server.at('/f/House.p.json'); a.change(3); server.put(g.id, g.path, { name: 'House', v: 8 }); const h = server.at(g.path);
+  assert.throws(() => a.sync.put({ ...h }, { name: 'House', v: 8 }, h.rev), (e) => e.stayed); assert.equal(await a.save(), 'conflict'); assert.equal(server.get(g.path).v, 8);
+});
+test('a file that the server refuses is not tried again until it changes or the user asks', async () => {
+  const { server, a } = await start(), id = a.tab.id, w = server.write; a.change(2);
+  server.write = async () => { throw Object.assign(new Error('403'), { status: 403 }); }; assert.equal(await a.save(), 'readonly');
+  const m = { ...server.at('/f/House.p.json') }; a.sync.allowed(id, m); assert.equal(await a.save(), 'readonly'); assert.equal(a.sync.may(a.sync.link(id), m), false);
+  server.write = w; a.sync.allowed(id, m, true); assert.equal(await a.save(), 'saved'); assert.equal(server.get('/f/House.p.json').v, 2);
+});
+test('a damaged file with a plan that lost its picture is a conflict, not an error', async () => {
+  const server = new Server(), a = open(server); a.plans.add({ name: 'House', v: 1, picture: 'large' }); await a.save();
+  const b = open(server, a.kept); a.kept.plans.p0.picture = 'lost'; b.plans.open('p0'); b.change(2); server.at('/f/House.p.json').text = 'null';
+  assert.equal(await b.save(), 'conflict'); assert.equal(server.at('/f/House.p.json').text, 'null');
+});

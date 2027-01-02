@@ -4,7 +4,8 @@
 //
 // The link of a plan: { id, path, rev, name, asked, saved, bare, readonly, gone }. saved: fingerprint of what is in the file
 // (bare: of the same plan as this browser keeps it, without its pictures); name: the file name that this app gave, which
-// follows the name of the plan until the file is renamed in Files; asked: the name it wanted, which can be taken.
+// follows the name of the plan until the file is renamed in Files; asked: the name it wanted, which can be taken;
+// refused: the version that the server did not let us replace.
 import { fileName, nameOf } from './cloud.js';
 
 /**
@@ -27,6 +28,9 @@ export function print(s) {
   for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; a |= 0; b |= 0; }
   return `${s.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
 }
+
+/** The user did not want to leave the plan that is open. */
+const stayed = () => Object.assign(new Error('stayed'), { stayed: true });
 
 export class CloudSync {
   /** @param {import('./cloud.js').Cloud} cloud @param {Plans} plans */
@@ -51,8 +55,18 @@ export class CloudSync {
   /** Can this version of the app read the plan? @param {() => any} get */
   reads(get) { try { const p = get(); return !p || !!this.mark(p); } catch { return false; } }
 
-  /** Somebody gave or took the right to change the file. */
-  allowed(id, m) { const l = this.link(id); if (m.writable !== !l.readonly) this.setLink(id, { ...l, readonly: !m.writable }); }
+  /** May this file be written? A server can say so and refuse it all the same (a rule for the folder): then not again for that version. */
+  may(l, m) { return m.writable && l.refused !== m.rev; }
+  /** Somebody gave or took the right to change the file. @param {string} id @param {import('./cloud.js').Meta} m @param {boolean} [again] the user asks: try it once more */
+  allowed(id, m, again) {
+    const { refused, ...l } = this.link(id), may = m.writable && (again || refused !== m.rev);
+    if (may !== !l.readonly) this.setLink(id, { ...l, readonly: !may, ...(may || !refused ? {} : { refused }) });
+  }
+  /** The app itself changes a plan: when its file may not be written and the user changed nothing, that is no change to save. @param {string} id @param {() => void} change */
+  within(id, change) {
+    const l = this.link(id), same = l?.readonly && !this.dirty(this.plans.read(id), l);
+    change(); if (same) this.setLink(id, { ...l, saved: this.mark(this.plans.read(id)) });
+  }
 
   /** The fingerprint of a plan as it comes back from a file, so that the order of its fields or a filled in default is no change. */
   mark(p) { return print(JSON.stringify(this.plans.clean(structuredClone(p)))); }
@@ -63,19 +77,21 @@ export class CloudSync {
   /** A file in the browser: in the place of the plan it belongs to when that has no changes, else beside it. @returns {string} the state */
   put(meta, raw, rev) {
     const { plans } = this, project = plans.clean(raw), known = plans.list().find((p) => this.link(p.id)?.id === meta.id);
-    if (known && known.id !== plans.id()) plans.open(known.id);
+    if (known && known.id !== plans.id()) { plans.open(known.id); if (plans.id() !== known.id) throw stayed(); }
     const old = known ? this.link(known.id) : null;
     let own;
     if (old && !this.dirty(plans.project(), old)) own = plans.take(project, meta);
     else {
-      if (known) this.setLink(known.id, null); // mine goes on as a plan, and so as a file, of its own
+      const was = plans.id();
       own = plans.add(project, meta);
+      if (was && plans.id() === was) throw stayed(); // and it keeps its own file
+      if (known) this.setLink(known.id, null); // mine goes on as a plan, and so as a file, of its own
     }
     plans.keep();
     const id = plans.id(), file = nameOf(meta.path), follows = file === fileName(project.name, this.cloud.ext); // else renamed in Files: that name stays
     if (!id) throw new Error('This browser has no room left.');
     this.remember();
-    this.setLink(id, { ...plans.about?.(plans.project()), id: meta.id, path: meta.path, rev, name: follows ? file : old?.name ?? null, asked: follows ? file : old?.asked ?? null, saved: this.mark(own === true ? raw : plans.project()), readonly: !meta.writable });
+    this.setLink(id, { ...plans.about?.(plans.project()), id: meta.id, path: meta.path, rev, name: follows ? file : old?.name ?? null, asked: follows ? file : old?.asked ?? null, saved: this.mark(own === true && meta.writable ? raw : plans.project()), readonly: !meta.writable });
     return meta.writable ? 'saved' : 'readonly';
   }
 
@@ -91,7 +107,7 @@ export class CloudSync {
     } catch (e) {
       if (e.status !== 403) throw e;
       const l = this.link(id);
-      if (l) { this.setLink(id, { ...l, readonly: true }); return 'readonly'; }
+      if (l) { this.setLink(id, { ...l, readonly: true, refused: l.rev }); return 'readonly'; }
       if (id === this.plans.id()) throw e;
       return 'offline'; // no file yet, and none may be made: said when that plan is open
     }
@@ -110,7 +126,10 @@ export class CloudSync {
     if (l && bare) {
       const m = await cloud.find(l);
       if (!m) { this.setLink(id, { ...l, gone: true }); return 'gone'; }
-      l = this.moved(l, m); this.heal(live, (await cloud.read(l.path)).project); if (now) this.remember();
+      l = this.moved(l, m);
+      const there = (await cloud.read(l.path)).project;
+      if (!there || !this.reads(() => there)) { this.setLink(id, l); return 'conflict'; }
+      this.heal(live, there); if (now) this.remember();
     }
     const p = structuredClone(live), text = this.mark(p);
     if (!l) {

@@ -10,7 +10,7 @@ if (!host) performance.setResourceTimingBufferSize?.(3000);
 async function keepUsed(sw, scope) {
   if (!sw.controller) await new Promise((r) => { sw.addEventListener('controllerchange', r, { once: true }); });
   const root = new URL('../', scope).href, used = new Set(performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(root)));
-  await Promise.all([...used].map((u) => fetch(u).then((r) => r.arrayBuffer())));
+  await Promise.all([...used].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); })));
 }
 
 /**

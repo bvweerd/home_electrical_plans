@@ -24,8 +24,9 @@ export class Shelf {
   before() {
     const text = host ? null : localStorage.getItem(ONE);
     if (!text || !read(ONE)?.buildings) return;
+    const id = localStorage.getItem(`${PLAN}0`) === null ? '0' : this.newId(); // a tab with the app of before can write it once more
     localStorage.removeItem(ONE);
-    try { localStorage.setItem(`${PLAN}0`, text); localStorage.setItem(OPEN, localStorage.getItem(OPEN) ?? '0'); } catch { localStorage.removeItem(`${PLAN}0`); localStorage.setItem(ONE, text); }
+    try { localStorage.setItem(PLAN + id, text); localStorage.setItem(OPEN, localStorage.getItem(OPEN) ?? id); } catch { localStorage.removeItem(PLAN + id); localStorage.setItem(ONE, text); }
   }
 
   /** The ids of the plans in this browser. */

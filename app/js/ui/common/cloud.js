@@ -14,6 +14,9 @@ export const fileName = (name, ext) => {
   return `${cs.join('') || 'Plan'}${ext}`;
 };
 
+/** No answer, or half of one: an error with status 0. @template T @param {Promise<T>} p @returns {Promise<T>} */
+export const answered = (p) => p.catch((e) => { throw Object.assign(new Error('network', { cause: e }), { status: 0 }); });
+
 /** @typedef {{ id: string, path: string, rev: string, time: number, writable: boolean, owner: string | null }} Meta */
 
 export class Cloud {
@@ -26,7 +29,7 @@ export class Cloud {
    */
   async call(method, path, { headers = {}, body, fine = [] } = {}) {
     const requesttoken = window.parent.document.head.dataset.requesttoken ?? '';
-    const r = await fetch(path, { method, body, headers: { requesttoken, 'X-Requested-With': 'XMLHttpRequest', ...headers }, cache: 'no-store', signal: AbortSignal.timeout(60000) });
+    const r = await answered(fetch(path, { method, body, headers: { requesttoken, 'X-Requested-With': 'XMLHttpRequest', ...headers }, cache: 'no-store', signal: AbortSignal.timeout(60000) }));
     // somebody else logged in, in another tab: of their files “not found” would mean nothing
     const who = this.host.direct ? null : r.headers.get('X-User-Id');
     if (who != null && who !== this.host.uid && inUtf8(who) !== this.host.uid) throw Object.assign(new Error('401'), { status: 401 });
@@ -48,14 +51,14 @@ export class Cloud {
   async list() {
     const body = `<?xml version="1.0"?><d:searchrequest xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:basicsearch><d:select><d:prop>${PROPS}</d:prop></d:select><d:from><d:scope><d:href>/files/${xml(encodeURIComponent(this.host.uid))}</d:href><d:depth>infinity</d:depth></d:scope></d:from><d:where><d:like><d:prop><d:displayname/></d:prop><d:literal>%${xml(this.ext)}</d:literal></d:like></d:where><d:orderby/></d:basicsearch></d:searchrequest>`;
     const r = await this.call('SEARCH', `${this.host.dav}/`, { body, headers: { 'Content-Type': 'text/xml' } });
-    return this.parse(await r.text()).filter((f) => f.path.endsWith(this.ext)).sort((a, b) => b.time - a.time);
+    return this.parse(await answered(r.text())).filter((f) => f.path.endsWith(this.ext)).sort((a, b) => b.time - a.time);
   }
 
   /** What there is at a path, or null. @param {string} path */
   async meta(path) {
     const body = `<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop>${PROPS}</d:prop></d:propfind>`;
     const r = await this.call('PROPFIND', path, { body, headers: { Depth: '0', 'Content-Type': 'text/xml' }, fine: [404] });
-    return r.status === 404 ? null : this.parse(await r.text())[0] ?? null;
+    return r.status === 404 ? null : this.parse(await answered(r.text()))[0] ?? null;
   }
 
   /** The file of a link, also after it was renamed or moved; null when it is gone. @param {{ id: string, path: string }} link */
@@ -66,7 +69,7 @@ export class Cloud {
 
   async read(path) {
     const r = await this.call('GET', path);
-    const text = await r.text();
+    const text = await answered(r.text());
     let project = null;
     try { project = JSON.parse(text); } catch { /* damaged: `clean` of the app refuses it */ }
     return { rev: r.headers.get('OC-ETag') ?? r.headers.get('ETag'), project };
@@ -119,7 +122,7 @@ export class Cloud {
   async getPhoto(path, id) {
     const r = await this.call('GET', this.photo(path, id), { fine: [404] });
     if (r.status === 404) return null;
-    const blob = new Blob([await r.arrayBuffer()], { type: 'image/jpeg' });
+    const blob = new Blob([await answered(r.arrayBuffer())], { type: 'image/jpeg' });
     return new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
   }
 }

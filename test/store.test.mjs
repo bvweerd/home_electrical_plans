@@ -94,3 +94,8 @@ test('the one plan of an older version gets a place, and is open', () => {
   st.shelf.before(); st.shelf.before();
   assert.equal(st.shelf.read(st.shelf.last()).name, 'Old'); assert.equal(localStorage.getItem('hep.project.v1'), null); assert.deepEqual(saved(), ['Old']);
 });
+test('a tab with the older version that writes its plan once more does not replace the one that was taken over', () => {
+  const st = open(); localStorage.setItem('hep.project.v1', JSON.stringify(newProject('Old'))); st.shelf.before();
+  localStorage.setItem('hep.project.v1', JSON.stringify(newProject('Older tab'))); st.shelf.before();
+  assert.deepEqual(saved().sort(), ['Old', 'Older tab']); assert.equal(st.shelf.read(st.shelf.last()).name, 'Old');
+});

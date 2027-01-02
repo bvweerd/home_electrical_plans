@@ -11,7 +11,7 @@ const WAIT = 2000, LOOK = 30000;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** Busy or out of reach for a moment (no answer, a lock, a fault of the server): worth another try soon. */
-const passing = (e) => !(e.status < 500) || e.status === 423;
+const passing = (e) => e.status === 0 || e.status >= 500 || e.status === 423;
 /** One tab at a time, or two of them make two files of one new plan. Without locks (http) the version of a file still protects it. @template T @param {() => Promise<T>} fn @returns {Promise<T>} */
 const alone = (fn) => (navigator.locks ? navigator.locks.request(key('cloud'), fn) : fn());
 
@@ -44,12 +44,19 @@ const twoVersions = () => `<h2>${esc(t('This plan was saved somewhere else too')
 const TEXT = { loose: () => t('Not a file yet'), saved: () => t('Saved'), saving: () => t('Saving…'), offline: () => t('Not saved yet'), conflict: () => t('Choose a version'), readonly: () => t('Read only'), gone: () => t('File is gone') };
 /** What to say about an error; nothing when there is just no network. @param {any} e */
 function reason(e) {
+  if (e.status == null) console.warn('Nextcloud', e); // a fault of this app
   return e.status === 401 || e.status === 412 ? t('Nextcloud wants you to log in again. Your plan is safe in this browser; load the page again.')
     : e.status === 507 ? t('Your Nextcloud is full. Your plan is safe in this browser.')
       : e.status ? t('Nextcloud does not work now ({error}). Your plan is safe in this browser.', { error: e.message }) : '';
 }
 /** The page is loaded again, and its address still names the file that was opened first: go on with the plan of now. */
 const reloaded = () => [window, window.parent].some((w) => /** @type {any} */ (w.performance.getEntriesByType('navigation')[0])?.type === 'reload');
+/** The file of this tab: the one of the address, and after a reload the one it had then (another tab can have opened something else since). @param {string} [file] */
+function ofTab(file) {
+  const k = key('cloud.tab'), want = (reloaded() ? sessionStorage.getItem(k) : null) ?? file ?? '';
+  let there = !want; // what could not be opened is tried again at the next load
+  return { want, note: (/** @type {string} */ id) => { there ||= id === want; if (there) sessionStorage.setItem(k, id ?? ''); } };
+}
 /** All plans, for the dialog. @param {any} o */
 function listOf({ files, here, l, state, ext, hint, loose }) {
   const when = (f) => new Date(f.time).toLocaleDateString(language(), { day: 'numeric', month: 'long', year: 'numeric' });
@@ -69,10 +76,10 @@ function listOf({ files, here, l, state, ext, hint, loose }) {
 export function cloudMenu({ button, ext, folder, photos, hint, loose, shown, plans }) {
   const cloud = new (withKey(Cloud, host))(/** @type {any} */ (host), { ext, folder, photos }), sync = new CloudSync(cloud, plans);
   const link = (id) => sync.link(id), setLink = (id, l) => sync.setLink(id, l), dirty = (p, l) => sync.dirty(p, l), mark = (p) => sync.mark(p);
-  const { box, ask, say } = talk(), queue = line();
+  const { box, ask, say } = talk(), queue = line(), tab = ofTab(host?.file);
   let state = 'loose', timer = 0, wait = WAIT, asked = null, told = '';
   /** the plans of which was said that they cannot be saved */ const failed = new Set();
-  const show = (s) => { state = s; button.innerHTML = `☁ <span>${esc(TEXT[s]())}</span>`; button.setAttribute('aria-label', TEXT[s]()); button.dataset.state = s; shown?.(s); };
+  const show = (s) => { state = s; button.innerHTML = `☁ <span>${esc(TEXT[s]())}</span>`; button.setAttribute('aria-label', TEXT[s]()); button.dataset.state = s; tab.note(link(plans.id())?.id); shown?.(s); };
 
   /** A file in the place of the plan it belongs to, or beside it. */
   const put = (meta, project, rev) => show(sync.put(meta, project, rev));
@@ -81,9 +88,9 @@ export function cloudMenu({ button, ext, folder, photos, hint, loose, shown, pla
   /** Say what is wrong instead of failing. @template T @param {() => Promise<T>} fn */
   async function guard(fn) {
     try { return await fn(); } catch (e) {
+      if (e.stayed) { changed(); return null; }
       show('offline'); if (passing(e)) soon(wait = Math.min(wait * 2, LOOK)); // again after 4, 8, 16 … seconds
-      const text = reason(e);
-      if (text && told !== text) { told = text; say(text); }
+      const text = reason(e); if (text && told !== text) { told = text; say(text); }
       return null;
     }
   }
@@ -146,11 +153,11 @@ export function cloudMenu({ button, ext, folder, photos, hint, loose, shown, pla
     const id = plans.id(), l = link(id);
     if (!id || !l || l.gone || document.hidden || busy()) return;
     const m = await cloud.meta(l.path);
-    if (id !== plans.id() || busy() || (m?.id === l.id && m.rev === l.rev && m.writable === !l.readonly)) return;
+    if (id !== plans.id() || busy() || (m?.id === l.id && m.rev === l.rev && sync.may(l, m) === !l.readonly)) return;
     if (m?.id === l.id) {
       sync.allowed(id, m);
       if (m.rev === l.rev) { changed(); return; }
-      if (!m.writable) { if (!dirty(plans.project(), l)) await open(m); } else if (asked !== l.rev) await choose();
+      if (!sync.may(l, m)) { if (!dirty(plans.project(), l)) await open(m); } else if (asked !== l.rev) await choose();
       return;
     }
     const moved = await cloud.find(l);
@@ -163,11 +170,11 @@ export function cloudMenu({ button, ext, folder, photos, hint, loose, shown, pla
     const known = plans.list().find((p) => link(p.id)?.id === f.id);
     await queue(() => guard(async () => {
       if (known && !link(known.id).gone) {
-        if (known.id !== plans.id()) await plans.open(known.id);
-        asked = null; sync.allowed(known.id, f); if (f.rev !== link(known.id).rev) await choose(); else changed();
+        if (known.id !== plans.id()) { await plans.open(known.id); if (known.id !== plans.id()) return; } // the user stays with the one that is open
+        asked = null; sync.allowed(known.id, f, true); if (f.rev !== link(known.id).rev) await choose(); else changed();
         return;
       }
-      try { await open(f); } catch (e) { if (e.status) throw e; say(t('This file is not a plan.')); }
+      try { await open(f); } catch (e) { if (e.status != null || e.stayed) throw e; say(t('This file is not a plan.')); }
     }));
   }
   /** The dialog with all plans. */
@@ -202,7 +209,7 @@ export function cloudMenu({ button, ext, folder, photos, hint, loose, shown, pla
   }
   /** The page was opened for one file (from Files, or in the app of a phone). */
   async function wanted() {
-    const f = (await cloud.list().catch(() => [])).find((x) => x.id === host?.file);
+    const f = (await cloud.list().catch(() => [])).find((x) => x.id === tab.want);
     if (f) await pick(f); else say(t('The file you chose could not be opened: this is another plan.'));
   }
   function begin() {
@@ -213,7 +220,7 @@ export function cloudMenu({ button, ext, folder, photos, hint, loose, shown, pla
     window.addEventListener('beforeunload', (e) => { if (state === 'saving' || state === 'offline') { saveAll(); e.preventDefault(); } });
     setInterval(() => { look(); if (state === 'offline' && !timer) soon(); }, LOOK);
     inPhone(host, () => say(t('This does not work inside the app of Nextcloud. Open the plan in the browser of your phone for it.')));
-    return (host?.file && link(plans.id())?.id !== host.file && !(plans.id() && reloaded()) ? wanted() : look()).then(saveAll);
+    return (tab.want && link(plans.id())?.id !== tab.want ? wanted() : look()).then(saveAll);
   }
-  return { first, begin, changed, menu, look, saveAll, relabel: () => show(state), /** is all of this plan in its file? */ linked: (id) => !!link(id) && !link(id).gone && sync.reads(() => plans.read(id)) && !dirty(plans.read(id), link(id)), link, cloud, queue, state: () => state };
+  return { first, begin, changed, menu, look, saveAll, relabel: () => show(state), /** is all of this plan in its file? */ linked: (id) => !!link(id) && !link(id).gone && sync.reads(() => plans.read(id)) && !dirty(plans.read(id), link(id)), link, within: (id, change) => sync.within(id, change), cloud, queue, state: () => state };
 }
