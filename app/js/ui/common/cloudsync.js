@@ -51,6 +51,9 @@ export class CloudSync {
   /** Can this version of the app read the plan? @param {() => any} get */
   reads(get) { try { const p = get(); return !p || !!this.mark(p); } catch { return false; } }
 
+  /** Somebody gave or took the right to change the file. */
+  allowed(id, m) { const l = this.link(id); if (m.writable !== !l.readonly) this.setLink(id, { ...l, readonly: !m.writable }); }
+
   /** The fingerprint of a plan as it comes back from a file, so that the order of its fields or a filled in default is no change. */
   mark(p) { return print(JSON.stringify(this.plans.clean(structuredClone(p)))); }
   dirty(p, link) { const m = this.mark(p); return !link || (m !== link.saved && m !== link.bare); }
